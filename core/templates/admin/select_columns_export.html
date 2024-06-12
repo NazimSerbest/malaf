@@ -1,0 +1,194 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .select-columns-form {
+        max-width: 800px;
+        margin: 20px auto;
+        padding: 20px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .form-group {
+        margin-bottom: 20px;
+    }
+    
+    .form-group label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 10px;
+        color: #333;
+    }
+    
+    .checkbox-group {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+    }
+    
+    .checkbox-group label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: normal;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    
+    .checkbox-group label:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .checkbox-group input[type="checkbox"] {
+        margin: 0;
+        cursor: pointer;
+    }
+    
+    .help-text {
+        font-size: 12px;
+        color: #666;
+        margin-top: 5px;
+    }
+    
+    .selected-info {
+        background: #e3f2fd;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 20px;
+        border-left: 4px solid #2196f3;
+    }
+    
+    .selected-info h4 {
+        margin-top: 0;
+        color: #1976d2;
+    }
+    
+    .btn {
+        background: #417690;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        text-decoration: none;
+        display: inline-block;
+        margin-right: 10px;
+    }
+    
+    .btn:hover {
+        background: #295a6d;
+    }
+    
+    .btn-secondary {
+        background: #6c757d;
+    }
+    
+    .btn-secondary:hover {
+        background: #545b62;
+    }
+    
+    .warning-box {
+        background: #fff3cd;
+        border: 1px solid #ffeaa7;
+        color: #856404;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 20px;
+    }
+    
+    .warning-box h4 {
+        margin-top: 0;
+        color: #856404;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="select-columns-form">
+    <h2>Select Columns for Export</h2>
+    
+    <div class="selected-info">
+        <h4>📊 Export Summary</h4>
+        <p><strong>Model:</strong> {{ model_type }}</p>
+        <p><strong>Selected Records:</strong> {{ queryset.count }} record(s)</p>
+        <p><strong>Available Columns:</strong> {{ available_columns|length }} column(s)</p>
+    </div>
+    
+    <div class="warning-box">
+        <h4>⚠️ Important Notes:</h4>
+        <ul>
+            <li>Select the columns you want to include in the CSV export</li>
+            <li>The unique identifier column will be automatically included if you check "Include unique identifier"</li>
+            <li>At least one column must be selected</li>
+            <li>Empty fields will be exported as empty strings</li>
+        </ul>
+    </div>
+    
+    <form method="post">
+        {% csrf_token %}
+        
+        <div class="form-group">
+            <label>Select Columns to Export:</label>
+            <div class="checkbox-group">
+                {% for column_key, column_name in available_columns.items %}
+                <label>
+                    <input type="checkbox" name="columns" value="{{ column_key }}" 
+                           {% if column_key == 'name' or column_key == 'code' or column_key == 'id' %}checked{% endif %}>
+                    <strong>{{ column_key }}</strong> - {{ column_name }}
+                </label>
+                {% endfor %}
+            </div>
+            <div class="help-text">Check the columns you want to include in the export. The unique identifier is pre-selected.</div>
+        </div>
+        
+        <div class="form-group">
+            <label>
+                <input type="checkbox" name="include_id" checked>
+                Always include unique identifier column
+            </label>
+            <div class="help-text">When checked, the unique identifier column will always be included in the export, even if not selected above.</div>
+        </div>
+        
+        <div class="form-group">
+            <button type="submit" class="btn">Export Selected Columns</button>
+            <a href="javascript:history.back()" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add form validation
+    const form = document.querySelector('form');
+    const checkboxes = document.querySelectorAll('input[name="columns"]');
+    
+    form.addEventListener('submit', function(e) {
+        const checkedBoxes = document.querySelectorAll('input[name="columns"]:checked');
+        if (checkedBoxes.length === 0) {
+            e.preventDefault();
+            // Validation failed - no action needed
+            return false;
+        }
+    });
+    
+    // Auto-check unique identifier when "include_id" is checked
+    const includeIdCheckbox = document.querySelector('input[name="include_id"]');
+    const uniqueIdCheckboxes = document.querySelectorAll('input[value="name"], input[value="code"], input[value="id"]');
+    
+    includeIdCheckbox.addEventListener('change', function() {
+        uniqueIdCheckboxes.forEach(function(checkbox) {
+            checkbox.checked = this.checked;
+        });
+    });
+});
+</script>
+{% endblock %} 

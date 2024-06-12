@@ -1,0 +1,21 @@
+<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <!-- Main wheel circle -->
+  <circle cx="12" cy="12" r="10" fill="#8B4513" stroke="#654321" stroke-width="1"/>
+  
+  <!-- Wood grain effect -->
+  <ellipse cx="12" cy="12" rx="8" ry="3" fill="none" stroke="#A0522D" stroke-width="0.5" opacity="0.6"/>
+  <ellipse cx="12" cy="12" rx="6" ry="2" fill="none" stroke="#CD853F" stroke-width="0.5" opacity="0.4"/>
+  
+  <!-- Center hub -->
+  <circle cx="12" cy="12" r="2" fill="#654321" stroke="#3E2723" stroke-width="0.5"/>
+  
+  <!-- Inner rim -->
+  <circle cx="12" cy="12" r="6" fill="none" stroke="#654321" stroke-width="1"/>
+  
+  <!-- Outer rim -->
+  <circle cx="12" cy="12" r="10" fill="none" stroke="#654321" stroke-width="1.5"/>
+  
+  <!-- Wood grain lines -->
+  <line x1="8" y1="12" x2="16" y2="12" stroke="#A0522D" stroke-width="0.3" opacity="0.5"/>
+  <line x1="12" y1="8" x2="12" y2="16" stroke="#A0522D" stroke-width="0.3" opacity="0.5"/>
+</svg> 

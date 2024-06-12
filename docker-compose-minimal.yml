@@ -1,0 +1,21 @@
+services:
+  web:
+    build: .
+    container_name: malaf-minimal
+    environment:
+      - DJANGO_SETTINGS_MODULE=malaf.settings
+      - DEBUG=True
+      - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
+    volumes:
+      - ./logs:/app/logs
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: python manage.py runserver 0.0.0.0:8000

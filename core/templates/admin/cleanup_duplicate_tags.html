@@ -1,0 +1,343 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}Clean Up Duplicate Tags - {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    .cleanup-container {
+        max-width: 800px;
+        margin: 20px auto;
+        padding: 20px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .cleanup-header {
+        text-align: center;
+        margin-bottom: 30px;
+        padding-bottom: 20px;
+        border-bottom: 2px solid #eee;
+    }
+    
+    .cleanup-description {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        border-left: 4px solid #007cba;
+    }
+    
+    .cleanup-actions {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 30px;
+        justify-content: center;
+    }
+    
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+    
+    .btn-primary {
+        background: #007cba;
+        color: white;
+    }
+    
+    .btn-primary:hover {
+        background: #005a87;
+    }
+    
+    .btn-warning {
+        background: #ffc107;
+        color: #212529;
+    }
+    
+    .btn-warning:hover {
+        background: #e0a800;
+    }
+    
+    .btn-danger {
+        background: #dc3545;
+        color: white;
+    }
+    
+    .btn-danger:hover {
+        background: #c82333;
+    }
+    
+    .results-section {
+        margin-top: 30px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 5px;
+        display: none;
+    }
+    
+    .preview-section {
+        margin-top: 20px;
+        padding: 15px;
+        background: #fff3cd;
+        border: 1px solid #ffeaa7;
+        border-radius: 5px;
+        display: none;
+    }
+    
+    .preview-item {
+        margin-bottom: 15px;
+        padding: 10px;
+        background: white;
+        border-radius: 3px;
+        border-left: 3px solid #ffc107;
+    }
+    
+    .preview-item h4 {
+        margin: 0 0 10px 0;
+        color: #856404;
+    }
+    
+    .diff-view {
+        font-family: monospace;
+        font-size: 12px;
+        background: #f8f9fa;
+        padding: 10px;
+        border-radius: 3px;
+        white-space: pre-wrap;
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    
+    .loading {
+        text-align: center;
+        padding: 20px;
+        color: #666;
+    }
+    
+    .success-message {
+        background: #d4edda;
+        color: #155724;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        border: 1px solid #c3e6cb;
+    }
+    
+    .error-message {
+        background: #f8d7da;
+        color: #721c24;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        border: 1px solid #f5c6cb;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cleanup-container">
+    <div class="cleanup-header">
+        <h1>Clean Up Duplicate Tags</h1>
+        <p>Fix broken hyperlinks caused by duplicate tags in PS records</p>
+    </div>
+    
+    <div class="cleanup-description">
+        <h3>What this tool does:</h3>
+        <ul>
+            <li><strong>Finds and fixes duplicate tags</strong> within hyperlinks like <code>[object=Tag_8550_1|Tag_8550_1|Tag_8550_1]σίτου[/object]</code></li>
+            <li><strong>Removes nested hyperlinks</strong> that can cause broken links</li>
+            <li><strong>Preserves all unique tags</strong> while eliminating duplicates</li>
+            <li><strong>Works on all PS records</strong> in the database</li>
+        </ul>
+        
+        <div style="margin-top: 15px; padding: 10px; background: #fff3cd; border-radius: 3px;">
+            <strong>⚠️ Important:</strong> This operation will modify your data. It's recommended to:
+            <ul style="margin: 10px 0 0 20px;">
+                <li>Back up your database before running this tool</li>
+                <li>Use the "Preview" button first to see what changes would be made</li>
+                <li>Test on a small subset of data if possible</li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="cleanup-actions">
+        <button type="button" class="btn btn-warning" onclick="previewCleanup()">
+            🔍 Preview Changes
+        </button>
+        <button type="button" class="btn btn-danger" onclick="runCleanup()">
+            🧹 Run Cleanup
+        </button>
+        <a href="{% url 'admin:index' %}" class="btn btn-primary">
+            ← Back to Admin
+        </a>
+    </div>
+    
+    <div id="loading" class="loading" style="display: none;">
+        <p>Processing...</p>
+    </div>
+    
+    <div id="results" class="results-section">
+        <h3>Cleanup Results</h3>
+        <div id="results-content"></div>
+    </div>
+    
+    <div id="preview" class="preview-section">
+        <h3>Preview of Changes</h3>
+        <div id="preview-content"></div>
+    </div>
+</div>
+
+<script>
+function showLoading() {
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('preview').style.display = 'none';
+}
+
+function hideLoading() {
+    document.getElementById('loading').style.display = 'none';
+}
+
+function showMessage(message, type) {
+    const resultsDiv = document.getElementById('results');
+    const resultsContent = document.getElementById('results-content');
+    
+    resultsContent.innerHTML = `<div class="${type}-message">${message}</div>`;
+    resultsDiv.style.display = 'block';
+}
+
+function previewCleanup() {
+    showLoading();
+    
+    fetch('{% url "admin:cleanup_duplicate_tags" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({
+            action: 'preview'
+        })
+    })
+    .then(response => {
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+            return response.json();
+        } else {
+            // If not JSON, it's probably a redirect to login page
+            throw new Error('Authentication required. Please log in and try again.');
+        }
+    })
+    .then(data => {
+        hideLoading();
+        
+        if (data.success) {
+            const preview = data.preview;
+            const previewDiv = document.getElementById('preview');
+            const previewContent = document.getElementById('preview-content');
+            
+            let html = `
+                <p><strong>Found ${preview.would_clean} PS records with duplicate tags out of ${preview.total_records} total records.</strong></p>
+            `;
+            
+            if (preview.preview_data.length > 0) {
+                html += '<h4>Sample of changes that would be made:</h4>';
+                preview.preview_data.forEach(item => {
+                    html += `
+                        <div class="preview-item">
+                            <h4>PS: ${item.ps_name}</h4>
+                            <div class="diff-view">
+                                <strong>Original:</strong>
+                                ${item.original}
+                                
+                                <strong>Cleaned:</strong>
+                                ${item.cleaned}
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                if (preview.would_clean > 10) {
+                    html += `<p><em>... and ${preview.would_clean - 10} more records would be cleaned.</em></p>`;
+                }
+            } else {
+                html += '<p>No duplicate tags found in the database.</p>';
+            }
+            
+            previewContent.innerHTML = html;
+            previewDiv.style.display = 'block';
+        } else {
+            showMessage('Error: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        hideLoading();
+        showMessage('Error: ' + error.message, 'error');
+    });
+}
+
+function runCleanup() {
+    if (!confirm('Are you sure you want to run the cleanup? This will modify your data.')) {
+        return;
+    }
+    
+    showLoading();
+    
+    fetch('{% url "admin:cleanup_duplicate_tags" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({
+            action: 'cleanup'
+        })
+    })
+    .then(response => {
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+            return response.json();
+        } else {
+            // If not JSON, it's probably a redirect to login page
+            throw new Error('Authentication required. Please log in and try again.');
+        }
+    })
+    .then(data => {
+        hideLoading();
+        
+        if (data.success) {
+            const summary = data.summary;
+            const message = `
+                <h4>✅ Cleanup completed successfully!</h4>
+                <ul>
+                    <li><strong>Total records processed:</strong> ${summary.total_records}</li>
+                    <li><strong>Records cleaned:</strong> ${summary.cleaned_records}</li>
+                    <li><strong>Total changes made:</strong> ${summary.total_changes}</li>
+                </ul>
+                <p>${data.message}</p>
+            `;
+            showMessage(message, 'success');
+        } else {
+            showMessage('Error: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        hideLoading();
+        showMessage('Error: ' + error.message, 'error');
+    });
+}
+</script>
+
+{% csrf_token %}
+{% endblock %}

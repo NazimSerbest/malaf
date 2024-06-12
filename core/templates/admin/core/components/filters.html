@@ -1,0 +1,92 @@
+{% if list_filter %}
+<div class="filter-container">
+    <div class="filter-header">
+        <h3>Filters</h3>
+        <button type="button" class="filter-toggle-btn" onclick="toggleFilters()">
+            <span class="toggle-icon">▼</span>
+        </button>
+    </div>
+    
+    <div class="filter-content" id="filter-content">
+        {% for spec in list_filter %}
+            <div class="filter-group">
+                <h4>{{ spec.title }}</h4>
+                <div class="filter-options">
+                    {% for choice in spec.choices %}
+                        <label class="filter-option">
+                            <input type="checkbox" 
+                                   name="{{ spec.parameter_name }}" 
+                                   value="{{ choice.value }}"
+                                   {% if choice.selected %}checked{% endif %}
+                                   onchange="applyFilters()">
+                            <span class="filter-label">{{ choice.display }}</span>
+                            {% if choice.count %}
+                                <span class="filter-count">({{ choice.count }})</span>
+                            {% endif %}
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+        
+        <div class="filter-actions">
+            <button type="button" class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+            <button type="button" class="btn btn-secondary" onclick="clearFilters()">Clear All</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+function toggleFilters() {
+    const content = document.getElementById('filter-content');
+    const icon = document.querySelector('.toggle-icon');
+    
+    if (content.style.display === 'none') {
+        content.style.display = 'block';
+        icon.textContent = '▼';
+    } else {
+        content.style.display = 'none';
+        icon.textContent = '▶';
+    }
+}
+
+function applyFilters() {
+    const form = document.createElement('form');
+    form.method = 'GET';
+    form.action = window.location.pathname;
+    
+    // Add current page parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    for (const [key, value] of urlParams) {
+        if (key !== 'page') {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = value;
+            form.appendChild(input);
+        }
+    }
+    
+    // Add filter values
+    const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
+    checkboxes.forEach(checkbox => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = checkbox.name;
+        input.value = checkbox.value;
+        form.appendChild(input);
+    });
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearFilters() {
+    const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = false;
+    });
+    applyFilters();
+}
+</script>

@@ -1,0 +1,971 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_list %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    /* Hide search bar in header for import-export-tools page */
+    .header-search-wrapper {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      width: 0 !important;
+      height: 0 !important;
+      position: absolute !important;
+      left: -9999px !important;
+      top: -9999px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      clip-path: inset(50%) !important;
+      transform: scale(0) !important;
+      filter: blur(10px) !important;
+      pointer-events: none !important;
+      z-index: -9999 !important;
+    }
+
+    /* Hide breadcrumbs */
+    .breadcrumbs,
+    .breadcrumbs a,
+    .breadcrumbs a:link,
+    .breadcrumbs a:visited,
+    .breadcrumbs a:hover,
+    .breadcrumbs a:active,
+    .breadcrumbs a:focus,
+    .breadcrumbs .nav-breadcrumbs,
+    .breadcrumbs .nav-breadcrumbs a,
+    .breadcrumbs .nav-breadcrumbs a:link,
+    .breadcrumbs .nav-breadcrumbs a:visited,
+    .breadcrumbs .nav-breadcrumbs a:hover,
+    .breadcrumbs .nav-breadcrumbs a:active,
+    .breadcrumbs .nav-breadcrumbs a:focus,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:link,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:visited,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:hover,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:active,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:focus,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:link,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:visited,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:hover,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:active,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:focus,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:link,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:visited,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:hover,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:active,
+    .breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs .nav-breadcrumbs a:focus {
+      display: none !important;
+    }
+
+    /* Custom styling for import/export tools */
+    .tools-container {
+      display: flex;
+      justify-content: center;
+      margin: 20px auto;
+      max-width: 1200px;
+    }
+    
+    .tools-panel {
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      width: 100%;
+    }
+    
+    .tools-panel h3 {
+      margin: 0 0 25px 0;
+      color: #000;
+      font-size: 18px;
+      font-weight: 600;
+      text-shadow: 
+        0 0 4px rgba(255, 255, 255, 1),
+        0 0 8px rgba(255, 255, 255, 1),
+        0 0 12px rgba(255, 255, 255, 1),
+        0 1px 2px rgba(255, 255, 255, 1);
+      text-align: center;
+    }
+    
+    .tools-panel h4 {
+      margin: 20px 0 10px 0;
+      color: #000;
+      font-size: 14px;
+      font-weight: 600;
+      text-shadow: 
+        0 0 4px rgba(255, 255, 255, 1),
+        0 0 8px rgba(255, 255, 255, 1),
+        0 0 12px rgba(255, 255, 255, 1),
+        0 1px 2px rgba(255, 255, 255, 1);
+    }
+    
+    .tools-panel .button {
+      display: inline-block;
+      background: #007cba;
+      color: #000 !important;
+      padding: 10px 20px;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 5px 8px 5px 0;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      min-width: 120px;
+      text-align: center;
+    }
+    
+    .tools-panel .button:hover {
+      background: #005a87;
+      color: #fff !important;
+    }
+    
+    .tools-panel .button.secondary {
+      background: #6c757d;
+    }
+    
+    .tools-panel .button.secondary:hover {
+      background: #545b62;
+    }
+    
+    .tools-panel .button.success {
+      background: #28a745;
+    }
+    
+    .tools-panel .button.success:hover {
+      background: #1e7e34;
+    }
+    
+    .tools-panel .button.warning {
+      background: #ffc107;
+    }
+    
+    .tools-panel .button.warning:hover {
+      background: #e0a800;
+    }
+    
+    .tools-panel .button.danger {
+      background: #dc3545;
+    }
+    
+    .tools-panel .button.danger:hover {
+      background: #c82333;
+    }
+    
+    /* Form styling for import buttons */
+    .import-form {
+      display: inline-block;
+      margin: 5px 5px 5px 0;
+    }
+    
+    .import-form .button {
+      margin: 0;
+    }
+    
+    .checkbox-group {
+      margin: 10px 0;
+    }
+    
+    .checkbox-group label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #000;
+      text-shadow: 
+        0 0 4px rgba(255, 255, 255, 1),
+        0 0 8px rgba(255, 255, 255, 1);
+    }
+    
+    .checkbox-group input[type="checkbox"] {
+      margin: 0;
+    }
+    
+    /* File upload styling */
+    .file-upload-container {
+      margin: 10px 0;
+    }
+    
+    .file-input-wrapper {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+    }
+    
+    .file-input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    
+    .file-input-label {
+      display: inline-block;
+      padding: 8px 16px;
+      background: #007cba;
+      color: #000;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    
+    .file-input-label:hover {
+      background: #005a87;
+      color: #fff;
+    }
+    
+    .selected-files {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #666;
+    }
+    
+    .selected-file {
+      background: #f8f9fa;
+      padding: 4px 8px;
+      border-radius: 3px;
+      margin: 2px 0;
+      display: inline-block;
+    }
+    
+    /* Modal styling */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.4);
+    }
+    
+    .modal-content {
+      background-color: #fefefe;
+      margin: 15% auto;
+      padding: 20px;
+      border: 1px solid #888;
+      width: 80%;
+      max-width: 500px;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .modal-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .close {
+      color: #aaa;
+      float: right;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    
+    .close:hover,
+    .close:focus {
+      color: #000;
+      text-decoration: none;
+    }
+    
+    .modal-body {
+      margin-bottom: 20px;
+    }
+    
+    .modal-footer {
+      text-align: right;
+    }
+    
+    /* Background images styling */
+    .background-images {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin: 40px auto;
+      flex-wrap: wrap;
+      max-width: 1200px;
+    }
+    
+    .background-image {
+      max-width: 400px;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: transform 0.3s ease;
+      opacity: 0.7;
+    }
+    
+    .background-image:hover {
+      transform: scale(1.02);
+      opacity: 1;
+    }
+    
+    @media (max-width: 900px) {
+      .background-images {
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+      
+      .background-image {
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+
+    /* New styles for Enhanced Export Modal */
+    .export-section {
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .export-section h4 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    .column-selection {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .table-columns {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .table-columns h5 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      color: #555;
+    }
+
+    .header-filtering {
+      margin-top: 10px;
+    }
+
+    .header-group {
+      margin-bottom: 15px;
+    }
+
+    .header-group h5 {
+      margin-top: 0;
+      margin-bottom: 5px;
+      color: #555;
+    }
+
+    .header-inputs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-inputs input[type="text"] {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .header-inputs small {
+      font-size: 11px;
+      color: #666;
+    }
+
+    .texts-filter-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .texts-filter-btn {
+      padding: 5px 10px;
+      background: #007cba;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background-color 0.2s ease;
+    }
+
+    .texts-filter-btn:hover {
+      background: #005a87;
+    }
+
+    .texts-filter-btn.active {
+      background: #28a745;
+      color: white;
+    }
+
+    .filter-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .filter-status span {
+      font-weight: bold;
+    }
+
+  </style>
+{% endblock %}
+
+{% block content %}
+
+      <div class="tools-container">
+      <!-- Single Combined Tools Panel -->
+      <div class="tools-panel">
+        <h3>📥📤 Import/Export & Management Tools</h3>
+        
+        <a href="{% url 'admin:enhanced_import' %}" class="button success">Import</a>
+        <button type="button" class="button" onclick="openExportModal()">Export</button>
+        <a href="/admin/core/importexportlog/" class="button secondary">View Logs</a>
+        <a href="{% url 'admin:hyperlink_options' %}" class="button warning">Hyperlink Settings</a>
+        <a href="{% url 'admin:tag_options' %}" class="button warning">Tag Settings</a>
+        <a href="{% url 'admin:detect_broken_hyperlinks' %}" class="button danger">Fix Links</a>
+        <a href="{% url 'admin:auto_tag' %}" class="button">Auto Tag</a>
+        <a href="{% url 'admin:cleanup_duplicate_tags' %}" class="button danger">Clean Duplicates</a>
+        <button type="button" class="button success" onclick="createBackup()">Create Backup</button>
+        <a href="{% url 'admin:ps_ps2_sync_status' %}" class="button warning">Sync Status</a>
+      </div>
+    </div>
+
+
+  <!-- Enhanced Export Modal -->
+  <div id="export-modal" class="modal">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <span class="modal-title">Enhanced Data Export</span>
+        <span class="close" onclick="closeModal('export-modal')">&times;</span>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Table Selection -->
+        <div class="export-section">
+          <h4>Select Tables to Export</h4>
+          <div class="checkbox-group">
+            <label>
+              <input type="checkbox" name="export_tables" value="PS" checked>
+              PS (Primary Source)
+            </label>
+            <label>
+              <input type="checkbox" name="export_tables" value="PS2" checked>
+              PS2 (Primary Source Extended)
+            </label>
+            <label>
+              <input type="checkbox" name="export_tables" value="Tag" checked>
+              Tag (Phenomenon Classification)
+            </label>
+            <label>
+              <input type="checkbox" name="export_tables" value="QU" checked>
+              QU (Questions)
+            </label>
+          </div>
+        </div>
+
+        <!-- Column Selection -->
+        <div class="export-section">
+          <h4>Select Columns to Export</h4>
+          <div class="column-selection">
+            <div class="table-columns">
+              <h5>PS Table</h5>
+              <div class="checkbox-group">
+                <label><input type="checkbox" name="ps_columns" value="author" checked> Author</label>
+                <label><input type="checkbox" name="ps_columns" value="title" checked> Title</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level1" checked> Passage Level 1</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level1_number" checked> Passage Level 1 Number</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level2" checked> Passage Level 2</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level2_number" checked> Passage Level 2 Number</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level3" checked> Passage Level 3</label>
+                <label><input type="checkbox" name="ps_columns" value="passage_level3_number" checked> Passage Level 3 Number</label>
+                <label><input type="checkbox" name="ps_columns" value="content_text" checked> Content Text</label>
+                <label><input type="checkbox" name="ps_columns" value="source" checked> Source</label>
+                <label><input type="checkbox" name="ps_columns" value="lang" checked> Language</label>
+              </div>
+            </div>
+            <div class="table-columns">
+              <h5>PS2 Table</h5>
+              <div class="checkbox-group">
+                <label><input type="checkbox" name="ps2_columns" value="author" checked> Author</label>
+                <label><input type="checkbox" name="ps2_columns" value="title" checked> Title</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level1" checked> Passage Level 1</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level1_number" checked> Passage Level 1 Number</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level2" checked> Passage Level 2</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level2_number" checked> Passage Level 2 Number</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level3" checked> Passage Level 3</label>
+                <label><input type="checkbox" name="ps2_columns" value="passage_level3_number" checked> Passage Level 3 Number</label>
+                <label><input type="checkbox" name="ps2_columns" value="editions" checked> Editions</label>
+                <label><input type="checkbox" name="ps2_columns" value="commentaries" checked> Commentaries</label>
+                <label><input type="checkbox" name="ps2_columns" value="translations" checked> Translations</label>
+              </div>
+            </div>
+            <div class="table-columns">
+              <h5>Tag Table</h5>
+              <div class="checkbox-group">
+                <label><input type="checkbox" name="tag_columns" value="code" checked> Code</label>
+                <label><input type="checkbox" name="tag_columns" value="name" checked> Name</label>
+                <label><input type="checkbox" name="tag_columns" value="fileable_under" checked> Fileable Under</label>
+                <label><input type="checkbox" name="tag_columns" value="rgb" checked> RGB Color</label>
+                <label><input type="checkbox" name="tag_columns" value="url" checked> URL</label>
+              </div>
+            </div>
+            <div class="table-columns">
+              <h5>QU Table</h5>
+              <div class="checkbox-group">
+                <label><input type="checkbox" name="qu_columns" value="name" checked> Name</label>
+                <label><input type="checkbox" name="qu_columns" value="answer" checked> Answer</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Header Filtering -->
+        <div class="export-section">
+          <h4>Header Filtering (Toggle Headers)</h4>
+          <p>Select specific headers to export. Leave empty to export full cell content.</p>
+          <div class="header-filtering">
+            <div class="header-group">
+              <h5>Content Text Headers (PS)</h5>
+              <div class="header-inputs">
+                <input type="text" name="content_text_headers" placeholder="e.g., Hdt, Thuc, Xen.Anab." class="form-control">
+                <small>Multiple headers separated by commas. Partial matches supported.</small>
+              </div>
+            </div>
+            <div class="header-group">
+              <h5>Editions Headers</h5>
+              <div class="header-inputs">
+                <input type="text" name="edition_headers" placeholder="e.g., Stein, Hude, OCT" class="form-control">
+                <small>Multiple headers separated by commas. Partial matches supported.</small>
+              </div>
+            </div>
+            <div class="header-group">
+              <h5>Commentaries Headers</h5>
+              <div class="header-inputs">
+                <input type="text" name="commentary_headers" placeholder="e.g., Hornblower, Gomme" class="form-control">
+                <small>Multiple headers separated by commas. Partial matches supported.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PS Table Filtering -->
+        <div class="export-section">
+          <h4>PS Table Filtering</h4>
+          <p>Filter PS records by name patterns (same as PS admin interface)</p>
+          <div class="texts-filter-buttons">
+            <button type="button" class="texts-filter-btn" data-filter="Hdt">Hdt</button>
+            <button type="button" class="texts-filter-btn" data-filter="Thuc">Thuc</button>
+            <button type="button" class="texts-filter-btn" data-filter="Pl.">Plato</button>
+            <button type="button" class="texts-filter-btn" data-filter="Xen.">Xen.</button>
+            <button type="button" class="texts-filter-btn" data-filter="Arist.">Arist</button>
+            <button type="button" class="texts-filter-btn" data-filter="Polyb">Polyb.</button>
+            <button type="button" class="texts-filter-btn" data-filter="Diod.Sic">Diod.Sic</button>
+          </div>
+          <div class="filter-status">
+            <small>Active filters: <span id="active-filters-display">None</span></small>
+          </div>
+        </div>
+
+        <!-- Global Hyperlink Settings -->
+        <div class="export-section">
+          <h4>Hyperlink Settings</h4>
+          <div class="checkbox-group">
+            <label>
+              <input type="checkbox" name="include_hyperlinks" checked>
+              Include hyperlinks in export
+            </label>
+            <label>
+              <input type="checkbox" name="include_id_column" checked>
+              Include ID column
+            </label>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="button secondary" onclick="closeModal('export-modal')">Cancel</button>
+        <button type="button" class="button success" onclick="performEnhancedExport()">Export Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Column Export Modal (Legacy - will be removed) -->
+  <div id="column-export-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="modal-title">Column-Based Export</span>
+        <span class="close" onclick="closeModal('column-export-modal')">&times;</span>
+      </div>
+      <div class="modal-body">
+        <form id="column-export-form" method="post" action="{% url 'admin:export_columns_upload' %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="export-model">Select Model:</label>
+            <select name="model" id="export-model" class="form-control" required>
+              <option value="">Choose a model...</option>
+              <option value="ps">PS (Primary Source)</option>
+              <option value="ps2">PS2 (Primary Source Extended)</option>
+              <option value="tag">Tag (Phenomenon Classification)</option>
+              <option value="qu">QU (Questions)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="export-columns">Select Columns:</label>
+            <div id="column-options" class="checkbox-group">
+              <!-- Column options will be populated by JavaScript -->
+            </div>
+          </div>
+          <div class="checkbox-group">
+            <label>
+              <input type="checkbox" name="include_id" checked>
+              Include ID column
+            </label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="button secondary" onclick="closeModal('column-export-modal')">Cancel</button>
+        <button type="button" class="button success" onclick="exportColumns()">Export Columns</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Background images below tools container -->
+  <div class="background-images">
+    <img src="{% static 'malaf/left.jpeg' %}?v=2" alt="Left background" class="background-image" />
+    <img src="{% static 'malaf/right.jpeg' %}?v=2" alt="Right background" class="background-image" />
+  </div>
+
+  <script>
+    // Modal functions
+
+    function openColumnExportModal() {
+      // Redirect to enhanced export
+      openExportModal();
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+
+    // Legacy column export functions (redirects to enhanced export)
+    function submitColumnExport() {
+      openExportModal();
+    }
+
+    function exportColumns() {
+      openExportModal();
+    }
+
+    // Enhanced Export Functions
+    function openExportModal() {
+      document.getElementById('export-modal').style.display = 'block';
+      initializeExportFilters();
+    }
+
+    function initializeExportFilters() {
+      // Initialize PS table filters
+      const textsFilterButtons = document.querySelectorAll('#export-modal .texts-filter-btn');
+      const activeFilters = new Set();
+      
+      textsFilterButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+          e.preventDefault();
+          
+          const filterValue = this.getAttribute('data-filter');
+          
+          if (activeFilters.has(filterValue)) {
+            // Remove from active filters
+            activeFilters.delete(filterValue);
+            this.classList.remove('active');
+          } else {
+            // Add to active filters
+            activeFilters.add(filterValue);
+            this.classList.add('active');
+          }
+          
+          // Update filter display
+          updateFilterDisplay(activeFilters);
+        });
+      });
+    }
+
+    function updateFilterDisplay(activeFilters) {
+      const displayElement = document.getElementById('active-filters-display');
+      if (activeFilters.size === 0) {
+        displayElement.textContent = 'None';
+      } else {
+        displayElement.textContent = Array.from(activeFilters).join(', ');
+      }
+    }
+
+    function performEnhancedExport() {
+      // Collect export configuration
+      const exportConfig = {
+        tables: [],
+        columns: {},
+        headers: {},
+        psFilters: [],
+        hyperlinkSettings: {}
+      };
+
+      // Collect selected tables
+      document.querySelectorAll('input[name="export_tables"]:checked').forEach(checkbox => {
+        exportConfig.tables.push(checkbox.value);
+      });
+
+      // Collect selected columns for each table
+      exportConfig.tables.forEach(table => {
+        const tableKey = table.toLowerCase();
+        const columns = [];
+        document.querySelectorAll(`input[name="${tableKey}_columns"]:checked`).forEach(checkbox => {
+          columns.push(checkbox.value);
+        });
+        if (columns.length > 0) {
+          exportConfig.columns[tableKey] = columns;
+        }
+      });
+
+      // Collect header filters
+      const contentTextHeaders = document.querySelector('input[name="content_text_headers"]').value;
+      const editionHeaders = document.querySelector('input[name="edition_headers"]').value;
+      const commentaryHeaders = document.querySelector('input[name="commentary_headers"]').value;
+
+      if (contentTextHeaders.trim()) {
+        exportConfig.headers.content_text = contentTextHeaders.split(',').map(h => h.trim());
+      }
+      if (editionHeaders.trim()) {
+        exportConfig.headers.editions = editionHeaders.split(',').map(h => h.trim());
+      }
+      if (commentaryHeaders.trim()) {
+        exportConfig.headers.commentaries = commentaryHeaders.split(',').map(h => h.trim());
+      }
+
+      // Collect PS table filters
+      document.querySelectorAll('#export-modal .texts-filter-btn.active').forEach(button => {
+        exportConfig.psFilters.push(button.getAttribute('data-filter'));
+      });
+
+      // Collect hyperlink settings
+      exportConfig.hyperlinkSettings.includeHyperlinks = document.querySelector('input[name="include_hyperlinks"]').checked;
+      exportConfig.hyperlinkSettings.includeIdColumn = document.querySelector('input[name="include_id_column"]').checked;
+
+      
+
+      // Validate configuration
+      if (exportConfig.tables.length === 0) {
+        alert('Please select at least one table to export.');
+        return;
+      }
+
+      // Show loading message
+      const loadingDiv = document.createElement('div');
+      loadingDiv.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #007bff; color: white; padding: 20px; border-radius: 10px; z-index: 10000; font-size: 18px;';
+      loadingDiv.textContent = '🔄 Processing export... Please wait.';
+      document.body.appendChild(loadingDiv);
+
+      // Send export request
+      fetch('/admin/enhanced-export/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(exportConfig)
+      })
+      .then(response => {
+        
+        
+        if (response.ok) {
+          return response.blob();
+        } else {
+          // Try to get error details
+          return response.text().then(text => {
+            
+            throw new Error('Export failed: ' + text);
+          });
+        }
+      })
+      .then(blob => {
+        loadingDiv.remove();
+        
+        
+        
+        // Create download link
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        
+        // Determine filename based on content type
+        const isZip = blob.type === 'application/zip';
+        if (isZip) {
+          a.download = `malaf_export_${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_')}.zip`;
+        } else {
+          a.download = `malaf_export_${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_')}.csv`;
+        }
+        
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        // Close modal
+        closeModal('export-modal');
+        
+        // Show success message
+        const successDiv = document.createElement('div');
+        successDiv.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #28a745; color: white; padding: 10px; border-radius: 5px; z-index: 1000;';
+        
+        if (isZip) {
+          successDiv.textContent = '✅ Export completed! ZIP file with separate CSV files downloaded.';
+        } else {
+          successDiv.textContent = '✅ Export completed! CSV file downloaded.';
+        }
+        
+        document.body.appendChild(successDiv);
+        
+        setTimeout(() => {
+          successDiv.remove();
+        }, 5000);
+      })
+      .catch(error => {
+        loadingDiv.remove();
+
+        alert('Export failed: ' + error.message);
+      });
+    }
+
+    // Legacy export functions (to be removed)
+    function exportCSV() {
+      // Redirect to enhanced export
+      openExportModal();
+    }
+
+    function exportWithoutHyperlinks() {
+      // Redirect to enhanced export with hyperlinks disabled
+      openExportModal();
+      // Pre-select hyperlink settings
+      setTimeout(() => {
+        document.querySelector('input[name="include_hyperlinks"]').checked = false;
+      }, 100);
+    }
+
+    function createBackup() {
+      const button = event.target;
+      const originalText = button.textContent;
+      button.textContent = "Creating Backup...";
+      button.disabled = true;
+      
+      fetch("/admin/create-backup/", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
+        }
+      })
+      .then(response => {
+        // Check if response is a redirect (authentication issue)
+        if (response.redirected || response.status === 302) {
+          throw new Error('Authentication required. Please log in.');
+        }
+        
+        // Check if response is OK
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return response.json().then(data => {
+            if (data.success) {
+              alert(`Backup successful! ${data.message}`);
+            } else {
+              alert(`Backup failed: ${data.message}`);
+            }
+          });
+        } else {
+          // Response is HTML (successful backup page)
+          alert('Backup created successfully! Check the backups directory.');
+        }
+      })
+      .catch(error => {
+        console.error("Error:", error);
+        if (error.message.includes('Authentication')) {
+          alert('Please log in to create a backup');
+        } else {
+          alert(`Backup failed: ${error.message}`);
+        }
+      })
+      .finally(() => {
+        button.textContent = originalText;
+        button.disabled = false;
+      });
+    }
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+      const modals = document.querySelectorAll('.modal');
+      modals.forEach(modal => {
+        if (event.target === modal) {
+          modal.style.display = 'none';
+        }
+      });
+    }
+
+  // Hide any Django filter elements that might appear
+  document.addEventListener('DOMContentLoaded', function() {
+      function hideDjangoFilters() {
+          const djangoFilters = document.querySelectorAll('.sidebar, .filtered .sidebar, .module h2, .module h3, .breadcrumbs');
+          djangoFilters.forEach(function(element) {
+              // Only hide elements that are actually Django filters or breadcrumbs
+              if ((element.textContent.toLowerCase().includes('filter')) || 
+                  (element.classList.contains('sidebar')) ||
+                  (element.classList.contains('filtered')) ||
+                  (element.classList.contains('breadcrumbs'))) {
+                  element.style.display = 'none';
+                  element.style.visibility = 'hidden';
+                  element.style.opacity = '0';
+                  element.style.width = '0';
+                  element.style.height = '0';
+                  element.style.margin = '0';
+                  element.style.padding = '0';
+              }
+          });
+      }
+      
+      // Run immediately and also after a short delay to catch any dynamically added elements
+      hideDjangoFilters();
+      setTimeout(hideDjangoFilters, 100);
+      setTimeout(hideDjangoFilters, 500);
+  });
+  </script>
+{% endblock %} 

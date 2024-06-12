@@ -1,0 +1,1935 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Semi-Auto Tag Management{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        /* Hide search bar in header for semi-tag page */
+        .header-search-wrapper {
+          display: none !important;
+          visibility: hidden !important;
+          opacity: 0 !important;
+          width: 0 !important;
+          height: 0 !important;
+          position: absolute !important;
+          left: -9999px !important;
+          top: -9999px !important;
+          overflow: hidden !important;
+          clip: rect(0, 0, 0, 0) !important;
+          clip-path: inset(50%) !important;
+          transform: scale(0) !important;
+          filter: blur(10px) !important;
+          pointer-events: none !important;
+          z-index: -9999 !important;
+        }
+
+        .batch-tag-container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        .sections-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto auto;
+            gap: 20px;
+            margin-bottom: 20px;
+            align-items: start;
+        }
+        
+        .section {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        
+        .section.batch-add {
+            grid-column: 1;
+            grid-row: 1;
+        }
+        
+        .section.batch-remove {
+            grid-column: 2;
+            grid-row: 1;
+        }
+        
+        .section.undo-ops {
+            grid-column: 1;
+            grid-row: 2;
+        }
+        
+        .section h2 {
+            margin-top: 0;
+            color: #495057;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-success { background-color: #28a745; color: white; }
+        .btn-danger { background-color: #dc3545; color: white; }
+        .btn-warning { background-color: #ffc107; color: black; }
+        .btn-info { background-color: #17a2b8; color: white; }
+        .btn-secondary { background-color: #6c757d; color: white; }
+        
+        .help-text {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        /* Tag search dropdown styling */
+        .tag-search-container {
+            position: relative;
+        }
+        
+        .tag-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .tag-search-option {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+        }
+        
+        .tag-search-option:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .tag-search-option:last-child {
+            border-bottom: none;
+        }
+        
+        /* Selected tags styling */
+        .selected-tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 8px;
+        }
+        
+        .selected-tag-item {
+            display: inline-flex;
+            align-items: center;
+            background-color: #e9ecef;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            margin: 2px;
+        }
+        
+        .selected-tag-color {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            margin-right: 4px;
+        }
+        
+        .selected-tag-remove {
+            margin-left: 4px;
+            cursor: pointer;
+            color: #6c757d;
+            font-weight: bold;
+        }
+        
+        .selected-tag-remove:hover {
+            color: #dc3545;
+        }
+        
+        /* Auto-expanding textarea */
+        .snippet-input {
+            resize: none;
+            overflow: hidden;
+            min-height: 60px;
+            max-height: 300px;
+        }
+        
+        .tag-selector {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 10px;
+            background: #f8f9fa;
+        }
+        
+        .tag-option {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            cursor: pointer;
+            border-radius: 3px;
+            margin-bottom: 2px;
+        }
+        
+        .tag-option:hover {
+            background-color: #e9ecef;
+        }
+        
+        .tag-option.selected {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .tag-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 8px;
+            border: 1px solid #ccc;
+        }
+        
+        .text-filter-container {
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 10px;
+            background: #f8f9fa;
+        }
+        
+        .text-filter-list {
+            margin-top: 10px;
+        }
+        
+        .text-filter-item {
+            display: inline-block;
+            background: #007bff;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 3px;
+            margin: 2px;
+            font-size: 12px;
+        }
+        
+        .text-filter-item .remove {
+            margin-left: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 12px;
+        }
+        
+        .progress-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .progress-title {
+            font-weight: 500;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .progress-bar {
+            flex: 1;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #ced4da;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #007bff, #0056b3);
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+        
+        .progress-text {
+            font-weight: 500;
+            color: #495057;
+            min-width: 40px;
+        }
+        
+        .progress-message {
+            font-size: 14px;
+            color: #6c757d;
+            font-style: italic;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="batch-tag-container">
+    <h1 style="margin-bottom: 30px; color: #495057;">Semi-Auto Tag Management</h1>
+    <div style="text-align: left; margin-bottom: 20px; color: #6c757d; font-size: 14px;" data-server-ts="{{ current_date|date:'c' }}">
+        <strong>Current Date:</strong> <span id="current-date-text">{{ current_date|date:"F j, Y" }}</span> | <strong>Time:</strong> <span id="current-time-text">{{ current_date|date:"g:i A" }}</span>
+    </div>
+    
+    <!-- Sections Grid for horizontal layout -->
+    <div class="sections-grid">
+        <!-- Single-Batch Add Tags Section -->
+        <div class="section batch-add">
+            <h2>Semi-Auto Add Tags</h2>
+        <form id="batch-add-form" onsubmit="submitBatchAdd(event)">
+            {% csrf_token %}
+            
+            <!-- Tag Selection -->
+            <div class="form-group">
+                <label for="tag-select">Select Tags to Add:</label>
+                
+                <!-- Search bar -->
+                <div style="margin-bottom: 10px;">
+                    <input type="text" id="tag-search-input" placeholder="Search tags..." 
+                           style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px;">
+                </div>
+                
+                <div class="tag-selector">
+                    {% for tag in available_tags %}
+                    <div class="tag-option" data-tag-code="{{ tag.id }}" data-tag-name="{{ tag.name }}" data-tag-rgb="{{ tag.rgb }}">
+                        <div class="tag-color" style="background-color: {{ tag.rgb|default:'#666666' }};"></div>
+                        <span>{{ tag.name }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <input type="hidden" id="selected-tags" name="selected_tags" value="">
+                <div class="help-text">Click on tags to select them. You can select multiple tags.</div>
+                <div style="margin-top: 10px;">
+                    <button type="button" class="btn btn-primary" onclick="openCreateTagModal()">Create New Tag</button>
+                </div>
+            </div>
+            
+            <!-- Snippet Input -->
+            <div class="form-group">
+                <label for="snippets" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <span>Text Snippets to Tag (one per line):</span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: normal; color: #495057;">
+                        <input type="checkbox" id="case-sensitive" name="case_sensitive" checked>
+                        <span>Exact match (case sensitive)</span>
+                    </span>
+                </label>
+                <textarea id="snippets" name="snippets" class="form-control snippet-input" placeholder="Enter text snippets to tag, one per line&#10;Example:&#10;ancient&#10;history&#10;war"></textarea>
+                <div class="help-text">Enter each snippet on a separate line. The system will find and create standoff annotations for all instances of these snippets.</div>
+                <div style="margin-top: 10px; display: flex; gap: 10px;">
+                    <button type="button" class="btn btn-info" onclick="openTokenizeModal()">Tokenize (Greek)</button>
+                    <button type="button" class="btn btn-info" onclick="openLatinTokenizeModal()">Tokenize (Latin)</button>
+                    <button type="button" class="btn btn-warning btn-sm" onclick="cleanupDuplicateSnippets('snippets')" title="Remove duplicate snippets while preserving polytonic differences">Clean Duplicates</button>
+                </div>
+            </div>
+            
+            <!-- PS Text Filter Selection -->
+            <div class="form-group">
+                <label for="text-filters">PS Text Filters (from PS slider):</label>
+                <div class="text-filter-container">
+                    <div class="text-filter-input-container">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="loadAvailableTextFilters()">
+                            Load PS Text Filter Buttons
+                        </button>
+                    </div>
+                    <div class="selected-text-filters" id="selected-text-filters">
+                        <div class="help-text">No PS text filters selected. Click the button above to load and select from the available PS text filter buttons.</div>
+                    </div>
+                </div>
+                <div class="help-text">Select PS text filters from the PS slider to target specific PS records.</div>
+                <input type="hidden" id="selected-text-filters-data" name="selected_text_filters" value="">
+            </div>
+            
+            
+            
+            <!-- Batch Actions -->
+            <div class="batch-actions">
+                <button type="button" class="btn btn-warning" onclick="previewBatchTag()">Preview All Changes</button>
+            </div>
+        </form>
+        </div>
+        
+        <!-- Single-Batch Remove Tags Section moved to dedicated page -->
+        
+        
+        <!-- Undo Operations Section -->
+        <div class="section undo-ops">
+            <h2>Recent Operations</h2>
+            <div id="undo-operations">
+                <p>Loading recent operations...</p>
+            </div>
+            <button type="button" id="refresh-undo-btn" class="btn btn-secondary btn-sm">Refresh</button>
+        </div>
+    </div>
+</div>
+
+<!-- Create New Tag Modal -->
+<div id="create-tag-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>Create New Tag</h2>
+            <span class="close" onclick="closeCreateTagModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        </div>
+        
+        <div class="form-group">
+            <label for="new-tag-name">Tag Name:</label>
+            <input type="text" id="new-tag-name" class="form-control" placeholder="Enter tag name" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="new-tag-rgb">Tag Color:</label>
+            <input type="color" id="new-tag-rgb" class="form-control" value="#666666" style="width: 100px; height: 40px;">
+        </div>
+        
+        <div class="form-group">
+            <label for="new-tag-fileable-under">Fileable Under:</label>
+            <div class="tag-search-container" style="position: relative;">
+                <input type="text" id="new-tag-fileable-under-search" class="form-control" placeholder="Search for parent tags (optional)" autocomplete="off">
+                <div id="new-tag-fileable-under-dropdown" class="tag-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ddd; border-radius: 4px; max-height: 200px; overflow-y: auto; z-index: 1000;">
+                    <!-- Options will be populated by JavaScript -->
+                </div>
+            </div>
+            <div id="new-tag-fileable-under-selected" class="selected-tags-container" style="margin-top: 8px; min-height: 20px;">
+                <!-- Selected tags will be displayed here -->
+            </div>
+            <input type="hidden" id="new-tag-fileable-under" name="fileable_under" value="">
+            <div class="help-text">Optional field for organizing tags hierarchically. Search and select multiple parent tags.</div>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button type="button" class="btn btn-secondary" onclick="closeCreateTagModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="createNewTag()">Create Tag</button>
+        </div>
+    </div>
+</div>
+
+<!-- Tokenize Modal -->
+<div id="tokenize-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>Tokenize Greek Forms</h2>
+            <span class="close" onclick="closeTokenizeModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        </div>
+        
+        <div class="form-group">
+            <label for="lemma-input">Enter Lemma:</label>
+            <input type="text" id="lemma-input" class="form-control" placeholder="Enter Greek lemma (e.g., λόγος)" required>
+            <div class="help-text">Enter a Greek lemma to fetch all its attested forms from the uniqueTokens database.</div>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button type="button" class="btn btn-secondary" onclick="closeTokenizeModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="tokenizeLemma()">Tokenize Greek</button>
+        </div>
+    </div>
+</div>
+
+<!-- Latin Tokenize Modal -->
+<div id="latin-tokenize-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>Tokenize Latin Forms</h2>
+            <span class="close" onclick="closeLatinTokenizeModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        </div>
+        
+        <div class="form-group">
+            <label for="latin-lemma-input">Enter Latin Lemma:</label>
+            <input type="text" id="latin-lemma-input" class="form-control" placeholder="Enter Latin lemma (e.g., amor, amoris)" required>
+            <div class="help-text">Enter a Latin lemma to fetch all its attested forms. (Backend implementation pending)</div>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+            <button type="button" class="btn btn-secondary" onclick="closeLatinTokenizeModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="tokenizeLatinLemma()">Tokenize Latin</button>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div id="preview-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>Preview Batch Tag Operation</h2>
+            <span class="close" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        </div>
+        <div id="preview-content">
+            <!-- Preview content will be loaded here -->
+        </div>
+        <div style="margin-top: 20px; text-align: right;">
+            <button id="cancel-execute" class="btn btn-secondary" style="margin-right: 10px;">Cancel</button>
+            <button id="confirm-execute" class="btn btn-primary">Execute Operation</button>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Section -->
+<div id="progress-section" class="progress-section" style="display: none;">
+    <div class="progress-title">Processing Batch Operations</div>
+    <div class="progress-container">
+        <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="progress-text" class="progress-text">0%</div>
+    </div>
+    <div id="progress-message" class="progress-message">Starting operation...</div>
+</div>
+
+<script>
+// Include the JavaScript from the original batch_tag.html template
+// This will handle all the functionality for tag selection, previews, etc.
+document.addEventListener('DOMContentLoaded', function() {
+    // Adjust displayed time to client's local timezone
+    (function adjustHeaderTimeToLocal() {
+        const container = document.querySelector('[data-server-ts]');
+        if (!container) return;
+        const iso = container.getAttribute('data-server-ts');
+        if (!iso) return;
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return;
+        const dateEl = document.getElementById('current-date-text');
+        const timeEl = document.getElementById('current-time-text');
+        if (!dateEl || !timeEl) return;
+        // Format using client locale
+        const dateStr = d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        dateEl.textContent = dateStr;
+        timeEl.textContent = timeStr;
+    })();
+
+    // Tag selection functionality
+    const tagSelector = document.querySelector('.tag-selector');
+    const selectedTagsInput = document.getElementById('selected-tags');
+    const selectedTags = new Set();
+    const searchInput = document.getElementById('tag-search-input');
+    
+    // Store all original tag options for filtering
+    const allTagOptions = Array.from(document.querySelectorAll('.tag-option'));
+    
+    // Function to render tag options with filtering
+    function renderTagOptions(tags) {
+        tagSelector.innerHTML = '';
+        
+        if (tags.length === 0) {
+            tagSelector.innerHTML = '<div class="help-text">No tags match your search.</div>';
+            return;
+        }
+        
+        tags.forEach(tag => {
+            const tagElement = document.createElement('div');
+            tagElement.className = 'tag-option';
+            tagElement.dataset.tagCode = tag.dataset.tagCode;
+            tagElement.dataset.tagName = tag.dataset.tagName;
+            tagElement.dataset.tagRgb = tag.dataset.tagRgb;
+            
+            tagElement.innerHTML = `
+                <div class="tag-color" style="background-color: ${tag.dataset.tagRgb || '#666666'};"></div>
+                <span>${tag.dataset.tagName}</span>
+            `;
+            
+            tagElement.addEventListener('click', function() {
+                const tagCode = this.dataset.tagCode;
+                if (selectedTags.has(tagCode)) {
+                    selectedTags.delete(tagCode);
+                    this.classList.remove('selected');
+                } else {
+                    selectedTags.add(tagCode);
+                    this.classList.add('selected');
+                }
+                updateSelectedTags();
+            });
+            
+            // Check if this tag is already selected
+            if (selectedTags.has(tag.dataset.tagCode)) {
+                tagElement.classList.add('selected');
+            }
+            
+            tagSelector.appendChild(tagElement);
+        });
+    }
+    
+    // Add click event listeners to existing tag options
+    function initializeTagOptions() {
+        const existingTagOptions = document.querySelectorAll('.tag-option');
+        existingTagOptions.forEach(tagOption => {
+            tagOption.addEventListener('click', function() {
+                const tagCode = this.dataset.tagCode;
+                if (selectedTags.has(tagCode)) {
+                    selectedTags.delete(tagCode);
+                    this.classList.remove('selected');
+                } else {
+                    selectedTags.add(tagCode);
+                    this.classList.add('selected');
+                }
+                updateSelectedTags();
+            });
+        });
+    }
+    
+    // Initialize existing tag options
+    initializeTagOptions();
+    
+    // Auto-expand textarea functionality
+    function initializeAutoExpandTextarea() {
+        const textareas = document.querySelectorAll('.snippet-input');
+        
+        textareas.forEach(textarea => {
+            // Function to adjust height
+            function adjustHeight() {
+                textarea.style.height = 'auto';
+                const scrollHeight = textarea.scrollHeight;
+                const minHeight = 60;
+                const maxHeight = 300;
+                
+                // Set height to content height, but within min/max bounds
+                const newHeight = Math.max(minHeight, Math.min(maxHeight, scrollHeight));
+                textarea.style.height = newHeight + 'px';
+                
+                // If content exceeds max height, show scrollbar
+                if (scrollHeight > maxHeight) {
+                    textarea.style.overflowY = 'auto';
+                } else {
+                    textarea.style.overflowY = 'hidden';
+                }
+            }
+            
+            // Initial adjustment
+            adjustHeight();
+            
+            // Adjust on input
+            textarea.addEventListener('input', adjustHeight);
+            
+            // Adjust on paste
+            textarea.addEventListener('paste', function() {
+                // Use setTimeout to allow paste content to be processed
+                setTimeout(adjustHeight, 10);
+            });
+        });
+    }
+    
+    // Initialize auto-expand functionality
+    initializeAutoExpandTextarea();
+    
+    // Search functionality
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const filteredTags = allTagOptions.filter(tag => 
+            tag.dataset.tagName.toLowerCase().includes(searchTerm)
+        );
+        renderTagOptions(filteredTags);
+    });
+    
+    // Update selected tags display
+    function updateSelectedTags() {
+        const tagsArray = Array.from(selectedTags);
+        selectedTagsInput.value = tagsArray.join(',');
+        const count = selectedTags.size;
+        const countElement = document.getElementById('selection-count');
+        if (countElement) {
+            countElement.textContent = count > 0 ? `${count} tag(s) selected` : '';
+        }
+    }
+    
+    // Clear selection
+    document.getElementById('clear-selection')?.addEventListener('click', function() {
+        selectedTags.clear();
+        selectedTagsInput.value = '';
+        renderTagOptions(allTagOptions);
+        updateSelectedTags();
+    });
+    
+    // Load available text filters (dynamically from backend like tag-hierarchy-slider)
+    window.loadAvailableTextFilters = function() {
+        const container = document.getElementById('selected-text-filters');
+        container.innerHTML = '<div class="help-text">Loading text filters...</div>';
+        
+        // Load texts hierarchy from backend (same as tag-hierarchy-slider)
+        fetch('/admin/core/ps/get-texts-hierarchy/')
+            .then(response => {
+                if (response.redirected || response.status === 302) {
+                    throw new Error('Authentication required. Please log in.');
+                }
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.hierarchy) {
+                    renderTextsHierarchy(data.hierarchy);
+                } else {
+                    console.error('No hierarchy data received:', data);
+                    container.innerHTML = '<div class="help-text">No text filters available.</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading texts hierarchy:', error);
+                container.innerHTML = '<div class="help-text">Error loading text filters. Please try again.</div>';
+            });
+    };
+    
+    // Render the texts hierarchy (adapted from tag-hierarchy-slider)
+    function renderTextsHierarchy(hierarchy) {
+        const container = document.getElementById('selected-text-filters');
+        container.innerHTML = '';
+        
+        // Create Favorites section (hardcoded as requested)
+        const favoritesSection = document.createElement('div');
+        favoritesSection.className = 'texts-filter-section';
+        favoritesSection.innerHTML = `
+            <div class="filter-section-header">
+                <h4>Favorites</h4>
+            </div>
+            <div class="favorites-content">
+                <div class="help-text">No favorites available yet.</div>
+            </div>
+        `;
+        container.appendChild(favoritesSection);
+        
+        // Create Texts section with dynamic hierarchy
+        const textsSection = document.createElement('div');
+        textsSection.className = 'texts-filter-section';
+        
+        const hierarchyHtml = hierarchy.map(langData => {
+            const colors = {
+                'greek': '#8B4513',
+                'latin': '#4169E1',
+                'arabic': '#228B22',
+                'chinese': '#DC143C',
+                'persian': '#FF8C00',
+                'sanskrit': '#9932CC'
+            };
+            const color = colors[langData.name.toLowerCase()] || '#666666';
+            
+            const authorsHtml = langData.authors.map(authorData => {
+                const authorTitlesHtml = authorData.titles.map(titleData => `
+                    <button class="texts-filter-btn" data-filter="${titleData.name}" 
+                            style="display: block; width: 100%; padding: 6px 12px; margin: 2px 0; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; text-align: left;">
+                        ${titleData.name}
+                    </button>
+                `).join('');
+                
+                return `
+                    <div class="texts-hierarchy-item">
+                        <button class="texts-hierarchy-toggle texts-filter-btn" data-group="${langData.name.toLowerCase()}-${authorData.name.toLowerCase()}" data-filter="${authorData.name}"
+                                style="display: flex; width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; margin: 4px 0;">
+                            <div class="texts-hierarchy-left-half" style="width: 8px; background-color: ${color}; opacity: 0.7; margin-right: 8px; border-radius: 2px;"></div>
+                            <div class="texts-hierarchy-right-half" style="flex: 1; display: flex; align-items: center;">
+                                <span class="toggle-icon" style="margin-right: 8px;">▶</span>
+                                <span class="texts-group-name" style="flex: 1;">${authorData.name}</span>
+                                <span class="texts-hierarchy-count" style="color: #666;">(${authorData.count})</span>
+                            </div>
+                        </button>
+                        <div class="texts-hierarchy-children" style="margin-left: 20px; display: none;">
+                            ${authorTitlesHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            return `
+                <div class="texts-hierarchy-item">
+                    <button class="texts-hierarchy-toggle texts-filter-btn" data-group="${langData.name.toLowerCase()}" data-filter="${langData.name}"
+                            style="display: flex; width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; margin: 4px 0;">
+                        <div class="texts-hierarchy-left-half" style="width: 8px; background-color: ${color}; margin-right: 8px; border-radius: 2px;"></div>
+                        <div class="texts-hierarchy-right-half" style="flex: 1; display: flex; align-items: center;">
+                            <span class="toggle-icon" style="margin-right: 8px;">▶</span>
+                            <span class="texts-group-name" style="flex: 1;">${langData.name}</span>
+                            <span class="texts-hierarchy-count" style="color: #666;">(${langData.count})</span>
+                        </div>
+                    </button>
+                    <div class="texts-hierarchy-children" style="margin-left: 20px; display: none;">
+                        ${authorsHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        textsSection.innerHTML = `
+            <div class="filter-section-header">
+                <h4>Texts</h4>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                        <input type="checkbox" id="select-all-texts" onchange="toggleSelectAllTexts()">
+                        <span style="font-size: 14px;">Select All</span>
+                    </label>
+                </div>
+            </div>
+            <div class="texts-filter-hierarchy">
+                ${hierarchyHtml}
+            </div>
+        `;
+        container.appendChild(textsSection);
+        
+        // Bind toggle functionality
+        bindTextFilterToggleFunctionality();
+    };
+    
+    // Bind toggle functionality for text filter hierarchy
+    function bindTextFilterToggleFunctionality() {
+        // Bind hierarchy toggle buttons (both selection and expansion)
+        document.querySelectorAll('.texts-hierarchy-toggle').forEach(toggle => {
+            toggle.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const children = this.nextElementSibling;
+                const icon = this.querySelector('.toggle-icon');
+                const filterValue = this.getAttribute('data-filter');
+                
+                // Handle selection (like tag-hierarchy-slider)
+                if (filterValue) {
+                    if (this.style.background === 'rgb(212, 237, 218)') {
+                        this.style.background = 'white';
+                        this.style.color = 'black';
+                    } else {
+                        this.style.background = '#d4edda';
+                        this.style.color = 'black';
+                    }
+                    updateSelectedTextFilters();
+                }
+                
+                // Handle expansion/collapse
+                if (children && icon) {
+                    if (children.style.display === 'none' || children.style.display === '') {
+                        children.style.display = 'block';
+                        icon.textContent = '▼';
+                    } else {
+                        children.style.display = 'none';
+                        icon.textContent = '▶';
+                    }
+                }
+            });
+        });
+        
+        // Bind regular text filter buttons (titles only)
+        document.querySelectorAll('.texts-filter-btn:not(.texts-hierarchy-toggle)').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const filterValue = this.getAttribute('data-filter');
+                if (this.style.background === 'rgb(212, 237, 218)') {
+                    this.style.background = 'white';
+                    this.style.color = 'black';
+                } else {
+                    this.style.background = '#d4edda';
+                    this.style.color = 'black';
+                }
+                updateSelectedTextFilters();
+            });
+        });
+    };
+    
+    // Display text filters
+    function displayTextFilters(hierarchy) {
+        const container = document.getElementById('selected-text-filters');
+        container.innerHTML = '';
+        
+        Object.entries(hierarchy).forEach(([groupKey, groupData]) => {
+            if (groupData.texts && groupData.texts.length > 0) {
+                const groupDiv = document.createElement('div');
+                groupDiv.style.marginBottom = '15px';
+                
+                const groupTitle = document.createElement('h4');
+                groupTitle.textContent = groupData.name;
+                groupTitle.style.color = groupData.color;
+                groupTitle.style.marginBottom = '10px';
+                groupDiv.appendChild(groupTitle);
+                
+                groupData.texts.forEach(text => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-sm btn-outline-primary';
+                    button.textContent = text.display;
+                    button.style.margin = '2px';
+                    button.onclick = function() {
+                        toggleTextFilter(text.filter, this);
+                    };
+                    groupDiv.appendChild(button);
+                });
+                
+                container.appendChild(groupDiv);
+            }
+        });
+    }
+    
+    // Toggle text filter selection
+    function toggleTextFilter(filter, button) {
+        if (button.classList.contains('btn-primary')) {
+            button.classList.remove('btn-primary');
+            button.classList.add('btn-outline-primary');
+        } else {
+            button.classList.remove('btn-outline-primary');
+            button.classList.add('btn-primary');
+        }
+        updateSelectedTextFilters();
+    }
+    
+    // Update selected text filters data
+    function updateSelectedTextFilters() {
+        const selectedButtons = document.querySelectorAll('#selected-text-filters .texts-filter-btn[style*="background: rgb(212, 237, 218)"]');
+        const selectedFilters = Array.from(selectedButtons).map(btn => btn.getAttribute('data-filter'));
+        const jsonValue = JSON.stringify(selectedFilters);
+        document.getElementById('selected-text-filters-data').value = jsonValue;
+        console.log('Selected text filters:', selectedFilters);
+        console.log('JSON value:', jsonValue);
+        
+        // Update Select All checkbox state
+        updateSelectAllCheckbox();
+    }
+    
+    // Toggle Select All checkbox functionality
+    window.toggleSelectAllTexts = function() {
+        const selectAllCheckbox = document.getElementById('select-all-texts');
+        const allTextButtons = document.querySelectorAll('#selected-text-filters .texts-filter-btn');
+        
+        if (selectAllCheckbox.checked) {
+            // Select all text filter buttons (languages, authors, and titles)
+            allTextButtons.forEach(btn => {
+                btn.style.background = '#d4edda';
+                btn.style.color = 'black';
+            });
+        } else {
+            // Deselect all text filter buttons
+            allTextButtons.forEach(btn => {
+                btn.style.background = 'white';
+                btn.style.color = 'black';
+            });
+        }
+        
+        updateSelectedTextFilters();
+    };
+    
+    // Update Select All checkbox state based on current selections
+    function updateSelectAllCheckbox() {
+        const selectAllCheckbox = document.getElementById('select-all-texts');
+        const allTextButtons = document.querySelectorAll('#selected-text-filters .texts-filter-btn');
+        const selectedButtons = document.querySelectorAll('#selected-text-filters .texts-filter-btn[style*="background: rgb(212, 237, 218)"]');
+        
+        if (allTextButtons.length === 0) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        } else if (selectedButtons.length === allTextButtons.length) {
+            selectAllCheckbox.checked = true;
+            selectAllCheckbox.indeterminate = false;
+        } else if (selectedButtons.length > 0) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = true;
+        } else {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        }
+    }
+    
+    // Preview batch tag
+    window.previewBatchTag = function() {
+        const selectedTags = document.getElementById('selected-tags').value;
+        const snippets = document.getElementById('snippets').value;
+        const textFilters = document.getElementById('selected-text-filters-data').value;
+        
+        
+        if (!selectedTags) {
+            alert('Please select at least one tag');
+            return;
+        }
+        
+        if (!snippets.trim()) {
+            alert('Please enter at least one snippet');
+            return;
+        }
+        
+        // Parse text filters safely
+        let textFiltersArray = [];
+        try {
+            textFiltersArray = JSON.parse(textFilters || '[]');
+        } catch (e) {
+            console.error('Invalid JSON in text filters:', textFilters);
+            textFiltersArray = [];
+        }
+        
+        // Check for too many text filters
+        if (textFiltersArray.length > 100) {
+            alert(`Too many text filters selected (${textFiltersArray.length}). Please select fewer than 100 text filters for better performance.`);
+            return;
+        }
+        
+        const data = {
+            selected_tags: selectedTags.split(',').filter(t => t.trim()),
+            filter_data: {
+                snippets: snippets.split('\n').filter(s => s.trim()),
+                text_filters: textFiltersArray,
+                case_sensitive: document.getElementById('case-sensitive').checked
+            }
+        };
+        
+        // Get CSRF token from multiple possible sources
+        let csrfToken = null;
+        
+        // Try meta tag first
+        const metaToken = document.querySelector('meta[name=csrf-token]');
+        if (metaToken) {
+            csrfToken = metaToken.getAttribute('content');
+        }
+        
+        // Try form input as fallback
+        if (!csrfToken) {
+            const formToken = document.querySelector('[name=csrfmiddlewaretoken]');
+            if (formToken) {
+                csrfToken = formToken.value;
+            }
+        }
+        
+        // Try to get from cookie as last resort
+        if (!csrfToken) {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const [name, value] = cookie.trim().split('=');
+                if (name === 'csrftoken') {
+                    csrfToken = value;
+                    break;
+                }
+            }
+        }
+        
+        if (!csrfToken) {
+            console.error('CSRF token not found. Available sources:');
+            console.error('Meta tag:', document.querySelector('meta[name=csrf-token]'));
+            console.error('Form token:', document.querySelector('[name=csrfmiddlewaretoken]'));
+            console.error('Cookies:', document.cookie);
+            alert('CSRF token not found. Please refresh the page and try again.');
+            return;
+        }
+        
+        
+        fetch('{% url "admin:semi_tag_preview" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (response.status === 403) {
+                throw new Error('CSRF verification failed. Please refresh the page and try again.');
+            }
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showPreview(data.preview_html);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error previewing batch tag operation');
+        });
+    };
+    
+    // Submit batch add form
+    window.submitBatchAdd = function(event) {
+        event.preventDefault();
+        
+        const selectedTags = document.getElementById('selected-tags').value;
+        const snippets = document.getElementById('snippets').value;
+        const textFilters = document.getElementById('selected-text-filters-data').value;
+        
+        if (!selectedTags) {
+            alert('Please select at least one tag');
+            return;
+        }
+        
+        if (!snippets.trim()) {
+            alert('Please enter at least one snippet');
+            return;
+        }
+        
+        // Parse text filters safely
+        let textFiltersArray = [];
+        try {
+            textFiltersArray = JSON.parse(textFilters || '[]');
+        } catch (e) {
+            console.error('Invalid JSON in text filters:', textFilters);
+            textFiltersArray = [];
+        }
+        
+        // Use the new selected_actions format to ensure annotations are created
+        const snippetsArray = snippets.split('\n').filter(s => s.trim());
+        const selectedActions = [];
+        
+        // Create a dummy action for each snippet (the backend will find the actual positions)
+        snippetsArray.forEach(snippet => {
+            selectedActions.push({
+                ps_id: 0, // Will be determined by backend
+                snippet: snippet,
+                action: 'add'
+            });
+        });
+        
+        const data = {
+            selected_actions: selectedActions,
+            selected_tags: selectedTags.split(',').filter(t => t.trim()),
+            filter_data: {
+                snippets: snippetsArray,
+                text_filters: textFiltersArray,
+                case_sensitive: document.getElementById('case-sensitive').checked
+            }
+        };
+        
+        fetch('{% url "admin:semi_tag_add" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`Successfully added ${data.added} annotations, skipped ${data.skipped} positions`);
+                // Clear form
+                document.getElementById('selected-tags').value = '';
+                document.getElementById('snippets').value = '';
+                document.getElementById('selected-text-filters-data').value = '[]';
+                // Clear selected filters display
+                document.querySelectorAll('#selected-text-filters .texts-filter-btn').forEach(btn => {
+                    btn.style.background = 'white';
+                });
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error submitting batch add operation');
+        });
+    };
+    
+    // Submit batch remove form
+    window.submitBatchRemove = function(event) {
+        event.preventDefault();
+        
+        const selectedTag = document.getElementById('remove-tag-select').value;
+        const snippets = document.getElementById('remove-snippets').value;
+        
+        if (!selectedTag) {
+            alert('Please select a tag to remove');
+            return;
+        }
+        
+        // For remove operations, snippets are optional - if empty, remove from all snippets
+        const data = {
+            selected_tags: [selectedTag],
+            filter_data: {
+                snippets: snippets.trim() ? snippets.split('\n').filter(s => s.trim()) : []
+            }
+        };
+        
+        // Show progress section
+        const progressSection = document.getElementById('progress-section');
+        if (progressSection) {
+            progressSection.style.display = 'block';
+            // Update progress display to show processing
+            const progressFill = document.getElementById('progress-fill');
+            const progressText = document.getElementById('progress-text');
+            const progressMessage = document.getElementById('progress-message');
+            
+            if (progressFill && progressText && progressMessage) {
+                progressFill.style.width = '0%';
+                progressText.textContent = '0%';
+                progressMessage.textContent = 'Starting batch remove operation...';
+            }
+        }
+        
+        fetch('{% url "admin:semi_tag_remove" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Start progress tracking if operation_id is provided
+                if (data.operation_id) {
+                    startProgressTracking(data.operation_id);
+                } else {
+                    // Fallback: show completion immediately
+                    if (progressSection) {
+                        const progressFill = document.getElementById('progress-fill');
+                        const progressText = document.getElementById('progress-text');
+                        const progressMessage = document.getElementById('progress-message');
+                        
+                        if (progressFill && progressText && progressMessage) {
+                            progressFill.style.width = '100%';
+                            progressText.textContent = '100%';
+                            progressMessage.textContent = 'Operation completed successfully!';
+                        }
+                        
+                        // Hide progress section after delay
+                        setTimeout(() => {
+                            if (progressSection) {
+                                progressSection.style.display = 'none';
+                            }
+                            alert(`Successfully removed ${data.removed} annotations, skipped ${data.skipped} positions`);
+                            // Clear form
+                            document.getElementById('remove-tag-select').value = '';
+                            document.getElementById('remove-snippets').value = '';
+                        }, 1500);
+                    } else {
+                        alert(`Successfully removed ${data.removed} annotations, skipped ${data.skipped} positions`);
+                        // Clear form
+                        document.getElementById('remove-tag-select').value = '';
+                        document.getElementById('remove-snippets').value = '';
+                    }
+                }
+            } else {
+                if (progressSection) {
+                    progressSection.style.display = 'none';
+                }
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            if (progressSection) {
+                progressSection.style.display = 'none';
+            }
+            alert('Error submitting batch remove operation');
+        });
+    };
+    
+    // Progress tracking functionality
+    let currentOperationId = null;
+    let progressInterval = null;
+    let progressTimeout = null;
+    
+    function startProgressTracking(operationId) {
+        currentOperationId = operationId;
+        const progressSection = document.getElementById('progress-section');
+        
+        // Show progress section
+        if (progressSection) {
+            progressSection.style.display = 'block';
+        }
+        
+        // Set a timeout to stop progress tracking after 5 minutes
+        progressTimeout = setTimeout(() => {
+            console.warn('Progress tracking timeout reached, stopping polling');
+            stopProgressTracking();
+        }, 300000); // 5 minutes
+        
+        // Start polling for progress updates
+        progressInterval = setInterval(() => {
+            fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        updateProgressDisplay(data.progress);
+                        
+                        // If operation is completed, stop polling
+                        if (data.progress.status === 'completed' || data.progress.status === 'error') {
+                            stopProgressTracking();
+                            
+                            // Hide progress section after a short delay
+                            setTimeout(() => {
+                                if (progressSection) {
+                                    progressSection.style.display = 'none';
+                                }
+                                // Show completion message
+                                alert(`Successfully removed ${data.progress.current || 0} annotations`);
+                                // Clear form
+                                document.getElementById('remove-tag-select').value = '';
+                                document.getElementById('remove-snippets').value = '';
+                            }, 2000);
+                        }
+                    } else {
+                        // If the operation is not found or has an error, stop polling
+                        console.warn('Progress fetch failed:', data.error);
+                        stopProgressTracking();
+                        if (progressSection) {
+                            progressSection.style.display = 'none';
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching progress:', error);
+                    // Stop polling on network errors
+                    stopProgressTracking();
+                    if (progressSection) {
+                        progressSection.style.display = 'none';
+                    }
+                });
+        }, 1000); // Poll every second
+    }
+    
+    function updateProgressDisplay(progress) {
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const progressMessage = document.getElementById('progress-message');
+        
+        if (progressFill && progressText && progressMessage) {
+            progressFill.style.width = progress.percentage + '%';
+            progressText.textContent = progress.percentage + '%';
+            progressMessage.textContent = progress.message || 'Processing...';
+        }
+    }
+    
+    function stopProgressTracking() {
+        if (progressInterval) {
+            clearInterval(progressInterval);
+            progressInterval = null;
+        }
+        if (progressTimeout) {
+            clearTimeout(progressTimeout);
+            progressTimeout = null;
+        }
+        currentOperationId = null;
+    }
+    
+    // Preview batch remove
+    window.previewBatchRemove = function() {
+        const selectedTag = document.getElementById('remove-tag-select').value;
+        const snippets = document.getElementById('remove-snippets').value;
+        
+        if (!selectedTag) {
+            alert('Please select a tag to remove');
+            return;
+        }
+        
+        const data = {
+            selected_tags: [selectedTag],
+            filter_data: {
+                snippets: snippets.split('\n').filter(s => s.trim())
+            }
+        };
+        
+        fetch('{% url "admin:semi_tag_remove_preview" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showPreview(data.preview_html);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error previewing batch remove operation');
+        });
+    };
+    
+    // Show preview modal
+    function showPreview(html) {
+        const modal = document.getElementById('preview-modal');
+        const content = document.getElementById('preview-content');
+        content.innerHTML = html;
+        modal.style.display = 'block';
+    }
+    
+    // Close preview modal
+    document.querySelector('.close')?.addEventListener('click', function() {
+        document.getElementById('preview-modal').style.display = 'none';
+    });
+    
+    // Confirm execute
+    document.getElementById('confirm-execute')?.addEventListener('click', function() {
+        // Determine which operation to execute based on the current form state
+        const addForm = document.getElementById('batch-add-form');
+        const removeForm = document.getElementById('batch-remove-form');
+        
+        // Create a fake event object since the submit functions expect one
+        const fakeEvent = { preventDefault: function() {} };
+        
+        // Check if we're in remove mode (remove form is visible and has a selected tag)
+        const removeTagSelect = document.getElementById('remove-tag-select');
+        const isRemoveMode = removeForm && removeTagSelect && removeTagSelect.value;
+        
+        if (isRemoveMode) {
+            // Execute remove operation
+            submitBatchRemove(fakeEvent);
+        } else {
+            // Execute add operation
+            submitBatchAdd(fakeEvent);
+        }
+        
+        // Close the modal
+        document.getElementById('preview-modal').style.display = 'none';
+    });
+    
+    // Cancel execute
+    document.getElementById('cancel-execute')?.addEventListener('click', function() {
+        document.getElementById('preview-modal').style.display = 'none';
+    });
+    
+    // Load undo operations
+    window.showUndoOperations = function() {
+        fetch('{% url "admin:semi_tag_undo_list" %}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayUndoOperations(data.undo_list);
+                } else {
+                    alert('Error loading undo operations: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading undo operations');
+            });
+    };
+    
+    // Display undo operations
+    function displayUndoOperations(operations) {
+        const container = document.getElementById('undo-operations');
+        if (operations.length === 0) {
+            container.innerHTML = '<p>No undoable operations found.</p>';
+            return;
+        }
+        
+        let html = '<div class="undo-list">';
+        operations.forEach(op => {
+            html += `
+                <div class="undo-item" style="border: 1px solid #ddd; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                    <strong>${op.command_type.toUpperCase()}</strong> - ${op.tag_names.join(', ')}
+                    <br><small>${op.timestamp}</small>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="undoOperation(${op.id})" style="float: right;">Undo</button>
+                </div>
+            `;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+    }
+    
+    // Undo operation
+    window.undoOperation = function(undoId) {
+        if (!confirm('Are you sure you want to undo this operation?')) {
+            return;
+        }
+        
+        fetch('{% url "admin:semi_tag_undo" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({ undo_log_id: undoId })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Operation undone successfully');
+                showUndoOperations(); // Refresh the list
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error undoing operation');
+        });
+    };
+    
+    // Load undo operations on page load
+    showUndoOperations();
+    
+    // Initialize tag search functionality for create tag modal
+    function initializeTagSearch() {
+        const searchInput = document.getElementById('new-tag-fileable-under-search');
+        const dropdown = document.getElementById('new-tag-fileable-under-dropdown');
+        const hiddenInput = document.getElementById('new-tag-fileable-under');
+        const selectedContainer = document.getElementById('new-tag-fileable-under-selected');
+        
+        if (!searchInput || !dropdown || !hiddenInput || !selectedContainer) return;
+        
+        // Track selected tags
+        let selectedTags = new Set();
+        
+        // Update the hidden input with comma-separated tag codes
+        function updateHiddenInput() {
+            hiddenInput.value = Array.from(selectedTags).join(',');
+        }
+        
+        // Display selected tags
+        function displaySelectedTags() {
+            selectedContainer.innerHTML = '';
+            selectedTags.forEach(tagCode => {
+                // Find the tag data
+                const tagElement = Array.from(document.querySelectorAll('.tag-option')).find(tag => tag.dataset.tagCode === tagCode);
+                if (tagElement) {
+                    const tagItem = document.createElement('div');
+                    tagItem.className = 'selected-tag-item';
+                    tagItem.innerHTML = `
+                        <div class="selected-tag-color" style="background-color: ${tagElement.dataset.tagRgb || '#666666'};"></div>
+                        <span>${tagElement.dataset.tagName}</span>
+                        <span class="selected-tag-remove" onclick="removeSelectedTag('${tagCode}')">×</span>
+                    `;
+                    selectedContainer.appendChild(tagItem);
+                }
+            });
+        }
+        
+        // Remove selected tag
+        window.removeSelectedTag = function(tagCode) {
+            selectedTags.delete(tagCode);
+            updateHiddenInput();
+            displaySelectedTags();
+        };
+        
+        // Populate dropdown with available tags
+        function populateDropdown() {
+            const allTags = Array.from(document.querySelectorAll('.tag-option'));
+            dropdown.innerHTML = '';
+            
+            allTags.forEach(tag => {
+                // Skip if already selected
+                if (selectedTags.has(tag.dataset.tagCode)) return;
+                
+                const option = document.createElement('div');
+                option.className = 'tag-search-option';
+                option.style.padding = '8px 12px';
+                option.style.cursor = 'pointer';
+                option.style.borderBottom = '1px solid #eee';
+                option.innerHTML = `
+                    <div class="tag-color" style="display: inline-block; width: 12px; height: 12px; background-color: ${tag.dataset.tagRgb || '#666666'}; border-radius: 2px; margin-right: 8px; vertical-align: middle;"></div>
+                    <span>${tag.dataset.tagName}</span>
+                `;
+                
+                option.addEventListener('click', function() {
+                    selectedTags.add(tag.dataset.tagCode);
+                    updateHiddenInput();
+                    displaySelectedTags();
+                    searchInput.value = ''; // Clear search input
+                    dropdown.style.display = 'none';
+                });
+                
+                dropdown.appendChild(option);
+            });
+        }
+        
+        // Show dropdown
+        searchInput.addEventListener('focus', function() {
+            populateDropdown();
+            dropdown.style.display = 'block';
+        });
+        
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.style.display = 'none';
+            }
+        });
+        
+        // Filter dropdown options based on search
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const options = dropdown.querySelectorAll('.tag-search-option');
+            
+            options.forEach(option => {
+                const tagName = option.textContent.toLowerCase();
+                if (tagName.includes(searchTerm)) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        });
+        
+        // Clear search when Enter is pressed
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchInput.value = '';
+                dropdown.style.display = 'none';
+            }
+        });
+    }
+    
+    // Create New Tag functionality
+    window.openCreateTagModal = function() {
+        document.getElementById('create-tag-modal').style.display = 'block';
+        // Initialize tag search after modal is shown
+        setTimeout(initializeTagSearch, 100);
+    };
+    
+    window.closeCreateTagModal = function() {
+        document.getElementById('create-tag-modal').style.display = 'none';
+        // Clear form fields
+        document.getElementById('new-tag-name').value = '';
+        document.getElementById('new-tag-rgb').value = '#666666';
+        document.getElementById('new-tag-fileable-under-search').value = '';
+        document.getElementById('new-tag-fileable-under').value = '';
+        document.getElementById('new-tag-fileable-under-dropdown').style.display = 'none';
+        document.getElementById('new-tag-fileable-under-selected').innerHTML = '';
+    };
+    
+    // Create new tag function
+    window.createNewTag = function() {
+        const tagName = document.getElementById('new-tag-name').value.trim();
+        const tagColor = document.getElementById('new-tag-rgb').value;
+        const fileableUnder = document.getElementById('new-tag-fileable-under').value;
+        
+        if (!tagName) {
+            alert('Please enter a tag name.');
+            return;
+        }
+        
+        // Get CSRF token
+        let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        }
+        if (!csrfToken) {
+            csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        }
+        
+        // Send request to create tag
+        fetch('{% url "admin:create_tag" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                name: tagName,
+                rgb: tagColor,
+                fileable_under: fileableUnder
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Tag created successfully!');
+                closeCreateTagModal();
+                // Refresh the page to show the new tag
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error creating tag: ' + error.message);
+        });
+    };
+
+    // Tokenize functionality
+    window.openTokenizeModal = function() {
+        document.getElementById('tokenize-modal').style.display = 'block';
+    };
+    
+    window.closeTokenizeModal = function() {
+        document.getElementById('tokenize-modal').style.display = 'none';
+        document.getElementById('lemma-input').value = '';
+    };
+
+    // Latin Tokenize functionality
+    window.openLatinTokenizeModal = function() {
+        document.getElementById('latin-tokenize-modal').style.display = 'block';
+    };
+    
+    window.closeLatinTokenizeModal = function() {
+        document.getElementById('latin-tokenize-modal').style.display = 'none';
+        document.getElementById('latin-lemma-input').value = '';
+    };
+    
+    // Helper function to remove duplicate snippets from textarea content
+    window.removeDuplicateSnippets = function(textarea) {
+        const currentContent = textarea.value.trim();
+        if (!currentContent) return;
+        
+        // Split by newlines and filter out empty lines
+        const snippets = currentContent.split('\n')
+            .map(snippet => snippet.trim())
+            .filter(snippet => snippet.length > 0);
+        
+        // Remove duplicates (case-sensitive)
+        const uniqueSnippets = [...new Set(snippets)];
+        
+        // Update textarea with unique snippets
+        textarea.value = uniqueSnippets.join('\n');
+        
+        return uniqueSnippets.length;
+    };
+    
+    // Helper function to normalize Greek polytonic characters for duplicate detection
+    window.normalizePolytonics = function(text) {
+        if (!text) return text;
+        
+        // Greek accent mapping: grave and circumflex to acute
+        const accentMapping = {
+            'ὰ': 'ά', 'ὲ': 'έ', 'ὴ': 'ή', 'ὶ': 'ί', 'ὸ': 'ό', 'ὺ': 'ύ', 'ὼ': 'ώ',
+            'ᾶ': 'ά', 'ῆ': 'ή', 'ῖ': 'ί', 'ῦ': 'ύ', 'ῶ': 'ώ',
+            'ᾷ': 'ᾷ', 'ῇ': 'ῇ', 'ῗ': 'ῗ', 'ῧ': 'ῧ', 'ῷ': 'ῷ'
+        };
+        
+        let normalized = text;
+        for (const [grave, acute] of Object.entries(accentMapping)) {
+            normalized = normalized.replace(new RegExp(grave, 'g'), acute);
+        }
+        
+        return normalized;
+    };
+    
+    // Helper function to remove duplicate snippets with polytonics-aware preservation
+    window.removeDuplicateSnippetsPolytonics = function(textarea) {
+        const currentContent = textarea.value.trim();
+        if (!currentContent) return;
+        
+        // Split by newlines and filter out empty lines
+        const snippets = currentContent.split('\n')
+            .map(snippet => snippet.trim())
+            .filter(snippet => snippet.length > 0);
+        
+        // Remove duplicates while preserving polytonic differences
+        // This means λόγος, λόγὸς, and λόγός are all kept as distinct entries
+        const uniqueSnippets = [...new Set(snippets)];
+        
+        // Update textarea with unique snippets
+        textarea.value = uniqueSnippets.join('\n');
+        
+        return uniqueSnippets.length;
+    };
+    
+    // Helper function to clean up duplicates in any textarea (can be called manually)
+    window.cleanupDuplicateSnippets = function(textareaId) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) {
+            console.error(`Textarea with id '${textareaId}' not found`);
+            return;
+        }
+        
+        const currentContent = textarea.value.trim();
+        if (!currentContent) {
+            alert('No snippets to clean up.');
+            return;
+        }
+        
+        const originalCount = currentContent.split('\n').filter(s => s.trim().length > 0).length;
+        // Use polytonics-aware duplicate removal for better Greek text handling
+        const uniqueCount = removeDuplicateSnippetsPolytonics(textarea);
+        const duplicatesRemoved = originalCount - uniqueCount;
+        
+        // Trigger auto-expansion of textarea after cleanup
+        const event = new Event('input', { bubbles: true });
+        textarea.dispatchEvent(event);
+        
+        if (duplicatesRemoved > 0) {
+            alert(`Cleaned up ${duplicatesRemoved} duplicate snippets (preserving polytonic differences). ${uniqueCount} unique snippets remaining.`);
+        } else {
+            alert('No duplicates found. All snippets are already unique.');
+        }
+    };
+    
+    window.tokenizeLemma = function() {
+        const lemma = document.getElementById('lemma-input').value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a lemma.');
+            return;
+        }
+        
+        // Show loading state
+        const tokenizeButton = document.querySelector('#tokenize-modal .btn-primary');
+        const originalText = tokenizeButton.textContent;
+        tokenizeButton.textContent = 'Loading...';
+        tokenizeButton.disabled = true;
+        
+        // Get CSRF token
+        let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        }
+        if (!csrfToken) {
+            csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        }
+        
+        // Send request to backend
+        fetch('{% url "admin:semi_tag_tokenize" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                lemma: lemma
+            })
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Add tokens to snippets textarea
+                const snippetsTextarea = document.getElementById('snippets');
+                const currentContent = snippetsTextarea.value.trim();
+                const existingSnippets = currentContent ? 
+                    currentContent.split('\n').map(s => s.trim()).filter(s => s.length > 0) : [];
+                
+                // Combine existing and new snippets
+                const allSnippets = [...existingSnippets, ...data.tokens];
+                
+                // Remove duplicates (case-sensitive)
+                const uniqueSnippets = [...new Set(allSnippets)];
+                
+                // Update textarea
+                snippetsTextarea.value = uniqueSnippets.join('\n');
+                
+                // Trigger auto-expansion of textarea
+                const event = new Event('input', { bubbles: true });
+                snippetsTextarea.dispatchEvent(event);
+                
+                closeTokenizeModal();
+                
+                // Show success message
+                let message = `Successfully fetched ${data.tokens.length} tokens for lemma "${lemma}"`;
+                if (data.original_count && data.original_count > data.count) {
+                    const backendRemoved = data.original_count - data.count;
+                    message += ` (backend removed ${backendRemoved} case-insensitive duplicates)`;
+                }
+                const duplicatesRemoved = data.tokens.length - (uniqueSnippets.length - existingSnippets.length);
+                if (duplicatesRemoved > 0) {
+                    message += ` (${duplicatesRemoved} duplicates already existed in textarea)`;
+                }
+                message += `. Total unique snippets: ${uniqueSnippets.length}`;
+                
+                alert(message);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error: ' + error.message);
+        })
+        .finally(() => {
+            // Restore button state
+            tokenizeButton.textContent = originalText;
+            tokenizeButton.disabled = false;
+        });
+    };
+    
+    // Latin tokenize function (placeholder for future backend implementation)
+    window.tokenizeLatinLemma = function() {
+        const lemma = document.getElementById('latin-lemma-input').value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a Latin lemma.');
+            return;
+        }
+        
+        // Show loading state
+        const tokenizeButton = document.querySelector('#latin-tokenize-modal .btn-primary');
+        const originalText = tokenizeButton.textContent;
+        tokenizeButton.textContent = 'Loading...';
+        tokenizeButton.disabled = true;
+        
+        // For now, show a placeholder message
+        setTimeout(() => {
+            alert('Latin tokenization is not yet implemented. This feature will be available when the Latin forms backend is ready.');
+            closeLatinTokenizeModal();
+            
+            // Restore button state
+            tokenizeButton.textContent = originalText;
+            tokenizeButton.disabled = false;
+        }, 500);
+    };
+});
+</script>
+{% endblock %}

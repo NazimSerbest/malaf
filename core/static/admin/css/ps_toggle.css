@@ -1,0 +1,1371 @@
+/* PS Toggle Styles */
+.ps-toggle-container {
+    position: relative;
+    display: inline-block;
+}
+
+.ps-toggle-preview {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1000;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    padding: 16px;
+    margin-top: 5px;
+    max-width: 600px;
+    min-width: 400px;
+    word-wrap: break-word;
+    white-space: normal;
+    line-height: 1.5;
+    font-size: 14px;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.ps-toggle-preview.show {
+    display: block;
+    opacity: 1;
+}
+
+.ps-toggle-preview * {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.ps-toggle-preview p {
+    margin-bottom: 8px !important;
+}
+
+.ps-toggle-preview p:last-child {
+    margin-bottom: 0 !important;
+}
+
+.ps-toggle-preview h1,
+.ps-toggle-preview h2,
+.ps-toggle-preview h3,
+.ps-toggle-preview h4,
+.ps-toggle-preview h5,
+.ps-toggle-preview h6 {
+    margin-bottom: 8px !important;
+    margin-top: 0 !important;
+}
+
+.ps-toggle-preview ul,
+.ps-toggle-preview ol {
+    margin-left: 20px !important;
+    margin-bottom: 8px !important;
+}
+
+.ps-toggle-preview li {
+    margin-bottom: 4px !important;
+}
+
+.ps-toggle-preview blockquote {
+    margin: 8px 0 !important;
+    padding-left: 10px !important;
+    border-left: 3px solid #ddd !important;
+}
+
+.ps-toggle-preview table {
+    margin: 8px 0 !important;
+    border-collapse: collapse !important;
+}
+
+.ps-toggle-preview th,
+.ps-toggle-preview td {
+    padding: 4px 8px !important;
+    border: 1px solid #ddd !important;
+}
+
+.ps-toggle-preview pre {
+    margin: 8px 0 !important;
+    padding: 8px !important;
+    background: #f5f5f5 !important;
+    border-radius: 3px !important;
+    overflow-x: auto !important;
+}
+
+.ps-toggle-preview code {
+    background: #f5f5f5 !important;
+    padding: 2px 4px !important;
+    border-radius: 3px !important;
+    font-family: monospace !important;
+}
+
+.ps-toggle-preview img {
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 8px 0 !important;
+}
+
+.ps-toggle-preview a {
+    color: #007bff !important;
+    text-decoration: none !important;
+}
+
+/* Override for hyperlinks with Tag.RGB colors */
+.ps-toggle-preview a.content-hyperlink.linked-name-below {
+    color: var(--tag-color, #007bff) !important;
+}
+
+.ps-toggle-preview a:hover {
+    text-decoration: underline !important;
+}
+
+.ps-toggle-preview hr {
+    margin: 16px 0 !important;
+    border: none !important;
+    border-top: 1px solid #ddd !important;
+}
+
+.ps-toggle-preview div {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.ps-toggle-preview span {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.ps-toggle-preview br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 4px !important;
+}
+
+/* Ensure no extra spacing from any elements */
+.ps-toggle-preview *:first-child {
+    margin-top: 0 !important;
+}
+
+.ps-toggle-preview *:last-child {
+    margin-bottom: 0 !important;
+}
+
+/* Toggle button styles */
+.ps-toggle-btn {
+    background: none;
+    border: none;
+    color: #007cba;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    font-size: 0.9em;
+}
+
+.ps-toggle-btn:hover {
+    color: #005a87;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .ps-toggle-preview {
+        max-width: 300px;
+        min-width: 250px;
+        font-size: 12px;
+        padding: 12px;
+    }
+}
+
+/* Original toggle group styles */
+.toggle-group {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    word-wrap: break-word;
+    word-break: break-word;
+}
+
+.toggle-group .ps-toggle-preview {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1000;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    padding: 16px;
+    margin-top: 5px;
+    max-width: 600px;
+    min-width: 400px;
+    word-wrap: break-word;
+    white-space: normal;
+    line-height: 1.5;
+    font-size: 14px;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.toggle-group .ps-toggle-preview.show {
+    display: block;
+    opacity: 1;
+}
+
+.toggle-group .ps-toggle-preview * {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.toggle-group .ps-toggle-preview p {
+    margin-bottom: 8px !important;
+}
+
+.toggle-group .ps-toggle-preview p:last-child {
+    margin-bottom: 0 !important;
+}
+
+/* Old toggle-always rule removed - using improved version below */
+
+.toggle-content {
+    position: relative;
+    margin-bottom: 8px !important; /* Reduced from 12px */
+    padding: 4px !important; /* Reduced from 8px */
+    background-color: transparent !important; /* Remove background */
+    border-radius: 0 !important; /* Remove rounded corners */
+    border: none !important; /* Remove border */
+}
+
+.toggle-preview {
+    margin-bottom: 4px !important; /* Reduced from 8px */
+    word-wrap: break-word;
+    padding: 2px !important; /* Reduced from 6px */
+    background-color: transparent !important; /* Remove background */
+    border-radius: 0 !important; /* Remove rounded corners */
+    border: none !important; /* Remove border */
+}
+
+.toggle-full {
+    margin-bottom: 4px !important; /* Reduced from 8px */
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    max-height: 200px;
+    overflow: hidden;
+    border: none !important; /* Remove border */
+    padding: 4px !important; /* Reduced from 12px */
+    background-color: transparent !important; /* Remove background */
+    border-radius: 0 !important; /* Remove rounded corners */
+    border-left: none !important; /* Remove left border */
+    box-shadow: none !important; /* Remove shadow */
+}
+
+.toggle-btn {
+    background-color: #417690;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    text-transform: uppercase;
+    margin-top: 4px;
+}
+
+.toggle-btn:hover {
+    background-color: #295a6d;
+}
+
+.toggle-btn.showing {
+    background-color: #ba2121;
+}
+
+.toggle-btn.showing:hover {
+    background-color: #a41515;
+}
+
+.toggle-header-btn {
+    display: inline-block;
+    width: auto;
+    min-width: fit-content;
+    text-align: left;
+    background-color: #417690;
+    color: white;
+    border: none;
+    padding: 6px 12px !important; /* Reduced from 8px 16px */
+    border-radius: 4px !important; /* Keep rounded corners */
+    cursor: pointer;
+    font-size: 11px !important; /* Keep font size */
+    font-weight: bold;
+    margin-bottom: 4px !important; /* Reduced from 8px */
+    margin-top: 4px !important; /* Reduced from 8px */
+    margin-left: 4px !important; /* Keep left margin */
+    transition: background 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important; /* Reduced shadow */
+}
+.toggle-header-btn:hover, .toggle-header-btn:focus {
+    background-color: #295a6d;
+}
+.toggle-header-btn.showing {
+    background-color: #ba2121;
+}
+.toggle-header-btn.showing:hover, .toggle-header-btn.showing:focus {
+    background-color: #a41515;
+}
+
+/* Hover preview styles */
+.toggle-preview-box {
+    position: absolute;
+    z-index: 1000;
+    background: white;
+    border: 2px solid #417690;
+    border-radius: 6px;
+    padding: 0; /* No padding on container */
+    max-width: 800px;
+}
+
+/* New annotation system styling */
+.field-tags-section {
+    margin-top: 10px;
+    padding: 10px;
+    background: #f9f9f9;
+    border-radius: 5px;
+    border: 1px solid #e0e0e0;
+}
+
+.field-tags-section a {
+    color: #007cba;
+    text-decoration: none;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-right: 5px;
+    transition: background-color 0.2s;
+}
+
+.field-tags-section a:hover {
+    background-color: #e8f4fd;
+    text-decoration: underline;
+}
+
+.field-fileable_under_display .content-row {
+    margin-bottom: 8px;
+    padding: 5px;
+    background: #fafafa;
+    border-radius: 3px;
+    border: 1px solid #e8e8e8;
+}
+
+.field-fileable_under_display .hyperlinks-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px;
+    background: #f9f9f9;
+    border-radius: 3px;
+    border: 1px solid #e0e0e0;
+}
+
+.field-fileable_under_display .hyperlinks-row a {
+    color: #007cba;
+    text-decoration: none;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 3px;
+    transition: background-color 0.2s;
+}
+
+.field-fileable_under_display .hyperlinks-row a:hover {
+    background-color: #e8f4fd;
+    text-decoration: underline;
+}
+
+/* Annotation button styling */
+.field-tags-section button,
+.field-fileable_under_display .hyperlinks-row button {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    transition: opacity 0.2s;
+}
+
+.field-tags-section button:hover,
+.field-fileable_under_display .hyperlinks-row button:hover {
+    opacity: 0.8;
+}
+
+/* Modal overlay styling */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+}
+
+.modal-overlay > div {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    min-width: 300px;
+    max-width: 600px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Toggle preview box styles */
+.toggle-preview-box {
+    max-height: 600px;
+    overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    font-size: 12px;
+    line-height: 1.4 !important; /* Increased for better readability */
+    white-space: pre-wrap !important; /* Changed from normal to pre-wrap to preserve line breaks */
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    /* Preserve multiple consecutive line breaks */
+    white-space-collapse: preserve !important;
+    text-wrap: preserve !important;
+    display: none;
+}
+
+.toggle-preview-box.show {
+    display: block;
+}
+
+.toggle-preview-box .preview-header {
+    font-weight: bold;
+    color: #417690;
+    margin: 0 !important; /* Force remove all margins */
+    padding: 0 8px; /* Top/bottom = 0, left/right = 8px */
+    border-bottom: 1px solid #ddd;
+    background: #f8f9fa;
+}
+
+.toggle-preview-box .preview-content {
+    color: #333;
+    margin: 0 !important; /* Force remove all margins */
+    padding: 8px !important; /* Add padding for better readability */
+    line-height: 1.5 !important; /* Increased for better readability */
+    white-space: pre-wrap !important; /* Changed from normal to pre-wrap to preserve line breaks */
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    /* Preserve multiple consecutive line breaks */
+    white-space-collapse: preserve !important;
+    text-wrap: preserve !important;
+}
+
+/* Ensure consecutive br tags are preserved */
+.toggle-preview-box .preview-content br + br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 0.5em !important;
+    margin-bottom: 0.5em !important;
+    height: 0.5em !important;
+}
+
+/* Ensure multiple consecutive line breaks are preserved */
+.toggle-preview-box .preview-content br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 0.3em !important; /* Reduced from 1px to preserve spacing */
+    margin-bottom: 0.3em !important;
+    height: 0.3em !important;
+}
+
+/* Editable preview content styles */
+.toggle-preview-box .editable-preview-content {
+    cursor: text;
+    transition: all 0.2s ease;
+    min-height: 60px;
+    outline: none;
+    margin: 0 !important;
+    padding: 0 !important;
+    /* Preserve multiple consecutive line breaks */
+    white-space: pre-wrap !important;
+    white-space-collapse: preserve !important;
+    text-wrap: preserve !important;
+}
+
+/* Ensure no extra whitespace in editable content */
+.toggle-preview-box .editable-preview-content:empty::before {
+    content: '';
+    display: none;
+}
+
+/* Remove any potential whitespace from the first and last child */
+.toggle-preview-box .editable-preview-content > *:first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+.toggle-preview-box .editable-preview-content > *:last-child {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.toggle-preview-box .editable-preview-content:hover {
+    background-color: #f8f9fa;
+    border-radius: 4px;
+}
+
+.toggle-preview-box .editable-preview-content:focus {
+    background-color: #f8f9fa;
+    border: 1px solid #007bff;
+    border-radius: 4px;
+    padding: 8px;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+/* Edit indicator styles */
+.toggle-preview-box .edit-indicator {
+    color: #6c757d;
+    font-size: 11px;
+    font-weight: normal;
+    font-style: italic;
+    margin-left: 8px;
+}
+
+/* Success indicator styles */
+.toggle-preview-box .preview-header span {
+    transition: color 0.3s ease;
+}
+
+/* Remove all empty spaces from preview content */
+.toggle-preview-box .preview-content * {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.toggle-preview-box .preview-content p {
+    margin-bottom: 2px !important; /* Reduced from 8px */
+}
+
+.toggle-preview-box .preview-content p:last-child {
+    margin-bottom: 0 !important;
+}
+
+.toggle-preview-box .preview-content h1,
+.toggle-preview-box .preview-content h2,
+.toggle-preview-box .preview-content h3,
+.toggle-preview-box .preview-content h4,
+.toggle-preview-box .preview-content h5,
+.toggle-preview-box .preview-content h6 {
+    margin-bottom: 2px !important; /* Reduced from 8px */
+    margin-top: 0 !important;
+}
+
+.toggle-preview-box .preview-content ul,
+.toggle-preview-box .preview-content ol {
+    margin-left: 10px !important; /* Reduced from 20px */
+    margin-bottom: 2px !important; /* Reduced from 8px */
+}
+
+.toggle-preview-box .preview-content li {
+    margin-bottom: 1px !important; /* Reduced from 4px */
+}
+
+.toggle-preview-box .preview-content blockquote {
+    margin: 2px 0 !important; /* Reduced from 8px */
+    padding-left: 5px !important; /* Reduced from 10px */
+    border-left: 2px solid #ddd !important; /* Reduced from 3px */
+}
+
+.toggle-preview-box .preview-content table {
+    margin: 2px 0 !important; /* Reduced from 8px */
+    border-collapse: collapse !important;
+}
+
+.toggle-preview-box .preview-content th,
+.toggle-preview-box .preview-content td {
+    padding: 2px 4px !important; /* Reduced from 4px 8px */
+    border: 1px solid #ddd !important;
+}
+
+.toggle-preview-box .preview-content pre {
+    margin: 2px 0 !important; /* Reduced from 8px */
+    padding: 4px !important; /* Reduced from 8px */
+    background: #f5f5f5 !important;
+    border-radius: 2px !important; /* Reduced from 3px */
+    overflow-x: auto !important;
+}
+
+.toggle-preview-box .preview-content code {
+    background: #f5f5f5 !important;
+    padding: 2px 4px !important;
+    border-radius: 3px !important;
+    font-family: monospace !important;
+}
+
+.toggle-preview-box .preview-content img {
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 2px 0 !important; /* Reduced from 8px */
+}
+
+.toggle-preview-box .preview-content a {
+    color: #007bff !important;
+    text-decoration: none !important;
+}
+
+/* Override for hyperlinks with Tag.RGB colors */
+.toggle-preview-box .preview-content a.content-hyperlink.linked-name-below {
+    color: var(--tag-color, #007bff) !important;
+}
+
+.toggle-preview-box .preview-content a:hover {
+    text-decoration: underline !important;
+}
+
+.toggle-preview-box .preview-content hr {
+    margin: 4px 0 !important; /* Reduced from 16px */
+    border: none !important;
+    border-top: 1px solid #ddd !important;
+}
+
+.toggle-preview-box .preview-content div {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.toggle-preview-box .preview-content span {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.toggle-preview-box .preview-content br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 1px !important; /* Reduced from 4px */
+}
+
+/* Ensure no extra spacing from any elements */
+.toggle-preview-box .preview-content *:first-child {
+    margin-top: 0 !important;
+}
+
+.toggle-preview-box .preview-content *:last-child {
+    margin-bottom: 0 !important;
+}
+
+
+
+
+
+/* Fixed width table layout for PS admin */
+#result_list {
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#result_list th {
+    position: relative;
+    user-select: none;
+}
+
+/* CSS-based resize handles removed - now handled by JavaScript */
+
+#result_list td {
+    vertical-align: top;
+    padding: 8px;
+    word-wrap: break-word;
+}
+
+/* Fixed width for checkbox column - exact width of checkbox */
+#result_list .field-id,
+#result_list th:first-child {
+    width: 20px !important;
+    min-width: 20px !important;
+    max-width: 20px !important;
+    text-align: center;
+    padding: 8px 2px;
+}
+
+/* Fixed width for Name column - 60 characters max (tripled) */
+#result_list .field-name_display,
+#result_list th:nth-child(2) {
+    width: 300px !important; /* Approximately 60 characters at 5px per character */
+    min-width: 300px !important;
+    max-width: 300px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#result_list .field-name_display a {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+/* Override for linked-name-below elements to prevent width/display conflicts */
+#result_list .field-name_display a.linked-name-below,
+#result_list .field-name_display a.content-hyperlink.linked-name-below {
+    display: inline-block !important;
+    overflow: visible !important;
+    text-overflow: initial !important;
+    white-space: normal !important;
+    max-width: none !important;
+}
+
+/* Resizable columns for the remaining toggle columns */
+#result_list .field-content_text_preview {
+    width: 20%;
+    min-width: 150px;
+    max-width: none;
+}
+
+#result_list .field-editions_toggle {
+    width: 20%;
+    min-width: 150px;
+    max-width: none;
+}
+
+#result_list .field-translations_toggle {
+    width: 20%;
+    min-width: 150px;
+    max-width: none;
+}
+
+#result_list .field-commentaries_toggle {
+    width: 20%;
+    min-width: 150px;
+    max-width: none;
+}
+
+/* Column resizing now handled by JavaScript */
+
+/* ::after pseudo-elements removed - now handled by JavaScript */
+
+/* Improve tagged text preview display */
+.field-content_text_preview {
+    white-space: pre-wrap;
+    line-height: 1.4;
+    max-height: none;
+    overflow: visible;
+    padding: 0px !important; /* Remove all padding */
+    background-color: transparent; /* Remove background */
+    border: none; /* Remove border */
+    border-radius: 0; /* Remove rounded corners */
+    font-size: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+/* Override inherited padding for field-name_display elements */
+.field-name_display {
+    padding-top: 0px !important;
+}
+
+/* Override inherited padding for field-content_text_preview elements */
+.field-content_text_preview {
+    padding-top: 0px !important;
+}
+
+/* Improve all toggle column displays */
+.field-editions_toggle,
+.field-translations_toggle,
+.field-commentaries_toggle,
+.field-content_text_toggle {
+    white-space: pre-wrap;
+    line-height: 1.4;
+    max-height: none;
+    overflow: visible;
+    padding: 0 !important; /* Remove padding to prevent whitespace */
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    font-size: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+/* Improve toggle-always display */
+.toggle-always {
+    white-space: pre-wrap;
+    line-height: 1.4;
+    max-height: none;
+    overflow: visible;
+    padding: 4px;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    border-left: none;
+    font-size: 12px;
+    margin-bottom: 4px;
+    width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+/* Ensure toggle-preview content is fully visible */
+.toggle-preview {
+    margin-bottom: 2px;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    max-height: none;
+    overflow: visible;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Ensure toggle-full content is fully visible when expanded */
+.toggle-full {
+    margin-bottom: 2px;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    max-height: none;
+    overflow: visible;
+    border: none;
+    padding: 2px;
+    background-color: transparent;
+    border-radius: 0;
+    border-left: none;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Ensure table cells contain their content properly */
+#result_list td {
+    vertical-align: top;
+    padding: 4px; /* Reduced from 8px */
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    box-sizing: border-box;
+    overflow: visible;
+    min-height: auto; /* Ensure no min-height constraint */
+}
+
+/* Ensure toggle columns maintain their width constraints */
+#result_list .field-content_text_preview,
+#result_list .field-editions_toggle,
+#result_list .field-translations_toggle,
+#result_list .field-commentaries_toggle,
+#result_list .field-content_text_toggle {
+    max-width: 100%;
+    overflow: visible;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.content-hyperlink {
+    color: #0066cc;
+    text-decoration: underline;
+    font-weight: 500;
+    transition: color 0.2s;
+    background-color: #f0f8ff;
+    padding: 2px 4px;
+    border-radius: 3px;
+    border: 1px solid #0066cc;
+}
+
+.content-hyperlink:hover {
+    color: #004499;
+    text-decoration: none;
+    background-color: transparent;
+}
+
+.content-hyperlink:focus {
+    outline: 2px solid #0066cc;
+    outline-offset: 2px;
+}
+
+.linked-name-below {
+    margin-right: 8px;
+    display: inline-block;
+    font-size: 12px !important;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background-color: rgba(0, 123, 255, 0.1);
+    border: 1px solid rgba(0, 123, 255, 0.2);
+    transition: all 0.2s ease;
+    width: auto;
+    max-width: none;
+}
+
+.linked-name-below:hover {
+    background-color: rgba(0, 123, 255, 0.2);
+    border-color: rgba(0, 123, 255, 0.4);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Hyperlink hover highlighting styles */
+.content-hyperlink.inline-hyperlink.highlighted {
+    background-color: #ffeb3b !important; /* color only */
+    color: #000 !important;
+    border-color: #ffc107 !important; /* keep existing border width */
+    /* keep padding, border-width, margin, radius as-is to avoid swelling */
+    box-shadow: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+/* Annotation highlighting styles for annotated text cells */
+.annotation.highlighted {
+    background-color: #ffeb3b !important; /* color only */
+    color: #000 !important;
+    border-color: #ffc107 !important; /* keep existing border width */
+    /* keep padding, border-width, margin, radius as-is to avoid swelling */
+    box-shadow: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+/* Base annotation span styles */
+.annotation {
+    background-color: #e3f2fd;
+    border: 1px solid #2196f3;
+    border-radius: 2px;
+    padding: 1px 2px;
+    margin: 0 1px;
+    cursor: pointer;
+    position: relative;
+    display: inline-block;
+    transition: all 0.2s ease;
+}
+
+.annotation:hover {
+    background-color: #bbdefb;
+    border-color: #1976d2;
+}
+
+/* Override conflicting CSS rules for hyperlinks - allow inline styles to take precedence */
+.linked-names-below a.content-hyperlink,
+.linked-names-below a.linked-name-below,
+.color-line a.content-hyperlink,
+.color-line a.linked-name-below {
+    /* Remove color property to allow inline styles to take precedence */
+}
+
+.linked-names-below a.content-hyperlink:hover,
+.linked-names-below a.linked-name-below:hover,
+.color-line a.content-hyperlink:hover,
+.color-line a.linked-name-below:hover {
+    opacity: 0.8 !important;
+    text-decoration: underline !important;
+    background-color: transparent !important;
+    /* Remove color property to allow inline styles to take precedence */
+}
+
+/* Removed conflicting color rules - let Tag.RGB colors work directly */
+
+/* Override specific conflicting CSS rules - remove color to allow inline styles */
+.ps-toggle-preview a.content-hyperlink,
+.ps-toggle-preview a.linked-name-below {
+    /* Remove color property to allow inline styles to take precedence */
+}
+
+/* Direct override for hyperlink colors - use Tag.RGB colors directly */
+a.content-hyperlink.linked-name-below[style*="--tag-color"] {
+    color: var(--tag-color) !important;
+}
+
+.field-fileable_under_display .hyperlinks-row a.content-hyperlink,
+.field-fileable_under_display .hyperlinks-row a.linked-name-below {
+    /* Remove color property to allow inline styles to take precedence */
+}
+
+/* Annotation controls styling */
+.annotated-text-cell {
+    position: relative;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    padding-top: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    margin: 0;
+    margin-top: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-left: 0;
+}
+
+.annotated-content {
+    position: relative;
+    min-height: 60px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0px;
+    padding-top: 0px; /* Make room for the top controls */
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.annotation-add-btn,
+.annotation-remove-btn,
+.annotation-save-btn,
+.annotation-cancel-btn {
+    position: absolute;
+    top: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+    border: 1px solid #ccc;
+    background: white;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 10;
+}
+
+.annotation-add-btn {
+    right: 4px;
+    background: #e8f5e8;
+    border-color: #4caf50;
+    color: #2e7d32;
+}
+
+.annotation-add-btn:hover {
+    background: #c8e6c9;
+    border-color: #388e3c;
+}
+
+.annotation-remove-btn {
+    right: 35px;
+    background: #ffebee;
+    border-color: #f44336;
+    color: #c62828;
+}
+
+.annotation-remove-btn:hover {
+    background: #ffcdd2;
+    border-color: #d32f2f;
+}
+
+.annotation-save-btn {
+    right: 4px;
+    background: #e3f2fd;
+    border-color: #2196f3;
+    color: #1565c0;
+}
+
+.annotation-save-btn:hover {
+    background: #bbdefb;
+    border-color: #1976d2;
+}
+
+.annotation-cancel-btn {
+    right: 35px;
+    background: #fff3e0;
+    border-color: #ff9800;
+    color: #e65100;
+}
+
+.annotation-cancel-btn:hover {
+    background: #ffe0b2;
+    border-color: #f57c00;
+}
+
+.annotated-content.edit-mode {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    background: white;
+    border: 1px solid #007cba;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px #007cba;
+}
+
+/* Match dimensions between annotated-text-cell and annotated-content in edit mode */
+.annotated-text-cell .annotated-content.edit-mode {
+    margin: 0;
+    padding: 8px;
+    padding-top: 0px;
+}
+
+/* When in edit mode, make the cell wrapper transparent */
+.annotated-text-cell.edit-mode-active {
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+}
+
+.linked-name-below.highlighting {
+    background-color: #ffeb3b !important;
+    border-color: #ffc107 !important;
+    color: #000 !important;
+    box-shadow: 0 0 8px rgba(255, 193, 7, 0.6) !important;
+    transform: scale(1.0) !important;
+}
+
+/* Ensure toggle-group divs don't have whitespace */
+.toggle-group {
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Remove white spaces around toggle-group without affecting content */
+#result_list td .toggle-group {
+    font-size: 0; /* Remove white spaces between inline elements */
+    line-height: 0; /* Remove line height white spaces */
+}
+
+/* Reset font-size for toggle-group children in table cells */
+#result_list td .toggle-group > * {
+    font-size: 12px; /* Restore font size for content */
+    line-height: 1.4; /* Restore line height for content */
+}
+
+/* Ensure toggle-group outside table cells has normal font size */
+.toggle-group > * {
+    font-size: 12px; /* Restore font size for content */
+    line-height: 1.4; /* Restore line height for content */
+}
+
+/* QU Toggle Headers - Horizontal Layout */
+.qu-toggle-headers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.qu-toggle-header {
+    background: #417690;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: bold;
+    border: none;
+    transition: background 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    user-select: none;
+}
+
+.qu-toggle-header:hover {
+    background: #295a6d;
+}
+
+.qu-toggle-header.active {
+    background: #ba2121;
+}
+
+.qu-toggle-header.active:hover {
+    background: #a41515;
+}
+
+/* Ensure editable content is properly visible */
+.editable-cell .toggle-group,
+.editable-content .toggle-group {
+    font-size: 12px !important; /* Force normal font size */
+    line-height: 1.4 !important; /* Force normal line height */
+}
+
+/* Remove white spaces from table cells containing toggle-group */
+#result_list td.field-content_text_preview,
+#result_list td.field-editions_toggle,
+#result_list td.field-translations_toggle,
+#result_list td.field-commentaries_toggle,
+#result_list td.field-content_text_toggle,
+#result_list td.field-content_text_editable {
+    font-size: 0; /* Remove white spaces */
+    line-height: 0; /* Remove line height white spaces */
+}
+
+/* Restore font size for content inside the cell */
+#result_list td.field-content_text_preview > *,
+#result_list td.field-editions_toggle > *,
+#result_list td.field-translations_toggle > *,
+#result_list td.field-commentaries_toggle > *,
+#result_list td.field-content_text_toggle > *,
+#result_list td.field-content_text_editable > * {
+    font-size: 12px; /* Restore font size for content */
+    line-height: 1.4; /* Restore line height for content */
+}
+
+/* Restore font-size and line-height for toggle-group content */
+#result_list .field-content_text_preview .toggle-group > *,
+#result_list .field-editions_toggle .toggle-group > *,
+#result_list .field-translations_toggle .toggle-group > *,
+#result_list .field-commentaries_toggle .toggle-group > *,
+#result_list .field-content_text_toggle .toggle-group > *,
+#result_list .field-content_text_editable .toggle-group > * {
+    font-size: 12px; /* Restore font size */
+    line-height: 1.4; /* Restore line height */
+}
+
+/* Also handle cases where toggle-group is directly in table cells */
+#result_list td .toggle-group > * {
+    font-size: 12px; /* Restore font size */
+    line-height: 1.4; /* Restore line height */
+}
+
+/* Restore font-size for tagged text preview content in table cells */
+#result_list td.field-content_text_preview .toggle-group > *,
+#result_list td.field-content_text_preview > *,
+#result_list td.field-content_text_editable .toggle-group > *,
+#result_list td.field-content_text_editable > * {
+    font-size: 12px; /* Restore font size */
+    line-height: 1.4; /* Restore line height */
+}
+
+/* Prevent whitespace issues in editable cells */
+#result_list td.field-content_text_editable .editable-cell {
+    font-size: 0; /* Remove whitespace */
+    line-height: 0; /* Remove line height whitespace */
+}
+
+#result_list td.field-content_text_editable .editable-cell > * {
+    font-size: 12px; /* Restore font size */
+    line-height: 1.4; /* Restore line height */
+}
+
+#result_list td.field-content_text_editable .editable-content {
+    font-size: 0; /* Remove whitespace */
+    line-height: 0; /* Remove line height whitespace */
+}
+
+#result_list td.field-content_text_editable .editable-content > * {
+    font-size: 12px; /* Restore font size */
+    line-height: 1.4; /* Restore line height */
+} 
+
+/* Column resize handles */
+.column-resize-handle {
+    position: absolute !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 6px !important;
+    background: #007cba !important;
+    cursor: col-resize !important;
+    opacity: 0 !important;
+    transition: opacity 0.2s ease !important;
+    z-index: 1000 !important;
+    border-radius: 2px !important;
+}
+
+.column-resize-handle:hover {
+    opacity: 1 !important;
+    background: #0056b3 !important;
+}
+
+/* Ensure table headers can be resized */
+#result_list th {
+    position: relative !important;
+    min-width: 100px !important;
+}
+
+#result_list th:hover .column-resize-handle {
+    opacity: 1 !important;
+}
+
+/* Ensure table cells maintain width */
+#result_list td {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+} 
+
+/* Inline editor specific styles */
+.editable-preview-content {
+    line-height: 1.5 !important; /* Changed from 1.8 to 1.5 */
+    min-height: 120px !important;
+    padding: 12px !important;
+    font-family: inherit !important;
+    font-size: inherit !important;
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+}
+
+.editable-preview-content * {
+    line-height: inherit !important;
+}
+
+.editable-preview-content p {
+    line-height: 1.5 !important; /* Changed from 1.8 to 1.5 */
+    margin-bottom: 0 !important; /* Changed from 0.8em to 0 */
+    margin-top: 0 !important; /* Changed from 0.8em to 0 */
+}
+
+.editable-preview-content br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 0.5em !important;
+    margin-bottom: 0.3em !important;
+    height: 0.3em !important;
+}
+
+/* Ensure consecutive br tags are preserved in editable content */
+.editable-preview-content br + br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 0.5em !important;
+    margin-bottom: 0.5em !important;
+    height: 0.5em !important;
+}
+
+/* Ensure proper spacing in editable content */
+.editable-preview-content:focus {
+    outline: none !important;
+    line-height: 1.5 !important; /* Changed from 1.8 to 1.5 */
+}
+
+/* Override any conflicting styles from tag hierarchy */
+.tag-hierarchy-slider ~ .toggle-preview-box .editable-preview-content,
+.toggle-preview-box .editable-preview-content {
+    line-height: 1.5 !important; /* Changed from 1.8 to 1.5 */
+}
+
+.toggle-preview-box .editable-preview-content * {
+    line-height: inherit !important;
+}
+
+/* Ensure line breaks are visible and properly spaced */
+.editable-preview-content br:first-child {
+    margin-top: 0 !important;
+}
+
+.editable-preview-content br:last-child {
+    margin-bottom: 0 !important;
+} 
+
+.toggle-always {
+    margin-bottom: 4px !important; /* Reduced from 12px */
+    padding: 4px !important; /* Reduced from 12px */
+    background-color: transparent !important; /* Remove background */
+    border-radius: 0 !important; /* Remove rounded corners */
+    border-left: none !important; /* Remove left border */
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    line-height: 1.4 !important; /* Keep line height */
+    max-height: none;
+    overflow: visible;
+    box-shadow: none !important; /* Remove shadow */
+    font-size: 12px !important; /* Keep font size */
+} 

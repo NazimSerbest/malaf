@@ -1,0 +1,125 @@
+{% load i18n admin_urls static %}
+
+<div style="margin-bottom: 15px;">
+    <strong>Preview Results:</strong> {{ total_actions }} actions will be applied, {{ skipped_count }} skipped
+</div>
+
+<!-- Actions to Apply Section -->
+{% if preview_data %}
+<div style="margin-bottom: 20px;">
+    <h4 style="color: #dc3545; margin-bottom: 10px;">
+        <input type="checkbox" id="select-all-actions" checked onchange="toggleAllActions(this.checked)">
+        <label for="select-all-actions">🗑 Actions to Apply ({{ total_actions }})</label>
+    </h4>
+    <div style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; background: #f9f9f9;">
+        
+        {% for item in preview_data %}
+        <div class="action-item" style="margin-bottom: 15px; padding: 10px; border: 1px solid #ccc; background: white;">
+            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                <input type="checkbox" 
+                       class="action-checkbox" 
+                       data-action-index="{{ forloop.counter0 }}"
+                       data-ps-id="{{ item.ps_id }}"
+                       data-snippet="{{ item.snippet }}"
+                       data-action="{{ item.action }}"
+                       data-new-hyperlink="{{ item.new_hyperlink }}"
+                       {% if item.existing_hyperlink %}data-existing-hyperlink="{{ item.existing_hyperlink }}"{% endif %}
+                       {% if item.start_pos %}data-start-pos="{{ item.start_pos }}"{% endif %}
+                       {% if item.end_pos %}data-end-pos="{{ item.end_pos }}"{% endif %}
+                       checked
+                       style="margin-top: 3px;">
+                <div style="flex: 1;">
+                    <div style="font-weight: bold; color: #333;">PS: {{ item.ps_name }}</div>
+                    <div style="margin: 5px 0;">Action: <span style="color: #dc3545; font-weight: bold;">
+                        {% if item.action == 'remove' %}Remove annotation{% else %}Update annotation{% endif %}
+                    </span></div>
+                    <div style="margin: 5px 0;">Snippet: <strong>{{ item.snippet }}</strong></div>
+                    <div style="margin: 5px 0; font-family: monospace; background: #f0f0f0; padding: 5px; border-radius: 3px;">
+                        {% if item.is_before_truncated %}...{% endif %}{{ item.context_before }}<span style="background: #ffffcc; font-weight: bold;">{{ item.snippet }}</span>{{ item.context_after }}{% if item.is_after_truncated %}...{% endif %}
+                    </div>
+                    
+                    <div style="margin: 5px 0;">Annotation to remove: 
+                        <span class="tag-preview" style="background-color: {{ item.tag.rgb|default:'#666666' }}; display: inline-block; padding: 4px 8px; margin: 2px; border-radius: 12px; font-size: 12px; font-weight: 500; color: white; border: 1px solid rgba(255,255,255,0.3);">{{ item.tag.name }}</span>
+                    </div>
+                    
+                    {% if item.action == 'update' %}
+                    <div style="margin: 5px 0; font-size: 0.9em; color: #666;">
+                        From: <span style="background: #ffe6e6; padding: 2px 4px; border-radius: 2px;">{{ item.existing_hyperlink }}</span>
+                    </div>
+                    <div style="margin: 5px 0; font-size: 0.9em; color: #666;">
+                        To: <span style="background: #e6ffe6; padding: 2px 4px; border-radius: 2px;">{{ item.new_hyperlink }}</span>
+                    </div>
+                    {% else %}
+                    <div style="margin: 5px 0; font-size: 0.9em; color: #666;">
+                        Remove: <span style="background: #ffe6e6; padding: 2px 4px; border-radius: 2px;">{{ item.existing_hyperlink }}</span>
+                    </div>
+                    <div style="margin: 5px 0; font-size: 0.9em; color: #666;">
+                        Result: <span style="background: #e6ffe6; padding: 2px 4px; border-radius: 2px;">{{ item.new_hyperlink }}</span>
+                    </div>
+                    {% endif %}
+                    
+                    {% if item.start_pos is not None and item.end_pos is not None %}
+                    <div style="margin: 5px 0; font-size: 0.8em; color: #888;">
+                        Position: {{ item.start_pos }}-{{ item.end_pos }} ({{ item.end_pos|add:"-"|add:item.start_pos }} characters)
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+    </div>
+</div>
+{% endif %}
+
+<!-- Skipped Entries Section -->
+{% if skipped_data %}
+<div style="margin-bottom: 20px;">
+    <h4 style="color: #ffc107; margin-bottom: 10px; border-bottom: 2px solid #ffc107; padding-bottom: 5px;">
+        ⏭ Skipped Entries ({{ skipped_count }}) - No Action Required
+    </h4>
+    <div style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; background: #f9f9f9;">
+        
+        {% for item in skipped_data %}
+        <div class="skipped-entry {% if item.reason == 'partial_word_match' %}partial-word{% else %}duplicate-tags{% endif %}" 
+             style="margin-bottom: 15px; padding: 10px; border: 1px solid #ccc; border-left: 4px solid {% if item.reason == 'partial_word_match' %}#dc3545; background: #f8d7da{% else %}#ffc107; background: #fff3cd{% endif %};">
+            <div style="font-weight: bold; color: #333;">PS: {{ item.ps_name }}</div>
+            <div style="margin: 5px 0;">Reason: <span style="color: {% if item.reason == 'partial_word_match' %}#dc3545{% else %}#ffc107{% endif %}; font-weight: bold;">
+                {% if item.reason == 'partial_word_match' %}Partial word match{% elif item.reason == 'annotation_already_exists' %}Annotation already exists{% elif item.reason == 'annotation_not_found' %}Annotation not found{% elif item.reason == 'annotations_already_exist' %}Annotations already exist{% elif item.reason == 'annotations_not_found' %}Annotations not found{% else %}Duplicate tags{% endif %}
+            </span></div>
+            <div style="margin: 5px 0;">Snippet: <strong>{{ item.snippet }}</strong></div>
+            <div style="margin: 5px 0; font-family: monospace; background: #f0f0f0; padding: 5px; border-radius: 3px;">
+                {% if item.is_before_truncated %}...{% endif %}{{ item.context_before }}<span style="background: #ffebee; font-weight: bold;">{{ item.snippet }}</span>{{ item.context_after }}{% if item.is_after_truncated %}...{% endif %}
+            </div>
+            
+            <div style="margin: 5px 0;">Tags that would be removed: 
+                {% for tag in item.tags %}
+                <span class="tag-preview" style="background-color: {{ tag.rgb|default:'#666666' }}; opacity: 0.6; display: inline-block; padding: 4px 8px; margin: 2px; border-radius: 12px; font-size: 12px; font-weight: 500; color: white; border: 1px solid rgba(255,255,255,0.3);">{{ tag.name }}</span>
+                {% endfor %}
+            </div>
+            
+            <div style="margin: 5px 0; font-size: 0.9em; color: #666; font-style: italic;">
+                Details: {{ item.details }}
+            </div>
+        </div>
+        {% endfor %}
+        
+    </div>
+</div>
+{% endif %}
+
+{% if preview_data|length == 0 and skipped_data|length == 0 %}
+<div style="text-align: center; padding: 20px; color: #666;">No matching snippets found.</div>
+{% endif %}
+
+<!-- Action Buttons -->
+{% if skipped_data %}
+<div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
+    <div style="padding: 10px 20px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; color: #6c757d; font-size: 14px;">
+        All operations were skipped - no actions to apply
+    </div>
+    <button type="button" class="btn btn-secondary" onclick="closePreview()" style="padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; text-decoration: none; display: inline-block; transition: all 0.3s ease; background: #6c757d; color: white;">
+        Close
+    </button>
+</div>
+{% endif %}

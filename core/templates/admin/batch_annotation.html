@@ -1,0 +1,609 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Batch Annotation Management{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        .batch-annotation-container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        .section {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .section h2 {
+            margin-top: 0;
+            color: #495057;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .form-control:focus {
+            border-color: #007bff;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #1e7e34;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .tag-selection {
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .tag-item {
+            display: flex;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid #f8f9fa;
+        }
+        
+        .tag-item:last-child {
+            border-bottom: none;
+        }
+        
+        .tag-item input[type="checkbox"] {
+            margin-right: 10px;
+        }
+        
+        .tag-name {
+            font-weight: 500;
+            margin-right: 10px;
+        }
+        
+        .tag-code {
+            color: #6c757d;
+            font-size: 12px;
+        }
+        
+        .snippet-input {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-family: inherit;
+            resize: vertical;
+        }
+        
+        .preview-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .preview-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .preview-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .preview-ps-name {
+            font-weight: 600;
+            color: #007bff;
+            margin-bottom: 5px;
+        }
+        
+        .preview-snippet {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 2px;
+            padding: 2px 4px;
+            margin: 0 2px;
+        }
+        
+        .results-section {
+            margin-top: 20px;
+        }
+        
+        .result-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        
+        .result-success {
+            border-left: 4px solid #28a745;
+        }
+        
+        .result-error {
+            border-left: 4px solid #dc3545;
+        }
+        
+        .result-ps-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .result-details {
+            font-size: 14px;
+            color: #6c757d;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #6c757d;
+        }
+        
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="batch-annotation-container">
+    <h1>Batch Annotation Management</h1>
+    
+    <!-- Add Annotations Section -->
+    <div class="section">
+        <h2>Add Annotations</h2>
+        <form id="add-annotations-form">
+            <div class="form-group">
+                <label for="add-tags">Select Tags:</label>
+                <div class="tag-selection" id="add-tags">
+                    {% for tag in tags %}
+                    <div class="tag-item">
+                        <input type="checkbox" name="tags" value="{{ tag.code }}" id="add-tag-{{ tag.code }}">
+                        <label for="add-tag-{{ tag.code }}">
+                            <span class="tag-name">{{ tag.name }}</span>
+                            <span class="tag-code">({{ tag.code }})</span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="add-snippets">Text Snippets (one per line):</label>
+                <textarea id="add-snippets" name="snippets" class="snippet-input" placeholder="Enter text snippets to annotate, one per line..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="add-ps-filter">PS Filter (optional):</label>
+                <input type="text" id="add-ps-filter" name="ps_filter" class="form-control" placeholder="Filter PS records by name...">
+            </div>
+            
+            <button type="button" class="btn btn-primary" onclick="previewAddAnnotations()">Preview</button>
+            <button type="button" class="btn btn-success" onclick="executeAddAnnotations()">Execute</button>
+        </form>
+        
+        <div id="add-preview" class="preview-section" style="display: none;"></div>
+        <div id="add-results" class="results-section" style="display: none;"></div>
+    </div>
+    
+    <!-- Remove Annotations Section -->
+    <div class="section">
+        <h2>Remove Annotations</h2>
+        <form id="remove-annotations-form">
+            <div class="form-group">
+                <label for="remove-tags">Select Tags:</label>
+                <div class="tag-selection" id="remove-tags">
+                    {% for tag in tags %}
+                    <div class="tag-item">
+                        <input type="checkbox" name="tags" value="{{ tag.code }}" id="remove-tag-{{ tag.code }}">
+                        <label for="remove-tag-{{ tag.code }}">
+                            <span class="tag-name">{{ tag.name }}</span>
+                            <span class="tag-code">({{ tag.code }})</span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="remove-snippets">Text Snippets (one per line):</label>
+                <textarea id="remove-snippets" name="snippets" class="snippet-input" placeholder="Enter text snippets to remove annotations from, one per line..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="remove-ps-filter">PS Filter (optional):</label>
+                <input type="text" id="remove-ps-filter" name="ps_filter" class="form-control" placeholder="Filter PS records by name...">
+            </div>
+            
+            <button type="button" class="btn btn-primary" onclick="previewRemoveAnnotations()">Preview</button>
+            <button type="button" class="btn btn-danger" onclick="executeRemoveAnnotations()">Execute</button>
+        </form>
+        
+        <div id="remove-preview" class="preview-section" style="display: none;"></div>
+        <div id="remove-results" class="results-section" style="display: none;"></div>
+    </div>
+</div>
+
+<script>
+    function getSelectedTags(formId) {
+        const form = document.getElementById(formId);
+        const checkboxes = form.querySelectorAll('input[name="tags"]:checked');
+        return Array.from(checkboxes).map(cb => cb.value);
+    }
+    
+    function getSnippets(formId) {
+        const form = document.getElementById(formId);
+        const textarea = form.querySelector('textarea[name="snippets"]');
+        return textarea.value.split('\n').filter(s => s.trim());
+    }
+    
+    function getPsFilter(formId) {
+        const form = document.getElementById(formId);
+        const input = form.querySelector('input[name="ps_filter"]');
+        return input.value.trim();
+    }
+    
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    function previewAddAnnotations() {
+        const tags = getSelectedTags('add-annotations-form');
+        const snippets = getSnippets('add-annotations-form');
+        const psFilter = getPsFilter('add-annotations-form');
+        
+        if (tags.length === 0) {
+            alert('Please select at least one tag');
+            return;
+        }
+        
+        if (snippets.length === 0) {
+            alert('Please enter at least one snippet');
+            return;
+        }
+        
+        // Show loading
+        const previewDiv = document.getElementById('add-preview');
+        previewDiv.style.display = 'block';
+        previewDiv.innerHTML = '<div class="loading">Loading preview...</div>';
+        
+        // Get PS records that match the filter
+        fetch(`{% url 'admin:core_ps_changelist' %}?format=json${psFilter ? '&name__icontains=' + encodeURIComponent(psFilter) : ''}`)
+            .then(response => response.json())
+            .then(data => {
+                const psRecords = data.results || [];
+                
+                let previewHtml = '<h3>Preview - Annotations to be added:</h3>';
+                previewHtml += `<p><strong>Tags:</strong> ${tags.join(', ')}</p>`;
+                previewHtml += `<p><strong>Snippets:</strong> ${snippets.join(', ')}</p>`;
+                previewHtml += `<p><strong>PS Records:</strong> ${psRecords.length} records found</p>`;
+                
+                if (psRecords.length > 0) {
+                    previewHtml += '<h4>Sample PS Records:</h4>';
+                    psRecords.slice(0, 5).forEach(ps => {
+                        previewHtml += `<div class="preview-item">`;
+                        previewHtml += `<div class="preview-ps-name">${ps.name}</div>`;
+                        previewHtml += `<div>Text: ${ps.content_text ? ps.content_text.substring(0, 100) + '...' : 'No clean text'}</div>`;
+                        previewHtml += `</div>`;
+                    });
+                    
+                    if (psRecords.length > 5) {
+                        previewHtml += `<p>... and ${psRecords.length - 5} more records</p>`;
+                    }
+                }
+                
+                previewDiv.innerHTML = previewHtml;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                previewDiv.innerHTML = '<div class="result-error">Error loading preview</div>';
+            });
+    }
+    
+    function executeAddAnnotations() {
+        const tags = getSelectedTags('add-annotations-form');
+        const snippets = getSnippets('add-annotations-form');
+        const psFilter = getPsFilter('add-annotations-form');
+        
+        if (tags.length === 0 || snippets.length === 0) {
+            alert('Please select tags and enter snippets');
+            return;
+        }
+        
+        // Get PS IDs that match the filter
+        fetch(`{% url 'admin:core_ps_changelist' %}?format=json${psFilter ? '&name__icontains=' + encodeURIComponent(psFilter) : ''}`)
+            .then(response => response.json())
+            .then(data => {
+                const psIds = (data.results || []).map(ps => ps.id);
+                
+                if (psIds.length === 0) {
+                    alert('No PS records found matching the filter');
+                    return;
+                }
+                
+                // Show loading
+                const resultsDiv = document.getElementById('add-results');
+                resultsDiv.style.display = 'block';
+                resultsDiv.innerHTML = '<div class="loading">Adding annotations...</div>';
+                
+                // Execute batch add
+                fetch('{% url "admin:core_ps_batch_add_annotations" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        ps_ids: psIds,
+                        tag_codes: tags,
+                        snippets: snippets
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayResults('add-results', data.results, 'add');
+                    } else {
+                        document.getElementById('add-results').innerHTML = `<div class="result-error">Error: ${data.error}</div>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('add-results').innerHTML = '<div class="result-error">Error executing batch operation</div>';
+                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading PS records');
+            });
+    }
+    
+    function previewRemoveAnnotations() {
+        const tags = getSelectedTags('remove-annotations-form');
+        const snippets = getSnippets('remove-annotations-form');
+        const psFilter = getPsFilter('remove-annotations-form');
+        
+        if (tags.length === 0) {
+            alert('Please select at least one tag');
+            return;
+        }
+        
+        if (snippets.length === 0) {
+            alert('Please enter at least one snippet');
+            return;
+        }
+        
+        // Show loading
+        const previewDiv = document.getElementById('remove-preview');
+        previewDiv.style.display = 'block';
+        previewDiv.innerHTML = '<div class="loading">Loading preview...</div>';
+        
+        // Get PS records that match the filter
+        fetch(`{% url 'admin:core_ps_changelist' %}?format=json${psFilter ? '&name__icontains=' + encodeURIComponent(psFilter) : ''}`)
+            .then(response => response.json())
+            .then(data => {
+                const psRecords = data.results || [];
+                
+                let previewHtml = '<h3>Preview - Annotations to be removed:</h3>';
+                previewHtml += `<p><strong>Tags:</strong> ${tags.join(', ')}</p>`;
+                previewHtml += `<p><strong>Snippets:</strong> ${snippets.join(', ')}</p>`;
+                previewHtml += `<p><strong>PS Records:</strong> ${psRecords.length} records found</p>`;
+                
+                if (psRecords.length > 0) {
+                    previewHtml += '<h4>Sample PS Records:</h4>';
+                    psRecords.slice(0, 5).forEach(ps => {
+                        previewHtml += `<div class="preview-item">`;
+                        previewHtml += `<div class="preview-ps-name">${ps.name}</div>`;
+                        previewHtml += `<div>Text: ${ps.content_text ? ps.content_text.substring(0, 100) + '...' : 'No clean text'}</div>`;
+                        previewHtml += `</div>`;
+                    });
+                    
+                    if (psRecords.length > 5) {
+                        previewHtml += `<p>... and ${psRecords.length - 5} more records</p>`;
+                    }
+                }
+                
+                previewDiv.innerHTML = previewHtml;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                previewDiv.innerHTML = '<div class="result-error">Error loading preview</div>';
+            });
+    }
+    
+    function executeRemoveAnnotations() {
+        const tags = getSelectedTags('remove-annotations-form');
+        const snippets = getSnippets('remove-annotations-form');
+        const psFilter = getPsFilter('remove-annotations-form');
+        
+        if (tags.length === 0 || snippets.length === 0) {
+            alert('Please select tags and enter snippets');
+            return;
+        }
+        
+        // Get PS IDs that match the filter
+        fetch(`{% url 'admin:core_ps_changelist' %}?format=json${psFilter ? '&name__icontains=' + encodeURIComponent(psFilter) : ''}`)
+            .then(response => response.json())
+            .then(data => {
+                const psIds = (data.results || []).map(ps => ps.id);
+                
+                if (psIds.length === 0) {
+                    alert('No PS records found matching the filter');
+                    return;
+                }
+                
+                // Show loading
+                const resultsDiv = document.getElementById('remove-results');
+                resultsDiv.style.display = 'block';
+                resultsDiv.innerHTML = '<div class="loading">Removing annotations...</div>';
+                
+                // Execute batch remove
+                fetch('{% url "admin:core_ps_batch_remove_annotations" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        ps_ids: psIds,
+                        tag_codes: tags,
+                        snippets: snippets
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayResults('remove-results', data.results, 'remove');
+                    } else {
+                        document.getElementById('remove-results').innerHTML = `<div class="result-error">Error: ${data.error}</div>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('remove-results').innerHTML = '<div class="result-error">Error executing batch operation</div>';
+                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading PS records');
+            });
+    }
+    
+    function displayResults(resultsDivId, results, operation) {
+        const resultsDiv = document.getElementById(resultsDivId);
+        let html = `<h3>Results - ${operation === 'add' ? 'Annotations Added' : 'Annotations Removed'}:</h3>`;
+        
+        let totalSuccess = 0;
+        let totalErrors = 0;
+        
+        results.forEach(result => {
+            if (result.error) {
+                html += `<div class="result-item result-error">`;
+                html += `<div class="result-ps-name">PS ID: ${result.ps_id}</div>`;
+                html += `<div class="result-details">Error: ${result.error}</div>`;
+                html += `</div>`;
+                totalErrors++;
+            } else {
+                html += `<div class="result-item result-success">`;
+                html += `<div class="result-ps-name">${result.ps_name}</div>`;
+                html += `<div class="result-details">`;
+                
+                if (operation === 'add') {
+                    const successCount = result.results.filter(r => r.success).length;
+                    const errorCount = result.results.filter(r => !r.success).length;
+                    html += `Successfully added ${successCount} annotations`;
+                    if (errorCount > 0) {
+                        html += `, ${errorCount} errors`;
+                    }
+                } else {
+                    const totalRemoved = result.results.reduce((sum, r) => sum + (r.deleted_count || 0), 0);
+                    html += `Removed ${totalRemoved} annotations`;
+                }
+                
+                html += `</div>`;
+                html += `</div>`;
+                totalSuccess++;
+            }
+        });
+        
+        html += `<div style="margin-top: 20px; padding: 10px; background: #f8f9fa; border-radius: 4px;">`;
+        html += `<strong>Summary:</strong> ${totalSuccess} successful, ${totalErrors} errors`;
+        html += `</div>`;
+        
+        resultsDiv.innerHTML = html;
+    }
+</script>
+{% endblock %}

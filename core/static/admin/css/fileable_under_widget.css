@@ -1,0 +1,140 @@
+.fileable-under-container {
+    position: relative;
+    margin-bottom: 10px;
+}
+
+.fileable-controls {
+    margin-top: 5px;
+    position: relative;
+}
+
+.fileable-link-btn {
+    background: #6f42c1;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    margin-right: 5px;
+}
+
+.fileable-link-btn:hover {
+    background: #5a32a3;
+}
+
+.fileable-link-btn.remove-tag-btn {
+    background: #dc3545;
+}
+
+.fileable-link-btn.remove-tag-btn:hover {
+    background: #c82333;
+}
+
+.fileable-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    z-index: 99999;
+    min-width: 275px;
+    max-height: 300px;
+    overflow-y: auto;
+    display: none;
+    margin-top: 2px;
+}
+
+.fileable-search {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.fileable-search-input {
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.fileable-options {
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.fileable-option {
+    padding: 8px;
+    cursor: pointer;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+}
+
+.fileable-option:hover {
+    background: #f0f0f0;
+}
+
+/* Remove mode styling */
+.fileable-option[data-remove-mode="true"] {
+    border-left: 3px solid #dc3545;
+}
+
+.fileable-option[data-remove-mode="true"]:hover {
+    background: #f8d7da;
+}
+
+.fileable-option.selected {
+    background: #e1f5fe;
+}
+
+.fileable-option .phenomenon-name {
+    flex: 1;
+}
+
+.fileable-option .phenomenon-rgb {
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    margin-left: 8px;
+    border: 1px solid #ddd;
+}
+
+.fileable-new-option {
+    padding: 8px;
+    border-top: 1px solid #eee;
+    background: #f9f9f9;
+}
+
+.create-phenomenon-btn {
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    width: 100%;
+}
+
+.create-phenomenon-btn:hover {
+    background: #218838;
+}
+
+/* Special styling for fileable-under field display */
+.fileable-under-display {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin: 1px;
+    font-size: 11px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.fileable-under-display:hover {
+    text-decoration: underline;
+} 

@@ -1,0 +1,37 @@
+{% if page_obj.has_other_pages %}
+<div class="pagination-container">
+    <div class="pagination-info">
+        Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} results
+    </div>
+    
+    <div class="pagination">
+        {% if page_obj.has_previous %}
+            <a href="?page=1{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="first">‹‹ First</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="prev">‹ Previous</a>
+        {% endif %}
+        
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+                <span class="current">{{ num }}</span>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                <a href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ num }}</a>
+            {% endif %}
+        {% endfor %}
+        
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="next">Next ›</a>
+            <a href="?page={{ page_obj.paginator.num_pages }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="last">Last ››</a>
+        {% endif %}
+    </div>
+    
+    <div class="pagination-per-page">
+        <label for="items-per-page">Items per page:</label>
+        <select id="items-per-page" name="_list_per_page">
+            <option value="25" {% if request.GET._list_per_page == "25" %}selected{% endif %}>25</option>
+            <option value="50" {% if request.GET._list_per_page == "50" %}selected{% endif %}>50</option>
+            <option value="100" {% if request.GET._list_per_page == "100" %}selected{% endif %}>100</option>
+            <option value="200" {% if request.GET._list_per_page == "200" %}selected{% endif %}>200</option>
+        </select>
+    </div>
+</div>
+{% endif %}

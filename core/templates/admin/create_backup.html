@@ -1,0 +1,119 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Create Manual Backup{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    .backup-form {
+        max-width: 600px;
+        margin: 20px auto;
+        padding: 20px;
+        background: #f9f9f9;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+    }
+    
+    .backup-info {
+        background: #e7f3ff;
+        border: 1px solid #b3d9ff;
+        border-radius: 4px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+    
+    .backup-info h3 {
+        margin-top: 0;
+        color: #0066cc;
+    }
+    
+    .backup-button {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+    }
+    
+    .backup-button:hover {
+        background: #218838;
+    }
+    
+    .backup-button:disabled {
+        background: #6c757d;
+        cursor: not-allowed;
+    }
+    
+    .messages {
+        margin-bottom: 20px;
+    }
+    
+    .message {
+        padding: 10px 15px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+    }
+    
+    .message.success {
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+    }
+    
+    .message.error {
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1>Create Manual Backup</h1>
+    
+    <div class="backup-form">
+        <div class="backup-info">
+            <h3>📦 Database Backup</h3>
+            <p>This will create a compressed backup of your database with a timestamp. The backup will be saved in the <code>backups/</code> directory.</p>
+            <ul>
+                <li>Backup format: <code>malaf_db_YYYYMMDD_HHMMSS.sqlite3.gz</code></li>
+                <li>Location: <code>backups/</code> directory</li>
+                <li>Compression: Gzip compressed to save space</li>
+            </ul>
+        </div>
+        
+        {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+            <div class="message {{ message.tags }}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="backup-button" id="backupBtn">
+                🔒 Create Backup Now
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('form');
+    const button = document.getElementById('backupBtn');
+    
+    form.addEventListener('submit', function(e) {
+        button.disabled = true;
+        button.textContent = '🔄 Creating Backup...';
+    });
+});
+</script>
+{% endblock %}

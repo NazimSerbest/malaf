@@ -1,0 +1,257 @@
+/* Hyperlink Preview Styles */
+.hyperlink-preview-container {
+    position: fixed; /* Changed from relative to fixed since we're positioning with JS */
+    display: block; /* Changed from inline-block to block */
+}
+
+.hyperlink-preview {
+    position: static; /* Changed from absolute to static since we're positioning with JS */
+    z-index: 99999; /* Increased z-index to be above other elements */
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    padding: 16px;
+    margin-top: 0; /* Removed margin-top since we're positioning with JS */
+    max-width: 600px;
+    min-width: 400px;
+    max-height: 300px; /* Reduced from 400px to match JavaScript */
+    word-wrap: break-word;
+    white-space: normal;
+    line-height: 1.5;
+    font-size: 14px;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    overflow-y: auto; /* Add scroll if content is too long */
+}
+
+.hyperlink-preview.show {
+    display: block;
+    opacity: 1;
+}
+
+.hyperlink-preview * {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.hyperlink-preview p {
+    margin-bottom: 8px !important;
+}
+
+.hyperlink-preview p:last-child {
+    margin-bottom: 0 !important;
+}
+
+.hyperlink-preview h1,
+.hyperlink-preview h2,
+.hyperlink-preview h3,
+.hyperlink-preview h4,
+.hyperlink-preview h5,
+.hyperlink-preview h6 {
+    margin-bottom: 8px !important;
+    margin-top: 0 !important;
+}
+
+.hyperlink-preview ul,
+.hyperlink-preview ol {
+    margin-left: 20px !important;
+    margin-bottom: 8px !important;
+}
+
+.hyperlink-preview li {
+    margin-bottom: 4px !important;
+}
+
+.hyperlink-preview blockquote {
+    margin: 8px 0 !important;
+    padding-left: 10px !important;
+    border-left: 3px solid #ddd !important;
+}
+
+.hyperlink-preview table {
+    margin: 8px 0 !important;
+    border-collapse: collapse !important;
+}
+
+.hyperlink-preview th,
+.hyperlink-preview td {
+    padding: 4px 8px !important;
+    border: 1px solid #ddd !important;
+}
+
+.hyperlink-preview pre {
+    margin: 8px 0 !important;
+    padding: 8px !important;
+    background: #f5f5f5 !important;
+    border-radius: 3px !important;
+    overflow-x: auto !important;
+}
+
+.hyperlink-preview code {
+    background: #f5f5f5 !important;
+    padding: 2px 4px !important;
+    border-radius: 3px !important;
+    font-family: monospace !important;
+}
+
+.hyperlink-preview img {
+    max-width: 100% !important;
+    height: auto !important;
+}
+
+.hyperlink-preview a {
+    color: #007bff !important;
+    text-decoration: none !important;
+}
+
+/* Override for hyperlinks with Tag.RGB colors */
+.hyperlink-preview a.content-hyperlink.linked-name-below {
+    color: var(--tag-color, #007bff) !important;
+}
+
+.hyperlink-preview a:hover {
+    text-decoration: underline !important;
+}
+
+/* Styles for hyperlinks within preview content */
+.hyperlink-preview .content-hyperlink {
+    cursor: pointer !important;
+    text-decoration: underline !important;
+    font-weight: bold !important;
+}
+
+.hyperlink-preview .content-hyperlink:hover {
+    opacity: 0.8 !important;
+}
+
+.hyperlink-preview .linked-name-below {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid #eee !important;
+}
+
+.hyperlink-preview .linked-name-below .content-hyperlink {
+    margin-right: 8px !important;
+    margin-bottom: 4px !important;
+    display: inline-block !important;
+}
+
+.hyperlink-preview hr {
+    margin: 8px 0 !important;
+    border: none !important;
+    border-top: 1px solid #ddd !important;
+}
+
+.hyperlink-preview div {
+    margin-bottom: 8px !important;
+}
+
+.hyperlink-preview span {
+    display: inline !important;
+}
+
+.hyperlink-preview br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 4px !important;
+}
+
+.hyperlink-preview *:first-child {
+    margin-top: 0 !important;
+}
+
+.hyperlink-preview *:last-child {
+    margin-bottom: 0 !important;
+}
+
+/* Preview header styles */
+.hyperlink-preview .preview-header {
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 8px !important;
+    padding-bottom: 4px !important;
+    border-bottom: 1px solid #eee !important;
+}
+
+.hyperlink-preview .preview-content {
+    line-height: 1.6;
+    color: #555;
+}
+
+/* Content hyperlink styles */
+.content-hyperlink {
+    cursor: pointer;
+    position: relative;
+    display: inline-block;
+}
+
+.content-hyperlink:hover {
+    text-decoration: underline;
+}
+
+/* Color-organized hyperlink styles */
+.linked-names-below {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+}
+
+.color-line {
+    margin-bottom: 0px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.color-line:last-child {
+    margin-bottom: 0;
+}
+
+.linked-name-below {
+    margin-right: 8px;
+    margin-bottom: 0px;
+    transition: all 0.2s ease;
+}
+
+.linked-name-below:hover {
+    transform: scale(1.0);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .hyperlink-preview {
+        max-width: 90vw;
+        min-width: 300px;
+        left: 0;
+        right: 0;
+        margin-left: auto;
+        margin-right: auto;
+    }
+}
+
+/* Ensure preview doesn't go off-screen */
+.hyperlink-preview {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Tag preview specific styles */
+.hyperlink-preview.tag-preview .preview-header {
+    color: #666;
+}
+
+.hyperlink-preview.tag-preview .preview-content {
+    font-size: 13px;
+}
+
+/* PS preview specific styles */
+.hyperlink-preview.ps-preview .preview-header {
+    color: #333;
+}
+
+.hyperlink-preview.ps-preview .preview-content {
+    font-size: 14px;
+} 

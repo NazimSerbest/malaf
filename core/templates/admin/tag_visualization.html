@@ -1,0 +1,1129 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    /* Hide breadcrumbs and sidebar */
+    .breadcrumbs, #nav-sidebar, .nav-sidebar {
+      display: none !important;
+    }
+
+    .visualization-container {
+      max-width: 1600px;
+      margin: 20px auto;
+      padding: 20px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .visualization-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    
+    .controls-section {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    
+    .view-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .view-controls label {
+      font-weight: 600;
+      margin-right: 10px;
+    }
+    
+    .view-controls select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .search-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .search-controls input {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      width: 200px;
+    }
+    
+    .filter-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .filter-controls select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .stats-panel {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+    
+    .stat-item {
+      text-align: center;
+    }
+    
+    .stat-number {
+      font-size: 24px;
+      font-weight: bold;
+      color: #007bff;
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+      text-transform: uppercase;
+    }
+    
+    .visualization-canvas {
+      width: 100%;
+      height: 75vh;
+      min-height: 600px;
+      min-width: 800px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: #f8f9fa;
+      position: relative;
+    }
+    
+    .legend {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+    
+    .legend h4 {
+      margin: 0 0 10px 0;
+      color: #333;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 5px 0;
+      font-size: 14px;
+    }
+    
+    .legend-color {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      margin-right: 10px;
+      border: 1px solid #ccc;
+    }
+    
+    .connection-legend {
+      display: flex;
+      gap: 20px;
+      margin-top: 10px;
+    }
+    
+    .connection-type {
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+    }
+    
+    .connection-line {
+      width: 30px;
+      height: 2px;
+      margin-right: 8px;
+    }
+    
+    .hierarchical-line {
+      background: #007bff;
+      stroke-dasharray: 5,5;
+    }
+    
+    .ps-line {
+      background: #28a745;
+    }
+    
+    .qu-line {
+      background: #dc3545;
+    }
+    
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+      color: #666;
+    }
+    
+    .tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 10px 15px;
+      border-radius: 6px;
+      font-size: 13px;
+      pointer-events: none;
+      z-index: 1000;
+      max-width: 250px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    
+    .popup-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 2000;
+      display: none;
+    }
+    
+    .popup {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      max-width: 90%;
+      max-height: 90%;
+      overflow: auto;
+      z-index: 2001;
+      display: none;
+    }
+    
+    .popup-header {
+      padding: 20px 20px 0 20px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .popup-title {
+      margin: 0 0 10px 0;
+      color: #333;
+      font-size: 18px;
+    }
+    
+    .popup-close {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: #666;
+    }
+    
+    .popup-close:hover {
+      color: #333;
+    }
+    
+    .popup-content {
+      padding: 20px;
+    }
+    
+    .links-section {
+      margin-bottom: 30px;
+    }
+    
+    .links-section h3 {
+      margin: 0 0 15px 0;
+      color: #333;
+      font-size: 16px;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 5px;
+    }
+    
+    .links-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+    
+    .links-table th,
+    .links-table td {
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .links-table th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .links-table tr:hover {
+      background: #f8f9fa;
+    }
+    
+    .no-links {
+      color: #666;
+      font-style: italic;
+      padding: 10px 0;
+    }
+    
+    .tag-link {
+      color: #007bff;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .tag-link:hover {
+      text-decoration: underline;
+    }
+    
+    .ps-link {
+      color: #28a745;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .ps-link:hover {
+      text-decoration: underline;
+    }
+    
+    .qu-link {
+      color: #dc3545;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .qu-link:hover {
+      text-decoration: underline;
+    }
+    
+
+    
+    .node-highlight {
+      stroke: #ffc107;
+      stroke-width: 3;
+    }
+    
+    .connection-highlight {
+      stroke: #ffc107;
+      stroke-width: 4;
+    }
+    
+    .loading-spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #007bff;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .export-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    
+    .export-controls button {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .export-controls button:hover {
+      background: #f8f9fa;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+
+  <div class="visualization-container">
+    <div class="visualization-header">
+      <h2>Tag Network Visualization</h2>
+      <div class="controls-section">
+        <div class="view-controls">
+          <label for="view-mode">View Mode:</label>
+          <select id="view-mode">
+            <option value="hierarchical">Hierarchical Connections Only</option>
+            <option value="ps_connections">PS-Tag Connections Only</option>
+            <option value="qu_connections">QU-Tag Connections Only</option>
+            <option value="combined">Combined View</option>
+          </select>
+        </div>
+        
+        <div class="search-controls">
+          <label for="search-tag">Search Tag:</label>
+          <input type="text" id="search-tag" placeholder="Enter tag name or ID...">
+        </div>
+        
+        <div class="filter-controls">
+          <label for="connection-filter">Min Connections:</label>
+          <select id="connection-filter">
+            <option value="0">All</option>
+            <option value="1">1+</option>
+            <option value="5">5+</option>
+            <option value="10">10+</option>
+            <option value="20">20+</option>
+          </select>
+        </div>
+        
+        <div class="export-controls">
+          <button id="export-json">Export JSON</button>
+          <button id="export-csv">Export CSV</button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="stats-panel">
+      <div class="stat-item">
+        <div class="stat-number" id="total-tags">-</div>
+        <div class="stat-label">Total Tags</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="total-connections">-</div>
+        <div class="stat-label">Total Connections</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="hierarchical-connections">-</div>
+        <div class="stat-label">Hierarchical</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="ps-connections">-</div>
+        <div class="stat-label">PS Connections</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="qu-connections">-</div>
+        <div class="stat-label">QU Connections</div>
+      </div>
+    </div>
+    
+    <div class="visualization-canvas" id="visualization-canvas">
+      <div class="loading">
+        <div class="loading-spinner"></div>
+        <div style="margin-top: 10px;">Loading visualization...</div>
+      </div>
+    </div>
+    
+
+    
+    <div class="legend">
+      <h4>Legend</h4>
+      <div class="connection-legend">
+        <div class="connection-type">
+          <div class="connection-line hierarchical-line"></div>
+          <span>Hierarchical Connections</span>
+        </div>
+        <div class="connection-type">
+          <div class="connection-line ps-line"></div>
+          <span>PS-Tag Connections</span>
+        </div>
+        <div class="connection-type">
+          <div class="connection-line qu-line"></div>
+          <span>QU-Tag Connections</span>
+        </div>
+      </div>
+      <p><strong>Circle Size:</strong> Proportional to the number of connections in the current view mode.</p>
+      <p><strong>Click on circles</strong> to see detailed connection information.</p>
+      <p><strong>Search and Filter:</strong> Use the controls above to find specific tags or filter by connection count.</p>
+      <p><strong>All Results:</strong> All tags and connections are displayed together for complete network visualization.</p>
+    </div>
+  </div>
+
+  <!-- Popup Overlay -->
+  <div class="popup-overlay" id="popup-overlay"></div>
+  
+  <!-- Popup Modal -->
+  <div class="popup" id="popup">
+    <div class="popup-header">
+      <h2 class="popup-title" id="popup-title">Tag Details</h2>
+      <button class="popup-close" id="popup-close">&times;</button>
+    </div>
+    <div class="popup-content" id="popup-content">
+      <!-- Content will be populated by JavaScript -->
+    </div>
+  </div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    class TagVisualization {
+      constructor() {
+        const canvas = document.getElementById('visualization-canvas');
+        this.width = canvas.offsetWidth || 800;
+        this.height = canvas.offsetHeight || 600;
+        this.svg = null;
+        this.simulation = null;
+        this.nodes = [];
+        this.links = [];
+        this.viewMode = 'hierarchical';
+        this.searchTerm = '';
+        this.minConnections = 0;
+        this.highlightedNode = null;
+        
+        this.init();
+        this.loadData();
+        this.setupEventListeners();
+      }
+      
+      init() {
+        const canvas = document.getElementById('visualization-canvas');
+        canvas.innerHTML = '<div class="loading"><div class="loading-spinner"></div><div style="margin-top: 10px;">Loading visualization...</div></div>';
+        
+        this.svg = d3.select('#visualization-canvas')
+          .append('svg')
+          .attr('width', '100%')
+          .attr('height', '100%')
+          .attr('viewBox', `0 0 ${this.width} ${this.height}`);
+        
+        // Add zoom behavior
+        const zoom = d3.zoom()
+          .scaleExtent([0.1, 4])
+          .on('zoom', (event) => {
+            this.svg.selectAll('g').attr('transform', event.transform);
+          });
+        
+        this.svg.call(zoom);
+        
+        // Create tooltip
+        this.tooltip = d3.select('body')
+          .append('div')
+          .attr('class', 'tooltip')
+          .style('opacity', 0);
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+          this.handleResize();
+        });
+      }
+      
+      setupEventListeners() {
+        // View mode change
+        document.getElementById('view-mode').addEventListener('change', (e) => {
+          this.viewMode = e.target.value;
+          this.loadData();
+        });
+        
+        // Search functionality
+        const searchInput = document.getElementById('search-tag');
+        let searchTimeout;
+        searchInput.addEventListener('input', (e) => {
+          clearTimeout(searchTimeout);
+          searchTimeout = setTimeout(() => {
+            this.searchTerm = e.target.value;
+            this.loadData();
+          }, 300);
+        });
+        
+        // Connection filter
+        document.getElementById('connection-filter').addEventListener('change', (e) => {
+          this.minConnections = parseInt(e.target.value);
+          this.loadData();
+        });
+        
+
+        
+        // Export functionality
+        document.getElementById('export-json').addEventListener('click', () => {
+          this.exportData('json');
+        });
+        
+        document.getElementById('export-csv').addEventListener('click', () => {
+          this.exportData('csv');
+        });
+        
+        // Popup controls
+        document.getElementById('popup-close').addEventListener('click', () => {
+          this.hidePopup();
+        });
+        
+        document.getElementById('popup-overlay').addEventListener('click', () => {
+          this.hidePopup();
+        });
+        
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.hidePopup();
+          }
+        });
+      }
+      
+      handleResize() {
+        const canvas = document.getElementById('visualization-canvas');
+        this.width = canvas.offsetWidth;
+        this.height = canvas.offsetHeight;
+        
+        this.svg.attr('viewBox', `0 0 ${this.width} ${this.height}`);
+        
+        if (this.simulation) {
+          this.simulation.force('center', d3.forceCenter(this.width / 2, this.height / 2));
+          this.simulation.alpha(0.3).restart();
+        }
+      }
+      
+      async loadData() {
+        try {
+          const params = new URLSearchParams({
+            mode: this.viewMode
+          });
+          
+          if (this.searchTerm) {
+            params.append('search', this.searchTerm);
+          }
+          
+          const response = await fetch(`{% url 'admin:tag_visualization_data' %}?${params}`, {
+            credentials: 'same-origin',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+            }
+          });
+          
+          if (response.status === 302) {
+            throw new Error('Authentication required. Please log in to the admin interface.');
+          }
+          
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          }
+          
+          const contentType = response.headers.get('content-type');
+          if (!contentType || !contentType.includes('application/json')) {
+            throw new Error(`Expected JSON response, got: ${contentType}`);
+          }
+          
+          const data = await response.json();
+          
+          this.nodes = data.tags.map(tag => ({
+            id: tag.id,
+            name: tag.name,
+            rgb: tag.rgb,
+            connections: tag.connections,
+            hierarchical_connections: tag.hierarchical_connections,
+            ps_connections: tag.ps_connections,
+            qu_connections: tag.qu_connections || 0,
+            type: 'tag'
+          }));
+          
+          if (this.nodes.length === 0) {
+            document.getElementById('visualization-canvas').innerHTML = 
+              '<div class="loading">No tags found matching the current criteria.</div>';
+            return;
+          }
+          
+          // Add PS nodes for ps_connections mode
+          if (this.viewMode === 'ps_connections' || this.viewMode === 'combined') {
+            const psNodes = data.connections
+              .filter(link => link.type === 'ps_connection')
+              .map(link => ({
+                id: link.source,
+                name: link.source_name,
+                rgb: '#6c757d',
+                connections: 1,
+                type: 'ps'
+              }));
+            
+            const uniquePsNodes = psNodes.filter((node, index, self) => 
+              index === self.findIndex(n => n.id === node.id)
+            );
+            
+            this.nodes = this.nodes.concat(uniquePsNodes);
+          }
+          
+          // Add QU nodes for qu_connections mode
+          if (this.viewMode === 'qu_connections' || this.viewMode === 'combined') {
+            const quNodes = data.connections
+              .filter(link => link.type === 'qu_connection')
+              .map(link => ({
+                id: link.source,
+                name: link.source_name,
+                rgb: '#dc3545',
+                connections: 1,
+                type: 'qu'
+              }));
+            
+            const uniqueQuNodes = quNodes.filter((node, index, self) => 
+              index === self.findIndex(n => n.id === node.id)
+            );
+            
+            this.nodes = this.nodes.concat(uniqueQuNodes);
+          }
+          
+          this.links = data.connections.map(link => ({
+            source: link.source,
+            target: link.target,
+            type: link.type,
+            source_name: link.source_name,
+            target_name: link.target_name
+          }));
+          
+
+          
+          this.updateStats(data);
+          this.render();
+          
+          // Clear loading message
+          const canvas = document.getElementById('visualization-canvas');
+          if (canvas.querySelector('.loading')) {
+            canvas.querySelector('.loading').remove();
+          }
+          
+        } catch (error) {
+          console.error('Error loading visualization data:', error);
+          document.getElementById('visualization-canvas').innerHTML = 
+            '<div class="loading">Error loading data. Please try again.<br><small>' + error.message + '</small></div>';
+        }
+      }
+      
+      updateStats(data) {
+        const totalConnections = this.links.length;
+        const hierarchicalConnections = this.links.filter(l => l.type === 'hierarchical').length;
+        const psConnections = this.links.filter(l => l.type === 'ps_connection').length;
+        const quConnections = this.links.filter(l => l.type === 'qu_connection').length;
+        
+        document.getElementById('total-tags').textContent = this.nodes.filter(n => n.type === 'tag').length;
+        document.getElementById('total-connections').textContent = totalConnections;
+        document.getElementById('hierarchical-connections').textContent = hierarchicalConnections;
+        document.getElementById('ps-connections').textContent = psConnections;
+        document.getElementById('qu-connections').textContent = quConnections;
+      }
+      
+
+      
+      render() {
+        // Clear existing content
+        this.svg.selectAll('*').remove();
+        
+        // Create main group
+        const g = this.svg.append('g');
+        
+        // Filter nodes based on minimum connections
+        const filteredNodes = this.nodes.filter(node => 
+          node.connections >= this.minConnections
+        );
+        
+        // Filter links to only include connections between filtered nodes
+        const filteredLinks = this.links.filter(link => {
+          const sourceExists = filteredNodes.some(n => n.id === link.source);
+          const targetExists = filteredNodes.some(n => n.id === link.target);
+          return sourceExists && targetExists;
+        });
+        
+        // Debug logging
+        
+        // Create force simulation
+        this.simulation = d3.forceSimulation(filteredNodes)
+          .force('link', d3.forceLink(filteredLinks).id(d => d.id).distance(100))
+          .force('charge', d3.forceManyBody().strength(-300))
+          .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+          .force('collision', d3.forceCollide().radius(d => Math.max(10, d.connections * 3) + 5));
+        
+        // If no nodes or links, show a message
+        if (filteredNodes.length === 0) {
+          
+          this.svg.append('text')
+            .attr('x', this.width / 2)
+            .attr('y', this.height / 2)
+            .attr('text-anchor', 'middle')
+            .attr('fill', '#666')
+            .text('No tags found matching the current filters');
+          return;
+        }
+        
+        // Create links
+        
+        const link = g.append('g')
+          .selectAll('line')
+          .data(filteredLinks)
+          .enter()
+          .append('line')
+          .attr('stroke', d => {
+            if (d.type === 'hierarchical') return '#007bff';
+            if (d.type === 'ps_connection') return '#28a745';
+            if (d.type === 'qu_connection') return '#dc3545';
+            return '#666666';
+          })
+          .attr('stroke-width', 2)
+          .attr('stroke-dasharray', d => d.type === 'hierarchical' ? '5,5' : 'none')
+          .attr('class', 'connection-line')
+          .style('opacity', 0.6);
+        
+        
+        
+                // Create nodes
+        const node = g.append('g')
+          .selectAll('circle')
+          .data(filteredNodes)
+          .enter()
+          .append('circle')
+          .attr('r', d => Math.max(8, d.connections * 3))
+          .attr('fill', d => d.rgb)
+          .attr('stroke', '#fff')
+          .attr('stroke-width', 2)
+          .style('cursor', 'pointer')
+          .attr('class', 'node');
+        
+        node.on('mouseover', (event, d) => {
+            // Highlight connected nodes and links
+            this.highlightConnections(d);
+            
+            this.tooltip.transition()
+              .duration(200)
+              .style('opacity', .9);
+            
+            let tooltipText = `<strong>${d.name}</strong><br/>`;
+            if (d.type === 'tag') {
+              tooltipText += `Connections: ${d.connections}<br/>`;
+              if (this.viewMode === 'combined' || this.viewMode === 'hierarchical') {
+                tooltipText += `Hierarchical: ${d.hierarchical_connections}<br/>`;
+              }
+              if (this.viewMode === 'combined' || this.viewMode === 'ps_connections') {
+                tooltipText += `PS Connections: ${d.ps_connections}<br/>`;
+              }
+              if (this.viewMode === 'combined' || this.viewMode === 'qu_connections') {
+                tooltipText += `QU Connections: ${d.qu_connections || 0}`;
+              }
+            } else if (d.type === 'ps') {
+              tooltipText += `PS Entry`;
+            } else if (d.type === 'qu') {
+              tooltipText += `QU Entry`;
+            }
+            
+            this.tooltip.html(tooltipText)
+              .style('left', (event.pageX + 10) + 'px')
+              .style('top', (event.pageY - 28) + 'px');
+          })
+          .on('mouseout', () => {
+            // Remove highlighting
+            this.removeHighlighting();
+            
+            this.tooltip.transition()
+              .duration(500)
+              .style('opacity', 0);
+          })
+          .on('click', (event, d) => {
+            if (d.type === 'tag') {
+              this.showTagDetails(d);
+            }
+          });
+        
+        // Add labels for tag nodes
+        const label = g.append('g')
+          .selectAll('text')
+          .data(filteredNodes.filter(d => d.type === 'tag'))
+          .enter()
+          .append('text')
+          .text(d => d.name)
+          .attr('text-anchor', 'middle')
+          .attr('dy', '.35em')
+          .attr('font-size', '10px')
+          .attr('fill', '#333')
+          .style('pointer-events', 'none')
+          .style('opacity', 0.8);
+        
+        // Update positions on simulation tick
+        this.simulation.on('tick', () => {
+          link
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+          
+          node
+            .attr('cx', d => d.x)
+            .attr('cy', d => d.y);
+          
+          label
+            .attr('x', d => d.x)
+            .attr('y', d => d.y);
+        });
+        
+        // Add end event to know when simulation is done
+        this.simulation.on('end', () => {
+          // Simulation ended
+        });
+        
+        // Start the simulation
+        this.simulation.alpha(1).restart();
+      }
+      
+      highlightConnections(node) {
+        // Find all connections involving this node
+        const connectedLinks = this.links.filter(link => 
+          link.source === node.id || link.target === node.id
+        );
+        
+        // Get connected node IDs
+        const connectedNodeIds = new Set();
+        connectedLinks.forEach(link => {
+          if (link.source !== node.id) connectedNodeIds.add(link.source);
+          if (link.target !== node.id) connectedNodeIds.add(link.target);
+        });
+        
+        // Highlight the node itself
+        this.svg.selectAll('.node')
+          .filter(d => d.id === node.id)
+          .classed('node-highlight', true);
+        
+        // Highlight connected nodes
+        this.svg.selectAll('.node')
+          .filter(d => connectedNodeIds.has(d.id))
+          .classed('node-highlight', true);
+        
+        // Highlight connections
+        this.svg.selectAll('.connection-line')
+          .filter(d => d.source === node.id || d.target === node.id)
+          .classed('connection-highlight', true);
+      }
+      
+      removeHighlighting() {
+        this.svg.selectAll('.node-highlight').classed('node-highlight', false);
+        this.svg.selectAll('.connection-highlight').classed('connection-highlight', false);
+      }
+      
+      async showTagDetails(tag) {
+        try {
+          this.showPopup(tag.name, '<div style="text-align: center; padding: 20px;"><div class="loading-spinner"></div><div style="margin-top: 10px;">Loading connection details...</div></div>');
+          
+          const response = await fetch(`{% url 'admin:tag_visualization_data' %}?mode=combined&tag_id=${tag.id}`);
+          const data = await response.json();
+          
+          const content = this.buildTagDetailsContent(tag, data);
+          this.showPopup(tag.name, content);
+          
+        } catch (error) {
+          console.error('Error loading tag details:', error);
+          this.showPopup(tag.name, '<div style="color: red; padding: 20px;">Error loading connection details.</div>');
+        }
+      }
+      
+      buildTagDetailsContent(tag, data) {
+        let content = '';
+        
+        // Hierarchical connections (child tags that reference this tag)
+        content += '<div class="links-section">';
+        content += '<h3>Hierarchical Connections (Child Tags)</h3>';
+        
+        const childTags = data.connections.filter(link => 
+          link.type === 'hierarchical' && link.source === tag.id
+        );
+        
+        if (childTags.length > 0) {
+          content += '<table class="links-table">';
+          content += '<thead><tr><th>Child Tag</th><th>Object ID</th></tr></thead><tbody>';
+          childTags.forEach(link => {
+            content += `<tr>
+              <td><a href="/admin/core/ps/popup-search/?q=Tag_${link.target_code}" class="tag-link" target="_blank">${link.target_name}</a></td>
+              <td>${link.target_code}</td>
+            </tr>`;
+          });
+          content += '</tbody></table>';
+        } else {
+          content += '<div class="no-links">No child tags found.</div>';
+        }
+        content += '</div>';
+        
+        // Parent tags
+        content += '<div class="links-section">';
+        content += '<h3>Parent Tags</h3>';
+        
+        const parentTags = data.connections.filter(link => 
+          link.type === 'hierarchical' && link.target === tag.id
+        );
+        
+        if (parentTags.length > 0) {
+          content += '<table class="links-table">';
+          content += '<thead><tr><th>Parent Tag</th><th>Object ID</th></tr></thead><tbody>';
+          parentTags.forEach(link => {
+            content += `<tr>
+              <td><a href="/admin/core/ps/popup-search/?q=Tag_${link.source_code}" class="tag-link" target="_blank">${link.source_name}</a></td>
+              <td>${link.source_code}</td>
+            </tr>`;
+          });
+          content += '</tbody></table>';
+        } else {
+          content += '<div class="no-links">No parent tags found.</div>';
+        }
+        content += '</div>';
+        
+        // PS connections
+        content += '<div class="links-section">';
+        content += '<h3>PS Connections</h3>';
+        
+        const psConnections = data.connections.filter(link => 
+          link.type === 'ps_connection' && link.target === tag.id
+        );
+        
+        if (psConnections.length > 0) {
+          content += '<table class="links-table">';
+          content += '<thead><tr><th>PS Entry</th><th>Name</th></tr></thead><tbody>';
+          psConnections.forEach(link => {
+            content += `<tr>
+              <td><a href="/admin/core/ps/?q=${link.source_name}" class="ps-link" target="_blank">${link.source_name}</a></td>
+              <td>${link.source_name}</td>
+            </tr>`;
+          });
+          content += '</tbody></table>';
+        } else {
+          content += '<div class="no-links">No PS connections found.</div>';
+        }
+        content += '</div>';
+        
+        // QU connections
+        content += '<div class="links-section">';
+        content += '<h3>QU Connections</h3>';
+        
+        const quConnections = data.connections.filter(link => 
+          link.type === 'qu_connection' && link.target === tag.id
+        );
+        
+        if (quConnections.length > 0) {
+          content += '<table class="links-table">';
+          content += '<thead><tr><th>QU Entry</th><th>Name</th></tr></thead><tbody>';
+          quConnections.forEach(link => {
+            content += `<tr>
+              <td><a href="/admin/core/qu/?q=${link.source_name}" class="qu-link" target="_blank">${link.source_name}</a></td>
+              <td>${link.source_name}</td>
+            </tr>`;
+          });
+          content += '</tbody></table>';
+        } else {
+          content += '<div class="no-links">No QU connections found.</div>';
+        }
+        content += '</div>';
+        
+        return content;
+      }
+      
+      showPopup(title, content) {
+        document.getElementById('popup-title').textContent = title;
+        document.getElementById('popup-content').innerHTML = content;
+        document.getElementById('popup-overlay').style.display = 'block';
+        document.getElementById('popup').style.display = 'block';
+      }
+      
+      hidePopup() {
+        document.getElementById('popup-overlay').style.display = 'none';
+        document.getElementById('popup').style.display = 'none';
+      }
+      
+      exportData(format) {
+        const data = {
+          nodes: this.nodes,
+          links: this.links,
+          viewMode: this.viewMode,
+          timestamp: new Date().toISOString()
+        };
+        
+        if (format === 'json') {
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `tag_visualization_${this.viewMode}_${new Date().toISOString().split('T')[0]}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        } else if (format === 'csv') {
+          // Convert to CSV format
+          const csvContent = this.convertToCSV(data);
+          const blob = new Blob([csvContent], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `tag_visualization_${this.viewMode}_${new Date().toISOString().split('T')[0]}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      }
+      
+      convertToCSV(data) {
+        const headers = ['Node ID', 'Node Name', 'Node Type', 'Connections', 'RGB Color'];
+        const rows = data.nodes.map(node => [
+          node.id,
+          node.name,
+          node.type,
+          node.connections,
+          node.rgb
+        ]);
+        
+        const linkHeaders = ['Source', 'Target', 'Connection Type', 'Source Name', 'Target Name'];
+        const linkRows = data.links.map(link => [
+          link.source,
+          link.target,
+          link.type,
+          link.source_name,
+          link.target_name
+        ]);
+        
+        let csv = 'Nodes:\n';
+        csv += headers.join(',') + '\n';
+        csv += rows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+        csv += '\n\nLinks:\n';
+        csv += linkHeaders.join(',') + '\n';
+        csv += linkRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+        
+        return csv;
+      }
+    }
+    
+    // Initialize visualization
+    let visualization;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+      const canvas = document.getElementById('visualization-canvas');
+      if (!canvas) {
+        console.error('Visualization canvas not found!');
+        return;
+      }
+      
+      try {
+        if (typeof d3 === 'undefined') {
+          throw new Error('D3.js library not loaded');
+        }
+        
+        visualization = new TagVisualization();
+      } catch (error) {
+        console.error('Error initializing visualization:', error);
+        canvas.innerHTML = 
+          '<div class="loading">Error initializing visualization. Please refresh the page.<br><small>' + error.message + '</small></div>';
+      }
+    });
+  </script>
+{% endblock %} 

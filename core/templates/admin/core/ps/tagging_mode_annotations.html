@@ -1,0 +1,918 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}PS Annotation Mode{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_toggle.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/hyperlink_widget.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/custom_admin.css' %}">
+    <style>
+        /* Annotation mode specific styles */
+        .annotation-mode-container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        /* Annotation display styles */
+        .annotated-text {
+            position: relative;
+            min-height: 60px;
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            border-radius: 3px;
+            background-color: #fff;
+            line-height: 1.6;
+            cursor: text;
+        }
+        
+        .annotated-text:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+        }
+        
+        /* Annotation span styles */
+        .annotation {
+            background-color: #e3f2fd;
+            border: 1px solid #2196f3;
+            border-radius: 2px;
+            padding: 1px 3px;
+            margin: 0 1px;
+            cursor: pointer;
+            position: relative;
+            display: inline-block;
+        }
+        
+        .annotation:hover {
+            background-color: #bbdefb;
+            border-color: #1976d2;
+        }
+        
+        .annotation.selected {
+            background-color: #ffeb3b;
+            border-color: #f57f17;
+        }
+        
+        /* Annotation tooltip */
+        .annotation-tooltip {
+            position: absolute;
+            background: #333;
+            color: white;
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 1000;
+            pointer-events: none;
+            white-space: nowrap;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .annotation-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #333 transparent transparent transparent;
+        }
+        
+        /* Selection highlighting */
+        .text-selection {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 2px;
+            padding: 1px 3px;
+            margin: 0 1px;
+        }
+        
+        /* Annotation controls */
+        .annotation-controls {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            display: none;
+            gap: 4px;
+            z-index: 10;
+        }
+        
+        .annotated-text:hover .annotation-controls {
+            display: flex;
+        }
+        
+        .annotation-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        
+        .annotation-btn:hover {
+            background: #0056b3;
+        }
+        
+        .annotation-btn.remove {
+            background: #dc3545;
+        }
+        
+        .annotation-btn.remove:hover {
+            background: #c82333;
+        }
+        
+        /* Tag selection popup */
+        .tag-selection-popup {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .tag-selection-content {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            width: 600px;
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .tag-selection-header {
+            background: #007bff;
+            color: white;
+            padding: 15px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .tag-selection-body {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .tag-search {
+            margin-bottom: 20px;
+        }
+        
+        .tag-search input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .tag-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+        
+        .tag-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f8f9fa;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .tag-item:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .tag-item.selected {
+            background-color: #e3f2fd;
+            border-left: 3px solid #007bff;
+        }
+        
+        .tag-name {
+            font-weight: 500;
+        }
+        
+        .tag-code {
+            color: #6c757d;
+            font-size: 12px;
+        }
+        
+        /* Sticky chronometer */
+        .sticky-chronometer {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            z-index: 1000;
+            background: #fff;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            min-width: 200px;
+            max-width: 250px;
+        }
+        
+        .timer-display {
+            font-size: 18px;
+            font-weight: bold;
+            color: #007bff;
+            font-family: monospace;
+            text-align: center;
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .controls-row {
+            display: flex;
+            gap: 4px;
+            justify-content: center;
+        }
+        
+        .btn {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        /* Pagination styles */
+        .pagination-controls {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .page-size-control select {
+            padding: 5px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+        }
+        
+        .paginator {
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .paginator a {
+            margin: 0 5px;
+            padding: 5px 10px;
+            text-decoration: none;
+            color: #007bff;
+            border: 1px solid #dee2e6;
+            border-radius: 3px;
+        }
+        
+        .paginator .this-page {
+            background-color: #007bff;
+            color: white;
+            border-color: #007bff;
+            font-weight: bold;
+        }
+        
+        /* Table styles */
+        .annotation-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .annotation-table th,
+        .annotation-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .annotation-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+        
+        .annotation-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .col-checkbox {
+            width: 40px;
+        }
+        
+        .col-name {
+            width: 150px;
+        }
+        
+        .col-annotated-text {
+            width: auto;
+        }
+        
+        .col-translations {
+            width: 100px;
+        }
+        
+        .field-name a {
+            color: #007bff;
+            text-decoration: none;
+        }
+        
+        .field-name a:hover {
+            text-decoration: underline;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="annotation-mode-container">
+    <!-- Sticky Chronometer Box -->
+    <div class="sticky-chronometer">
+        <div class="timer-display">
+            <span id="hours">00</span>:<span id="minutes">00</span>:<span id="seconds">00</span>
+        </div>
+        
+        <div class="stats-row">
+            <span style="color: #6c757d;">Annotations: <span id="annotations-added" style="font-weight: bold; color: #28a745;">0</span></span>
+            <span style="color: #6c757d; font-size: 10px;">Session: <span id="session-start" style="font-weight: bold;">Not started</span></span>
+        </div>
+        
+        <div class="controls-row">
+            <button id="start-timer" class="btn btn-success">Start</button>
+            <button id="pause-timer" class="btn btn-warning" style="display: none;">Pause</button>
+            <button id="reset-timer" class="btn btn-danger">Reset</button>
+        </div>
+    </div>
+    
+    <!-- Pagination Controls -->
+    <div class="pagination-controls">
+        <div class="page-size-control">
+            <label for="page-size-select" style="margin-right: 10px; font-weight: 500;">Items per page:</label>
+            <select id="page-size-select" onchange="changePageSize(this.value)">
+                <option value="25" {% if list_per_page == 25 %}selected{% endif %}>25</option>
+                <option value="50" {% if list_per_page == 50 %}selected{% endif %}>50</option>
+                <option value="100" {% if list_per_page == 100 %}selected{% endif %}>100</option>
+                <option value="250" {% if list_per_page == 250 %}selected{% endif %}>250</option>
+                <option value="500" {% if list_per_page == 500 %}selected{% endif %}>500</option>
+            </select>
+        </div>
+        
+        <div class="page-info">
+            <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} ({{ paginator.count }} total records)</span>
+        </div>
+    </div>
+    
+    <!-- Pagination Controls Above Table -->
+    {% if is_paginated %}
+    <div class="paginator">
+        {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">‹ Previous</a>
+        {% endif %}
+        
+        <!-- Page Number Buttons -->
+        {% for page_num in page_range %}
+            {% if page_num == page_obj.number %}
+                <span class="this-page">{{ page_num }}</span>
+            {% elif page_num == "..." %}
+                <span>...</span>
+            {% else %}
+                <a href="?page={{ page_num }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+        
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">Next ›</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    
+    <table class="annotation-table" id="annotation-table">
+        <thead>
+            <tr>
+                <th class="col-checkbox">
+                    <input type="checkbox" id="action-toggle">
+                </th>
+                <th class="col-name">Name</th>
+                <th class="col-annotated-text">Text</th>
+                <th class="col-translations">Translations</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ps in ps_list %}
+            <tr data-ps-id="{{ ps.id }}">
+                <td class="field-checkbox">
+                    <input type="checkbox" name="_selected_action" value="{{ ps.id }}" class="action-select">
+                </td>
+                <td class="field-name">
+                    <a href="{% url 'admin:core_ps_change' ps.id %}" target="_blank">{{ ps.name_display|safe }}</a>
+                </td>
+                <td class="field-annotated-text">
+                    <div class="annotated-text" 
+                         data-ps-id="{{ ps.id }}" 
+                         contenteditable="true"
+                         onmouseup="handleTextSelection(this)"
+                         onkeyup="handleTextSelection(this)">
+                        {{ ps.content_text|default:ps.content_text|safe }}
+                        <div class="annotation-controls">
+                            <button class="annotation-btn" onclick="showTagSelection(this)">Add Tag</button>
+                            <button class="annotation-btn remove" onclick="removeSelectedAnnotations(this)">Remove</button>
+                        </div>
+                    </div>
+                </td>
+                <td class="field-translations">
+                    {{ ps.translations_toggle|safe }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    {% if is_paginated %}
+    <div class="paginator">
+        {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">‹ Previous</a>
+        {% endif %}
+        
+        <!-- Page Number Buttons -->
+        {% for page_num in page_range %}
+            {% if page_num == page_obj.number %}
+                <span class="this-page">{{ page_num }}</span>
+            {% elif page_num == "..." %}
+                <span>...</span>
+            {% else %}
+                <a href="?page={{ page_num }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+        
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&_list_per_page={{ list_per_page }}{% if search_term %}&q={{ search_term|urlencode }}{% endif %}">Next ›</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    // Global variables
+    let selectedText = '';
+    let selectedRange = null;
+    let currentPsId = null;
+    let annotationsAdded = 0;
+    
+    // Timer functionality
+    let timerInterval;
+    let startTime;
+    let isRunning = false;
+    
+    document.getElementById('start-timer').addEventListener('click', startTimer);
+    document.getElementById('pause-timer').addEventListener('click', pauseTimer);
+    document.getElementById('reset-timer').addEventListener('click', resetTimer);
+    
+    function startTimer() {
+        if (!isRunning) {
+            startTime = Date.now();
+            isRunning = true;
+            timerInterval = setInterval(updateTimer, 1000);
+            document.getElementById('start-timer').style.display = 'none';
+            document.getElementById('pause-timer').style.display = 'inline-block';
+            document.getElementById('session-start').textContent = new Date().toLocaleTimeString();
+        }
+    }
+    
+    function pauseTimer() {
+        if (isRunning) {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.getElementById('start-timer').style.display = 'inline-block';
+            document.getElementById('pause-timer').style.display = 'none';
+        }
+    }
+    
+    function resetTimer() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        document.getElementById('hours').textContent = '00';
+        document.getElementById('minutes').textContent = '00';
+        document.getElementById('seconds').textContent = '00';
+        document.getElementById('start-timer').style.display = 'inline-block';
+        document.getElementById('pause-timer').style.display = 'none';
+        document.getElementById('session-start').textContent = 'Not started';
+        annotationsAdded = 0;
+        document.getElementById('annotations-added').textContent = '0';
+    }
+    
+    function updateTimer() {
+        const elapsed = Date.now() - startTime;
+        const hours = Math.floor(elapsed / 3600000);
+        const minutes = Math.floor((elapsed % 3600000) / 60000);
+        const seconds = Math.floor((elapsed % 60000) / 1000);
+        
+        document.getElementById('hours').textContent = hours.toString().padStart(2, '0');
+        document.getElementById('minutes').textContent = minutes.toString().padStart(2, '0');
+        document.getElementById('seconds').textContent = seconds.toString().padStart(2, '0');
+    }
+    
+    // Text selection handling
+    function handleTextSelection(element) {
+        const selection = window.getSelection();
+        if (selection.rangeCount > 0) {
+            const range = selection.getRangeAt(0);
+            if (range.toString().trim()) {
+                selectedText = range.toString();
+                selectedRange = range.cloneRange();
+                currentPsId = element.dataset.psId;
+                
+                // Highlight selected text
+                highlightSelection(range);
+                
+                // Store precise offsets on the element for later use
+                try {
+                    const offsets = computeOffsetsFromRange(element, selectedRange);
+                    if (offsets) {
+                        element.dataset.startOffset = offsets.start;
+                        element.dataset.endOffset = offsets.end;
+                    }
+                } catch (e) {
+                    // noop: fall back later
+                }
+            }
+        }
+    }
+    
+    function highlightSelection(range) {
+        // Remove existing highlights
+        const existingHighlights = document.querySelectorAll('.text-selection');
+        existingHighlights.forEach(el => {
+            const parent = el.parentNode;
+            parent.replaceChild(document.createTextNode(el.textContent), el);
+            parent.normalize();
+        });
+        
+        // Add new highlight
+        const span = document.createElement('span');
+        span.className = 'text-selection';
+        range.surroundContents(span);
+    }
+    
+    // Tag selection popup
+    function showTagSelection(button) {
+        if (!selectedText || !currentPsId) {
+            alert('Please select text first');
+            return;
+        }
+        
+        createTagSelectionPopup(selectedText, currentPsId);
+    }
+    
+    function createTagSelectionPopup(selectedText, psId) {
+        // Remove existing popup
+        const existingPopup = document.querySelector('.tag-selection-popup');
+        if (existingPopup) {
+            existingPopup.remove();
+        }
+        
+        // Create popup
+        const popup = document.createElement('div');
+        popup.className = 'tag-selection-popup';
+        
+        popup.innerHTML = `
+            <div class="tag-selection-content">
+                <div class="tag-selection-header">
+                    <span>Select Tag for: "${selectedText}"</span>
+                    <button onclick="closeTagSelection()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">×</button>
+                </div>
+                <div class="tag-selection-body">
+                    <div class="tag-search">
+                        <input type="text" id="tag-search-input" placeholder="Search tags..." oninput="filterTags(this.value)">
+                    </div>
+                    <div class="tag-list" id="tag-list">
+                        <!-- Tags will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(popup);
+        
+        // Load tags
+        loadTags();
+    }
+    
+    function loadTags() {
+        fetch('{% url "admin:core_tag_changelist" %}?format=json')
+            .then(response => response.json())
+            .then(data => {
+                const tagList = document.getElementById('tag-list');
+                tagList.innerHTML = '';
+                
+                data.results.forEach(tag => {
+                    const tagItem = document.createElement('div');
+                    tagItem.className = 'tag-item';
+                    tagItem.onclick = () => selectTag(tag.code, tag.name);
+                    tagItem.innerHTML = `
+                        <span class="tag-name">${tag.name}</span>
+                        <span class="tag-code">${tag.code}</span>
+                    `;
+                    tagList.appendChild(tagItem);
+                });
+            })
+            .catch(error => {
+                console.error('Error loading tags:', error);
+                document.getElementById('tag-list').innerHTML = '<div style="padding: 20px; text-align: center; color: #6c757d;">Error loading tags</div>';
+            });
+    }
+    
+    function filterTags(searchTerm) {
+        const tagItems = document.querySelectorAll('.tag-item');
+        tagItems.forEach(item => {
+            const tagName = item.querySelector('.tag-name').textContent.toLowerCase();
+            const tagCode = item.querySelector('.tag-code').textContent.toLowerCase();
+            const matches = tagName.includes(searchTerm.toLowerCase()) || tagCode.includes(searchTerm.toLowerCase());
+            item.style.display = matches ? 'flex' : 'none';
+        });
+    }
+    
+    function selectTag(tagCode, tagName) {
+        if (!selectedText || !currentPsId) {
+            alert('No text selected');
+            return;
+        }
+        
+        // Get the text element
+        const textElement = document.querySelector(`[data-ps-id="${currentPsId}"] .annotated-text`);
+        if (!textElement) {
+            alert('Text element not found');
+            return;
+        }
+        
+        // Prefer precise DOM-range based offsets if available
+        let startOffset = undefined;
+        let endOffset = undefined;
+        
+        // Use stored offsets from selection handler if present
+        if (textElement.dataset.startOffset && textElement.dataset.endOffset) {
+            startOffset = parseInt(textElement.dataset.startOffset, 10);
+            endOffset = parseInt(textElement.dataset.endOffset, 10);
+        }
+        
+        // If not stored, try to compute from the current selectedRange
+        if ((startOffset === undefined || isNaN(startOffset)) && selectedRange) {
+            const offsets = computeOffsetsFromRange(textElement, selectedRange);
+            if (offsets) {
+                startOffset = offsets.start;
+                endOffset = offsets.end;
+            }
+        }
+        
+        // Final fallback: indexOf (may pick first occurrence)
+        if (startOffset === undefined || isNaN(startOffset)) {
+            const cleanText = textElement.textContent;
+            const idx = cleanText.indexOf(selectedText);
+            if (idx === -1) {
+                alert('Selected text not found in content');
+                return;
+            }
+            startOffset = idx;
+            endOffset = idx + selectedText.length;
+        }
+        
+        // Create annotation via AJAX
+        createAnnotation(currentPsId, startOffset, endOffset, tagCode, selectedText);
+        
+        closeTagSelection();
+    }
+    
+    function createAnnotation(psId, startOffset, endOffset, tagCode, selectedText) {
+        fetch('{% url "admin:core_ps_create_annotation" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                ps_id: psId,
+                start_offset: startOffset,
+                end_offset: endOffset,
+                tag_code: tagCode
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Update the display
+                updateAnnotationDisplay(psId);
+                
+                // Increment counter
+                annotationsAdded++;
+                document.getElementById('annotations-added').textContent = annotationsAdded;
+                
+                // Remove selection highlight
+                const existingHighlights = document.querySelectorAll('.text-selection');
+                existingHighlights.forEach(el => {
+                    const parent = el.parentNode;
+                    parent.replaceChild(document.createTextNode(el.textContent), el);
+                    parent.normalize();
+                });
+                
+                selectedText = '';
+                selectedRange = null;
+            } else {
+                alert('Error creating annotation: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error creating annotation');
+        });
+    }
+    
+    function updateAnnotationDisplay(psId) {
+        fetch(`{% url "admin:core_ps_get_annotated_text" %}?ps_id=${psId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const textElement = document.querySelector(`[data-ps-id="${psId}"] .annotated-text`);
+                    textElement.innerHTML = data.html + textElement.querySelector('.annotation-controls').outerHTML;
+                }
+            })
+            .catch(error => {
+                console.error('Error updating display:', error);
+            });
+    }
+    
+    function closeTagSelection() {
+        const popup = document.querySelector('.tag-selection-popup');
+        if (popup) {
+            popup.remove();
+        }
+    }
+    
+    function removeSelectedAnnotations(button) {
+        const textElement = button.closest('.annotated-text');
+        const selectedAnnotations = textElement.querySelectorAll('.annotation.selected');
+        
+        if (selectedAnnotations.length === 0) {
+            alert('Please select annotations to remove');
+            return;
+        }
+        
+        if (confirm(`Remove ${selectedAnnotations.length} annotation(s)?`)) {
+            selectedAnnotations.forEach(annotation => {
+                const annotationId = annotation.dataset.annotationId;
+                removeAnnotation(annotationId);
+            });
+        }
+    }
+    
+    function removeAnnotation(annotationId) {
+        fetch('{% url "admin:core_ps_remove_annotation" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                annotation_id: annotationId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Update the display
+                const psId = document.querySelector(`[data-annotation-id="${annotationId}"]`).closest('tr').dataset.psId;
+                updateAnnotationDisplay(psId);
+            } else {
+                alert('Error removing annotation: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error removing annotation');
+        });
+    }
+    
+    // Annotation click handling
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('annotation')) {
+            e.target.classList.toggle('selected');
+        }
+    });
+    
+    // Annotation tooltip
+    document.addEventListener('mouseover', function(e) {
+        if (e.target.classList.contains('annotation')) {
+            const tooltip = document.createElement('div');
+            tooltip.className = 'annotation-tooltip';
+            tooltip.textContent = e.target.dataset.tagName;
+            e.target.appendChild(tooltip);
+        }
+    });
+    
+    document.addEventListener('mouseout', function(e) {
+        if (e.target.classList.contains('annotation')) {
+            const tooltip = e.target.querySelector('.annotation-tooltip');
+            if (tooltip) {
+                tooltip.remove();
+            }
+        }
+    });
+    
+    // Utility functions
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Compute precise text offsets for a selection range relative to the annotated text element
+    function computeOffsetsFromRange(rootElement, range) {
+        try {
+            if (!rootElement || !range) return null;
+            const r0 = document.createRange();
+            r0.selectNodeContents(rootElement);
+            // Create a range from start of root to start of selection
+            const rStart = document.createRange();
+            rStart.setStart(rootElement, 0);
+            rStart.setEnd(range.startContainer, range.startOffset);
+            const start = rStart.toString().length;
+            const selectedLen = range.toString().length;
+            return { start: start, end: start + selectedLen };
+        } catch (e) {
+            return null;
+        }
+    }
+    
+    function changePageSize(size) {
+        const url = new URL(window.location);
+        url.searchParams.set('_list_per_page', size);
+        url.searchParams.set('page', '1');
+        window.location.href = url.toString();
+    }
+    
+    // Initialize action toggle functionality
+    document.getElementById('action-toggle').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.action-select');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = this.checked;
+        });
+    });
+    
+    // Update action toggle when individual checkboxes change
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('action-select')) {
+            const allCheckboxes = document.querySelectorAll('.action-select');
+            const checkedCheckboxes = document.querySelectorAll('.action-select:checked');
+            document.getElementById('action-toggle').checked = allCheckboxes.length === checkedCheckboxes.length;
+        }
+    });
+</script>
+{% endblock %}

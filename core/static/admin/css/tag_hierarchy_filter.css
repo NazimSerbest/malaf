@@ -1,0 +1,1125 @@
+/* Tag Hierarchy Filter Panel Styles */
+.tag-hierarchy-slider {
+    position: fixed;
+    left: 0; /* Permanently open */
+    top: 60px; /* Start below the Django admin header only */
+    width: 275px;
+    height: calc(100vh - 60px); /* Adjust height to account for header only */
+    background: #f8f9fa;
+    border-right: 2px solid #dee2e6;
+    box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+    z-index: 1000;
+    overflow-y: auto;
+}
+
+/* Push main content when slider is open */
+#content-main {
+    transition: margin-left 0.3s ease;
+}
+
+/* Remove the problematic :has() selector that causes Quirks Mode */
+/* Use only JavaScript-added classes for layout control */
+.content-main-with-slider {
+    margin-left: 275px !important;
+}
+
+/* Ensure slider offset wins even if both classes are present */
+.content-main-with-slider.content-main-without-slider {
+    margin-left: 275px !important;
+}
+
+.content-main-without-slider {
+    margin-left: 0 !important;
+}
+
+
+.tag-hierarchy-panel {
+    background: #f8f9fa;
+    border: none;
+    border-radius: 0;
+    margin-bottom: 0;
+    box-shadow: none;
+    max-height: none;
+    height: auto; /* let the outer slider control height */
+    overflow-y: visible; /* prevent nested scrollbars */
+}
+
+/* Texts Filter Section Styles */
+.texts-filter-section {
+    background: white;
+    border-bottom: 1px solid #e9ecef;
+    padding: 12px 16px;
+    margin-bottom: 0;
+}
+
+/* Favorites Section Container Styles (align with other sections) */
+.favorites-filter-section {
+    background: white;
+    border-bottom: 1px solid #e9ecef;
+    padding: 12px 16px;
+    margin-bottom: 0;
+}
+
+/* Texts Hierarchy Styles */
+.texts-filter-hierarchy {
+    margin-top: 6px;
+}
+
+.texts-hierarchy-item {
+    margin-bottom: 4px;
+    border-left: 2px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.texts-hierarchy-item:hover {
+    border-left-color: #007bff;
+    background-color: #f1f3f4;
+}
+
+.texts-hierarchy-toggle {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13px;
+    color: white;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    border: none;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+
+.texts-hierarchy-left-half {
+    width: 16px;
+    min-width: 16px;
+    border-radius: 3px 0 0 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid rgba(255, 255, 255, 0.2);
+    position: relative;
+}
+
+.texts-hierarchy-left-half::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.texts-hierarchy-toggle:hover .texts-hierarchy-left-half::after {
+    opacity: 0.8;
+}
+
+.texts-hierarchy-toggle:hover .texts-hierarchy-left-half {
+    filter: brightness(1.1);
+}
+
+.texts-hierarchy-right-half {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: #007bff;
+    flex: 1;
+    border-radius: 0 3px 3px 0;
+}
+
+.texts-hierarchy-toggle:hover .texts-hierarchy-right-half {
+    background-color: #0056b3;
+    color: white;
+}
+
+.texts-hierarchy-toggle.expanded .texts-hierarchy-right-half {
+    background-color: #28a745;
+    color: white;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.texts-hierarchy-toggle.expanded:hover .texts-hierarchy-right-half {
+    background-color: #218838;
+}
+
+.texts-hierarchy-toggle .toggle-icon {
+    font-size: 10px;
+    margin-right: 6px;
+    transition: transform 0.2s ease;
+}
+
+.texts-hierarchy-toggle.expanded .toggle-icon {
+    transform: rotate(90deg);
+}
+
+.texts-hierarchy-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 1px 4px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: bold;
+    margin-left: 6px;
+}
+
+.texts-hierarchy-children {
+    margin-left: 16px;
+    border-left: 1px solid #dee2e6;
+    padding-left: 12px;
+    display: none;
+    padding-top: 6px;
+}
+
+.texts-hierarchy-children.expanded {
+    display: block !important;
+}
+
+.texts-hierarchy-children .texts-filter-btn {
+    display: inline-block;
+    margin-bottom: 4px;
+    margin-right: 6px;
+    width: auto;
+    min-width: fit-content;
+    font-size: 12px;
+    padding: 4px 8px;
+}
+
+/* Selected Filters Section Styles */
+.selected-filters-section {
+    background: white;
+    border-bottom: 1px solid #e9ecef;
+    padding: 12px 16px;
+    margin-bottom: 0;
+}
+
+.selected-filters-container {
+    min-height: 32px;
+}
+
+.selected-filters-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.selected-filters-empty {
+    color: #6c757d;
+    font-style: italic;
+    text-align: center;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    border: 1px dashed #dee2e6;
+}
+
+.selected-filter-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    width: auto;
+    min-width: fit-content;
+    flex-shrink: 0;
+    font-size: 12px;
+}
+
+.selected-filter-item:hover {
+    background: #e9ecef;
+    border-color: #adb5bd;
+}
+
+.selected-filter-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    flex-shrink: 0;
+}
+
+.selected-filter-name {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 500;
+    color: #333;
+}
+
+.selected-filter-remove {
+    background: #dc3545;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.selected-filter-remove:hover {
+    background: #c82333;
+    transform: scale(1.1);
+}
+
+.selected-filter-remove:active {
+    transform: scale(0.95);
+}
+
+.filter-section-header {
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+}
+
+.filter-section-header h3 {
+    margin: 0 0 6px 0;
+    color: #333;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.toggle-icon {
+    font-size: 12px;
+    color: #666;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s ease;
+}
+
+.toggle-icon:hover {
+    color: #333;
+}
+
+/* Tag hierarchy header styling */
+.tag-hierarchy-header {
+    margin-bottom: 8px;
+}
+
+.tag-hierarchy-header > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tag-hierarchy-header h3 {
+    margin: 0;
+    color: #333;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.tag-hierarchy-header input {
+    flex: 1;
+    min-width: 150px;
+    padding: 4px 8px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.tag-hierarchy-header button {
+    background: #6c757d;
+    border: 1px solid #5a6268;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.filter-section-header p {
+    display: none;
+}
+
+.texts-filter-buttons {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.texts-filter-btn {
+    background: #6c757d;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.3s ease;
+    text-align: center;
+    white-space: nowrap;
+    width: auto;
+    min-width: fit-content;
+}
+
+.texts-filter-btn:hover {
+    background: #5a6268;
+}
+
+.texts-filter-btn.active {
+    background: #28a745;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.texts-filter-btn.active::after {
+    content: "✓";
+    float: right;
+    font-weight: bold;
+}
+
+.tag-hierarchy-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    color: inherit;
+    padding: 6px 16px;
+    font-weight: 600;
+    border-radius: 0;
+    border-bottom: 1px solid #e9ecef;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    font-size: 14px; /* match other headers */
+}
+
+.tag-hierarchy-header h3 {
+    margin: 0;
+    padding: 0;
+    font-size: 14px; /* header title 14px */
+    font-weight: 600;
+}
+
+.tag-hierarchy-header input#tag-search-input {
+    background: #fff;
+    border: 1px solid #ccc;
+    color: #333;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    width: 150px;
+    transition: all 0.2s ease;
+    align-self: center; /* center align in header */
+}
+
+.tag-hierarchy-header input#tag-search-input:focus {
+    outline: none;
+    background: white;
+    border-color: #417690;
+    box-shadow: 0 0 0 2px rgba(65, 118, 144, 0.2);
+}
+
+.tag-hierarchy-header input#tag-search-input::placeholder {
+    color: #666;
+    font-style: italic;
+}
+
+.tag-hierarchy-header button#clear-tag-search-btn {
+    display: none; /* toggled via JS */
+    background: #6c757d;
+    border: 1px solid #5a6268;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.tag-hierarchy-header button#clear-tag-search-btn:hover {
+    background: #5a6268;
+}
+
+.tag-hierarchy-content {
+    padding: 12px 16px;
+}
+
+/* Ensure tag names use 12px font size */
+.tag-hierarchy-content .tag-name {
+    font-size: 12px;
+    line-height: 1.4; /* ensure consistent height */
+}
+
+/* Search highlight styling */
+.tag-hierarchy-content mark {
+    background-color: #ffeb3b !important;
+    color: #333 !important;
+    padding: 1px 2px !important;
+    border-radius: 2px !important;
+    font-weight: bold !important;
+}
+
+/* Smooth transitions for show/hide */
+.tag-hierarchy-item {
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.tag-hierarchy-item[style*="display: none"] {
+    opacity: 0;
+    transform: translateX(-10px);
+}
+
+.tag-hierarchy-item {
+    margin-bottom: 8px;
+    border-left: 3px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.tag-hierarchy-item:hover {
+    border-left-color: #007bff;
+    background-color: #f1f3f4;
+}
+
+.tag-hierarchy-toggle {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-size: 14px;
+    color: white;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    border: none;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.tag-hierarchy-left-half {
+    width: 20px;
+    min-width: 20px;
+    background-color: #666666;
+    border-radius: 4px 0 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid rgba(255, 255, 255, 0.2);
+    position: relative;
+}
+
+.tag-hierarchy-left-half::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.tag-hierarchy-toggle:hover .tag-hierarchy-left-half::after {
+    opacity: 0.8;
+}
+
+.tag-hierarchy-toggle:hover .tag-hierarchy-left-half {
+    filter: brightness(1.1);
+}
+
+.tag-hierarchy-toggle.selected .tag-hierarchy-left-half::after {
+    opacity: 0.6;
+}
+
+.tag-hierarchy-right-half {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px; /* let line-height drive height */
+    background: #007bff;
+    flex: 1;
+    border-radius: 0 4px 4px 0;
+}
+
+.tag-hierarchy-toggle:hover .tag-hierarchy-right-half {
+    background-color: #0056b3;
+    color: white;
+}
+
+.tag-hierarchy-toggle.selected .tag-hierarchy-right-half {
+    background-color: #28a745;
+    color: white;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.tag-hierarchy-toggle.selected:hover .tag-hierarchy-right-half {
+    background-color: #218838;
+}
+
+.tag-hierarchy-toggle.selected .tag-hierarchy-right-half::after {
+    content: "✓";
+    margin-left: 8px;
+    font-weight: bold;
+}
+
+.tag-hierarchy-toggle.unselected .tag-hierarchy-right-half {
+    background-color: #6c757d;
+    color: white;
+}
+
+.tag-hierarchy-toggle.unselected:hover .tag-hierarchy-right-half {
+    background-color: #5a6268;
+}
+
+.tag-hierarchy-toggle.active .tag-hierarchy-right-half {
+    background-color: #007bff;
+    color: white;
+}
+
+.tag-hierarchy-toggle.active:hover .tag-hierarchy-right-half {
+    background-color: #0056b3;
+}
+
+.tag-hierarchy-toggle .toggle-icon {
+    font-size: 12px;
+    margin-right: 8px;
+    transition: transform 0.2s ease;
+}
+
+.tag-hierarchy-toggle.expanded .toggle-icon {
+    transform: rotate(90deg);
+}
+
+.tag-hierarchy-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: bold;
+    margin-left: 8px;
+}
+
+.tag-hierarchy-toggle.selected .tag-hierarchy-count {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.tag-hierarchy-toggle.unselected .tag-hierarchy-count {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.tag-hierarchy-children {
+    margin-left: 20px;
+    border-left: 1px solid #dee2e6;
+    padding-left: 15px;
+    display: none;
+}
+
+.tag-hierarchy-children.expanded {
+    display: block;
+}
+
+.tag-hierarchy-children .tag-hierarchy-item {
+    margin-bottom: 6px;
+}
+
+.tag-hierarchy-children .tag-hierarchy-toggle {
+    font-size: 13px;
+}
+
+.tag-hierarchy-children .tag-hierarchy-right-half {
+    padding: 8px 12px;
+}
+
+/* Nested levels */
+.tag-hierarchy-children .tag-hierarchy-children {
+    margin-left: 15px;
+}
+
+.tag-hierarchy-children .tag-hierarchy-children .tag-hierarchy-toggle {
+    font-size: 12px;
+}
+
+.tag-hierarchy-children .tag-hierarchy-children .tag-hierarchy-right-half {
+    padding: 6px 10px;
+}
+
+/* Loading state */
+.tag-hierarchy-loading {
+    text-align: center;
+    padding: 20px;
+    color: #6c757d;
+}
+
+.tag-hierarchy-loading::after {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #007bff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-left: 10px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Adjust main content when slider is open */
+/* Removed duplicate rules that overrode margin-left; rely on the earlier definitions */
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .tag-hierarchy-slider {
+        width: 280px;
+        left: -280px;
+    }
+    
+    .tag-hierarchy-toggle-btn {
+        min-height: 50px;
+        font-size: 12px;
+        padding: 5px 7px;
+        top: 170px; /* Keep consistent with desktop positioning */
+    }
+    
+    .tag-hierarchy-toggle-btn.open {
+        left: 290px;
+    }
+    
+    /* Push main content when slider is open on mobile */
+    /* Removed :has() selector to prevent Quirks Mode */
+    /* Use only JavaScript-added classes for layout control */
+    
+    /* Alternative approach using JavaScript-added classes for mobile */
+.content-main-with-slider {
+    margin-left: 280px !important;
+}
+
+/* Quirks Mode fallbacks */
+.quirks-mode .tag-hierarchy-slider {
+    /* Use simpler positioning for Quirks Mode */
+    position: absolute;
+    left: -275px;
+    top: 140px;
+    width: 275px;
+    height: calc(100vh - 140px);
+}
+
+.quirks-mode .tag-hierarchy-slider.open {
+    left: 0;
+}
+
+.quirks-mode .content-main-with-slider {
+    margin-left: 275px !important;
+}
+
+.quirks-mode .content-main-without-slider {
+    margin-left: 0 !important;
+}
+
+/* Force Standards Mode behavior even in Quirks Mode */
+.quirks-mode .tag-hierarchy-toggle-btn {
+    position: fixed !important;
+    left: 10px !important;
+    top: 170px !important;
+    z-index: 1001 !important;
+}
+
+.quirks-mode .tag-hierarchy-toggle-btn.open {
+    left: 360px !important;
+}
+
+.quirks-mode .tag-hierarchy-panel {
+    position: relative !important;
+    height: 100% !important;
+    overflow-y: auto !important;
+}
+
+@media (max-width: 768px) {
+    .quirks-mode .tag-hierarchy-slider {
+        width: 280px;
+        left: -280px;
+    }
+    
+    .quirks-mode .tag-hierarchy-slider.open {
+        left: 0;
+    }
+    
+    .quirks-mode .content-main-with-slider {
+        margin-left: 280px !important;
+    }
+    
+    .quirks-mode .tag-hierarchy-toggle-btn.open {
+        left: 290px !important;
+    }
+}
+    
+    .tag-hierarchy-content {
+        padding: 15px;
+    }
+    
+    .tag-hierarchy-toggle {
+        font-size: 13px;
+    }
+    
+    .tag-hierarchy-right-half {
+        padding: 8px 12px;
+    }
+
+/* Improve toggle icon clickability across headers */
+.filter-section-header .toggle-icon,
+.tag-hierarchy-header .toggle-icon,
+.tag-hierarchy-header .toggle-hit-area {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; /* larger hit area */
+    height: 28px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 4px;
+}
+
+.filter-section-header .toggle-icon:hover,
+.tag-hierarchy-header .toggle-icon:hover {
+    background-color: rgba(0,0,0,0.06);
+}
+
+/* Make the entire header right-aligned toggle area clickable by using pointer-events */
+.tag-hierarchy-header {
+    display: flex;
+    align-items: center;
+}
+
+/* Ensure the tag header layout places the toggle at far right and keeps it clickable */
+.tag-hierarchy-header > div {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.tag-hierarchy-header .toggle-icon {
+    margin-left: 8px;
+}
+
+/* Ensure the hit area around the toggle is large and clickable */
+.tag-hierarchy-header .toggle-hit-area {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; /* align with other headers */
+    height: 28px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 4px;
+}
+
+.tag-hierarchy-header .toggle-hit-area:hover {
+    background-color: rgba(0,0,0,0.06);
+}
+    
+    .tag-hierarchy-children {
+        margin-left: 15px;
+        padding-left: 10px;
+    }
+}
+
+/* Integration with existing filter panel */
+.custom-filter-panel {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    right: 0;
+    z-index: 999;
+    background: white;
+    padding: 15px 20px;
+    border-bottom: 1px solid #dee2e6;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+/* Remove the old filter-panels-container styles */
+.filter-panels-container {
+    display: block;
+    margin-bottom: 20px;
+}
+
+.filter-panels-container .custom-filter-panel {
+    flex: none;
+    margin-bottom: 20px;
+}
+
+.filter-panels-container .tag-hierarchy-panel {
+    display: none; /* Hide the old panel */
+}
+
+/* Text Search Interface Styles */
+.search-controls {
+    margin-bottom: 15px;
+}
+
+.search-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.search-input {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 13px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: #417690;
+    box-shadow: 0 0 0 2px rgba(65, 118, 144, 0.2);
+}
+
+.search-button {
+    padding: 6px 12px;
+    background: #417690;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    width: 100%;
+}
+
+.search-button:hover {
+    background: #2c5aa0;
+}
+
+.search-results {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    margin-top: 10px;
+}
+
+.search-result-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border-bottom: 1px solid #eee;
+}
+
+.search-result-item:last-child {
+    border-bottom: none;
+}
+
+.result-text {
+    flex: 1;
+    font-size: 13px;
+    color: #333;
+}
+
+.add-favorite-btn {
+    padding: 3px 8px;
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.add-favorite-btn:hover {
+    background: #218838;
+}
+
+.help-text, .search-loading, .error-text {
+    padding: 12px;
+    text-align: center;
+    color: #666;
+    font-style: italic;
+    font-size: 12px;
+}
+
+.error-text {
+    color: #dc3545;
+}
+
+/* Favorites Section Styles */
+.favorites-content {
+    display: block;
+    line-height: 1.5;
+}
+
+.favorite-button {
+    display: inline-block;
+    padding: 4px 8px;
+    background: #417690;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    position: relative;
+    margin: 2px;
+    white-space: nowrap;
+    width: auto;
+    max-width: none;
+}
+
+.favorite-button:hover {
+    background: #2c5aa0;
+}
+
+.favorite-text {
+    display: inline;
+    margin-right: 8px;
+}
+
+.favorite-remove {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+.favorite-remove:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* Date Range Filter Section Styles */
+.sort-filter-section {
+    background: white;
+    border-bottom: 1px solid #e9ecef;
+    margin-bottom: 0;
+}
+
+.sort-filter-section .filter-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.sort-filter-section .filter-section-header:hover {
+    background: #f8f9fa;
+}
+
+.sort-filter-section .toggle-icon {
+    font-size: 12px;
+    color: #6c757d;
+    transition: transform 0.2s ease;
+}
+
+.date-range-content {
+    padding: 12px 16px;
+}
+
+.date-range-inputs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.date-input-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.date-input-group label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #495057;
+    margin: 0;
+}
+
+.date-select {
+    padding: 6px 8px;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    background: white;
+    color: #495057;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+}
+
+.date-select:focus {
+    outline: none;
+    border-color: #007cba;
+    box-shadow: 0 0 0 2px rgba(0, 124, 186, 0.1);
+}
+
+.date-range-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.date-range-btn {
+    padding: 6px 12px;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    background: white;
+    color: #495057;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
+.date-range-btn:hover {
+    background: #f8f9fa;
+    border-color: #adb5bd;
+    color: #212529;
+}
+
+.date-range-btn:not(.secondary) {
+    background: #007cba;
+    border-color: #007cba;
+    color: white;
+}
+
+.date-range-btn:not(.secondary):hover {
+    background: #005a87;
+    border-color: #005a87;
+}
+
+.date-range-btn.secondary {
+    background: #6c757d;
+    border-color: #6c757d;
+    color: white;
+}
+
+.date-range-btn.secondary:hover {
+    background: #545b62;
+    border-color: #545b62;
+} 
