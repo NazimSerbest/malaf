@@ -222,7 +222,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             color_lines = []
             for rgb, objects in color_groups.items():
                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                 ) + '</div>'
                 color_lines.append(color_line)
             
@@ -733,7 +733,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             color_lines = []
             for rgb, objects in color_groups.items():
                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                 ) + '</div>'
                 color_lines.append(color_line)
             
@@ -1002,7 +1002,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             color_lines = []
             for rgb, objects in color_groups.items():
                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                    f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                 ) + '</div>'
                 color_lines.append(color_line)
             
@@ -1090,7 +1090,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                 color_lines = []
                 for rgb, objects in color_groups.items():
                     color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                        f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                        f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                     ) + '</div>'
                     color_lines.append(color_line)
                 
@@ -1485,6 +1485,8 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
         from django.template.loader import render_to_string
         from django.http import HttpResponse
         from django.core.paginator import Paginator
+        from django.urls import reverse
+        from django.utils.safestring import mark_safe
         import logging
 
         logger = logging.getLogger(__name__)
@@ -1498,46 +1500,31 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             
             logger.info(f"Search pattern: {search_pattern}")
             
-            # Search in PS table
-            ps_queryset = self.model.objects.none()  # Start with empty queryset
+            # Import required models
+            from core.models import UnifiedAnnotation
             
-            if table_name.lower() == 'tag' and code:
-                # Use the new annotation system for tag searches
-                from core.models import UnifiedAnnotation, Tag
-                try:
-                    tag = Tag.objects.get(id=code)
-                    # Get all PS records that have annotations with this tag
-                    annotated_ps_ids = UnifiedAnnotation.objects.filter(
-                        target_type='tag', target_id=tag.id, source_type='ps'
-                    ).values_list('source_id', flat=True).distinct()
-                    ps_queryset = self.model.objects.filter(id__in=annotated_ps_ids)
-                except Tag.DoesNotExist:
-                    pass
-            else:
-                # For non-tag searches, search in content_text field only
-                # OPTIMIZATION: Prefetch annotations to avoid N+1 queries
-                ps_queryset = self.model.objects.filter(
-                    Q(content_text__icontains=search_pattern)
-                )
+            # PS results removed - no longer needed
             
             # Search in Tag table
             from core.models import Tag
             tag_queryset = Tag.objects.filter(
                 Q(name__icontains=search_pattern) |
                 Q(fileable_under__icontains=search_pattern)
-            )
+            ).only('id', 'name', 'fileable_under', 'rgb', 'url')  # OPTIMIZATION: Only fetch needed fields
             
             # Search in QU table using the new annotation system
             from core.models import QU
             qu_queryset = QU.objects.none()  # Start with empty queryset
             
             if table_name.lower() == 'tag' and code:
-                # Use the new annotation system for tag searches in QU
+                # Use generic fields with optimized bulk queries
                 try:
                     tag = Tag.objects.get(id=code)
-                    # Get all QU records that have annotations with this tag
-                    annotated_qu_ids = UnifiedAnnotation.objects.filter(target_type='tag', target_id=tag.id, source_type='qu').values_list('source_id', flat=True).distinct()
-                    qu_queryset = QU.objects.filter(id__in=annotated_qu_ids)
+                    # OPTIMIZATION: Get QU IDs in bulk to avoid N+1 queries
+                    annotated_qu_ids = UnifiedAnnotation.objects.filter(
+                        target_type='tag', target_id=tag.id, source_type='qu'
+                    ).values_list('source_id', flat=True).distinct()
+                    qu_queryset = QU.objects.filter(id__in=annotated_qu_ids).only('id', 'name', 'answer')  # OPTIMIZATION: Only fetch needed fields
                 except Tag.DoesNotExist:
                     pass
             else:
@@ -1545,98 +1532,264 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                 qu_queryset = QU.objects.filter(
                     Q(name__icontains=search_pattern) |
                     Q(answer__icontains=search_pattern)
-                )
+                ).only('id', 'name', 'answer')  # OPTIMIZATION: Only fetch needed fields
             
-            logger.info(f"PS results: {ps_queryset.count()}")
             logger.info(f"Tag results: {tag_queryset.count()}")
             logger.info(f"QU results: {qu_queryset.count()}")
             
-            # Get current tag for fileable-under and fileable-above logic
+            # OPTIMIZATION: Get current tag and all related data in minimal queries
             current_tag = None
             fileable_under_content = ""
             fileable_above_tags = []
+            tagged_snippets = []
             
             if table_name.lower() == 'tag' and code:
                 try:
+                    # Get current tag
                     current_tag = Tag.objects.get(id=code)
                     
-                    # Use the new standoff annotation system for fileable_under
+                    # OPTIMIZATION: Get ALL annotations for this tag in ONE query
                     from core.models import UnifiedAnnotation
-                    fileable_under_annotations = UnifiedAnnotation.objects.filter(
-                        source_type='tag',
-                        source_id=current_tag.id,
-                        target_type='tag'
+                    all_annotations = UnifiedAnnotation.objects.filter(
+                        Q(source_type='tag', source_id=current_tag.id, target_type='tag') |
+                        Q(target_type='tag', target_id=current_tag.id, source_type='tag') |
+                        Q(target_type='tag', target_id=current_tag.id, source_type='ps')
                     ).order_by('start_offset')
                     
-                    # Build colored hyperlinks from annotations
+                    # Collect all unique tag IDs and PS IDs from annotations
+                    target_tag_ids = set()
+                    source_tag_ids = set()
+                    ps_ids = set()
+                    
+                    for annotation in all_annotations:
+                        if annotation.source_type == 'tag' and annotation.target_type == 'tag' and annotation.source_id == current_tag.id:
+                            target_tag_ids.add(annotation.target_id)
+                        elif annotation.target_type == 'tag' and annotation.source_type == 'tag' and annotation.target_id == current_tag.id:
+                            source_tag_ids.add(annotation.source_id)
+                        elif annotation.target_type == 'tag' and annotation.source_type == 'ps' and annotation.target_id == current_tag.id:
+                            ps_ids.add(annotation.source_id)
+                    
+                    # OPTIMIZATION: Fetch ALL related objects in ONE query each
+                    all_tag_ids = target_tag_ids | source_tag_ids
+                    tags_map = {}
+                    if all_tag_ids:
+                        tags_map = {tag.id: tag for tag in Tag.objects.filter(id__in=all_tag_ids)}
+                    
+                    ps_objects_map = {}
+                    if ps_ids:
+                        ps_objects_map = {ps.id: ps for ps in PS.objects.filter(id__in=ps_ids)}
+                    
+                    # Build fileable_under content
                     fileable_under_links = []
-                    for annotation in fileable_under_annotations:
-                        target_obj = annotation.get_target_object()
-                        if target_obj and annotation.target_type == 'tag':
-                            color = target_obj.rgb if target_obj.rgb else '#666666'
-                            url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={target_obj.id}'
-                            link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: none; font-weight: bold;">{target_obj.name}</a>'
-                            fileable_under_links.append(link_html)
+                    for annotation in all_annotations:
+                        if (annotation.source_type == 'tag' and annotation.target_type == 'tag' and 
+                            annotation.source_id == current_tag.id):
+                            target_obj = tags_map.get(annotation.target_id)
+                            if target_obj:
+                                color = target_obj.rgb if target_obj.rgb else '#666666'
+                                url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={target_obj.id}'
+                                link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: underline; font-weight: bold; background-color: {color}20; padding: 2px 4px; border-radius: 3px;">{target_obj.name}</a>'
+                                fileable_under_links.append(link_html)
                     
                     fileable_under_content = ' '.join(fileable_under_links) if fileable_under_links else ""
                     
-                    # Find tags that have this tag in their fileable_under field using UnifiedAnnotation
-                    fileable_above_tags = []
-                    fileable_above_annotations = UnifiedAnnotation.objects.filter(
-                        target_id=current_tag.id,
-                        target_type='tag',
-                        source_type='tag'
-                    )
-                    for annotation in fileable_above_annotations:
-                        # Avoid N+1 queries by using source_id directly
-                        fileable_above_tags.append(annotation.source_id)
+                    # Build fileable_above_tags with same styling as fileable_under
+                    fileable_above_links = []
+                    for tag_id in source_tag_ids:
+                        tag_obj = tags_map.get(tag_id)
+                        if tag_obj:
+                            color = tag_obj.rgb if tag_obj.rgb else '#666666'
+                            url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={tag_obj.id}'
+                            link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: underline; font-weight: bold; background-color: {color}20; padding: 2px 4px; border-radius: 3px;">{tag_obj.name}</a>'
+                            fileable_above_links.append(link_html)
                     
-                    # Get all snippets tagged with this tag from UnifiedAnnotation (PS) and QUAnnotation (QU)
-                    from core.models import UnifiedAnnotation, QUAnnotation
-                    tagged_snippets = []
-                    unique_snippets = set()  # Use set to avoid duplicates
+                    fileable_above_content = ' '.join(fileable_above_links) if fileable_above_links else ""
+                    fileable_above_tags = [tags_map[tag_id] for tag_id in source_tag_ids if tag_id in tags_map]  # Keep for backward compatibility
                     
-                    # Get PS annotations - only fetch snippet text, not PS records
-                    # OPTIMIZATION: Use select_related to avoid N+1 queries for text_record
-                    text_annotations = UnifiedAnnotation.objects.filter(target_type='tag', target_id=current_tag.id)
-                    for annotation in text_annotations:
-                        if annotation.source_ps:  # Ensure PS record exists
-                            # Extract snippet from PS content_text using offsets
-                            ps_text = annotation.source_ps.content_text or ""
-                            if ps_text and annotation.start_offset is not None and annotation.end_offset is not None:
-                                snippet = ps_text[annotation.start_offset:annotation.end_offset]
-                            else:
-                                snippet = "Unknown snippet"
-                            
-                            # Add unique snippets only
-                            if snippet not in unique_snippets:
-                                unique_snippets.add(snippet)
-                                tagged_snippets.append({
-                                    'snippet': snippet
-                                })
+                    # Build tagged snippets
+                    unique_snippets = set()
+                    for annotation in all_annotations:
+                        if (annotation.target_type == 'tag' and annotation.source_type == 'ps' and 
+                            annotation.target_id == current_tag.id):
+                            ps_obj = ps_objects_map.get(annotation.source_id)
+                            if ps_obj:
+                                ps_text = ps_obj.content_text or ""
+                                if ps_text and annotation.start_offset is not None and annotation.end_offset is not None:
+                                    snippet = ps_text[annotation.start_offset:annotation.end_offset]
+                                    if snippet not in unique_snippets:
+                                        unique_snippets.add(snippet)
+                                        tagged_snippets.append({'snippet': snippet})
                     
                 except Tag.DoesNotExist:
                     pass
             
-            # Create context for template with proper admin display methods
+            # OPTIMIZATION: Prefetch annotations for QU results efficiently
+            qu_annotations_map = {}
+            qu_tags_map = {}
+            
+            if qu_queryset.exists():
+                # Get all QU IDs
+                qu_ids = list(qu_queryset.values_list('id', flat=True))
+                
+                # Get all QU annotations in one query
+                qu_annotations = UnifiedAnnotation.objects.filter(
+                    source_type='qu', 
+                    source_id__in=qu_ids
+                ).order_by('source_id', 'start_offset')
+                
+                # Collect all target tag IDs from QU annotations
+                qu_target_tag_ids = set()
+                for annotation in qu_annotations:
+                    if annotation.target_type == 'tag' and annotation.target_id:
+                        qu_target_tag_ids.add(annotation.target_id)
+                
+                # Fetch all QU-related tags in one query
+                if qu_target_tag_ids:
+                    qu_tags_map = {tag.id: tag for tag in Tag.objects.filter(id__in=qu_target_tag_ids)}
+                
+                # Group annotations by QU ID
+                for annotation in qu_annotations:
+                    if annotation.source_id not in qu_annotations_map:
+                        qu_annotations_map[annotation.source_id] = []
+                    qu_annotations_map[annotation.source_id].append(annotation)
+            
+                # OPTIMIZATION: Add prefetched annotations to QU objects to avoid N+1 in admin display methods
+                for qu_obj in qu_queryset:
+                    qu_obj._prefetched_annotations = qu_annotations_map.get(qu_obj.id, [])
+            
+            # OPTIMIZATION: Pre-render QU results to avoid N+1 queries in template
+            
+            # OPTIMIZATION: Pre-render Tag results to avoid N+1 queries
+            tag_results_rendered = []
+            for tag_obj in tag_queryset:
+                # Pre-render name_hyperlink
+                search_url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={tag_obj.id}'
+                color = tag_obj.rgb if tag_obj.rgb else '#666666'
+                name_html = f'<a href="{search_url}" target="_blank" style="color: {color}; font-weight: bold; text-decoration: underline;">{tag_obj.name}</a>'
+                
+                # Pre-render fileable_under_display (simplified)
+                fileable_under_content = tag_obj.fileable_under or ''
+                if fileable_under_content:
+                    fileable_html = f'<div class="field-fileable_under_display"><div class="hyperlinks-row">{fileable_under_content}</div></div>'
+                else:
+                    fileable_html = '<div class="field-fileable_under_display"><div class="hyperlinks-row"><em>No content</em></div></div>'
+                
+                # Pre-render rgb_display
+                rgb_html = f'<div class="rgb-display" style="display: inline-block; width: 20px; height: 20px; background-color: {color}; border: 1px solid #ccc; border-radius: 3px;"></div>'
+                
+                tag_results_rendered.append({
+                    'object': tag_obj,
+                    'name_hyperlink': mark_safe(name_html),
+                    'fileable_under_display': mark_safe(fileable_html),
+                    'rgb_display': mark_safe(rgb_html),
+                    'url': tag_obj.url or ''
+                })
+            
+            qu_results_rendered = []
+            for qu_obj in qu_queryset:
+                # Pre-render name_with_links using prefetched data
+                qu_change_url = reverse('admin:core_qu_change', args=[qu_obj.id])
+                header_html = (
+                    f'<div class="qu-name-header" style="display: flex; align-items: center; justify-content: flex-start; gap: 10px;">'
+                    f'  <div class="qu-name"><a href="{qu_change_url}">{qu_obj.name}</a></div>'
+                    f'  <div class="qu-name-actions" style="display: inline-flex; gap: 6px;">'
+                    f'    <button type="button" onclick="event.preventDefault(); event.stopPropagation(); showAddOptions(\'{qu_obj.id}\')" '
+                    f'            title="Add" style="width: 18px; height: 18px; background: #007cba; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; font-weight: bold;">+</button>'
+                    f'    <button type="button" onclick="event.preventDefault(); event.stopPropagation(); quUnifiedRemoveOptions(\'{qu_obj.id}\')" '
+                    f'            title="Remove" style="width: 18px; height: 18px; background: #dc3545; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; font-weight: bold;">-</button>'
+                    f'  </div>'
+                    f'</div>'
+                )
+                
+                # Use prefetched annotations if available
+                annotations = qu_annotations_map.get(qu_obj.id, [])
+                
+                # Build grouped links by RGB color using prefetched data
+                color_to_links = {}
+                for annotation in annotations:
+                    if annotation.target_type == 'tag' and annotation.target_id:
+                        tag_obj = qu_tags_map.get(annotation.target_id)
+                        if tag_obj:
+                            color = tag_obj.rgb if tag_obj.rgb else '#666666'
+                            url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=tag&code={tag_obj.id}'
+                            link_html = f'<a href="{url}" target="_blank" class="content-hyperlink" style="color: {color}; font-weight: bold; text-decoration: underline;">{tag_obj.name}</a>'
+                            color_to_links.setdefault(color, []).append(link_html)
+                
+                # Render color groups
+                groups_html_parts = []
+                for color, links in color_to_links.items():
+                    group_html = (
+                        f'<div class="qu-link-group" style="display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; margin-top: 6px; white-space: nowrap;">'
+                        f'<span class="qu-link-items">{", ".join(links)}</span>'
+                        f'</div>'
+                    )
+                    groups_html_parts.append(group_html)
+                
+                groups_container = '<div class="qu-name-links" style="display: block; margin-top: 6px;">' + ''.join(groups_html_parts) + '</div>' if groups_html_parts else ''
+                
+                # Pre-render answer_toggle using the special toggle system
+                answer_content = qu_obj.answer or ''
+                if not answer_content:
+                    answer_html = '-'
+                else:
+                    # Use the same logic as QU admin but with prefetched data
+                    # Clean answer content (remove #Tags section)
+                    import re
+                    clean_answer = re.sub(r'\n#Tags:.*$', '', answer_content, flags=re.DOTALL)
+                    clean_answer = re.sub(r'#Tags:.*$', '', clean_answer, flags=re.DOTALL)
+                    clean_answer = re.sub(r'\n\s*\n', '\n', clean_answer)
+                    
+                    # Check if text has #Header: format for toggle
+                    has_toggle_format = '#' in clean_answer and ':' in clean_answer
+                    
+                    if not has_toggle_format:
+                        # No toggle format - display as plain text
+                        answer_html = f'<div class="field-answer_toggle">{clean_answer}</div>'
+                    else:
+                        # Parse #Header: patterns and create toggle buttons
+                        pattern = r'#([^:]+):(.*?)(?=#|$)'
+                        matches = re.findall(pattern, clean_answer, re.DOTALL)
+                        
+                        if matches:
+                            html_parts = []
+                            for i, (header, content) in enumerate(matches):
+                                header = header.strip()
+                                content = content.strip()
+                                html_parts.append(f'<div class="qu-toggle-header" data-qu-id="{qu_obj.id}" data-section="answer" data-index="{i}" data-content="{content}">{header}</div>')
+                            
+                            html_parts_str = "".join(html_parts)
+                            answer_html = f'<div class="toggle-group"><div class="qu-toggle-headers">{html_parts_str}</div></div>'
+                        else:
+                            answer_html = f'<div class="field-answer_toggle">{clean_answer}</div>'
+                
+                qu_results_rendered.append({
+                    'object': qu_obj,
+                    'name_with_links': mark_safe(header_html + groups_container),
+                    'answer_toggle': mark_safe(answer_html)
+                })
+            
+            # Create context for template with pre-rendered results
             context = {
                 'search_pattern': search_pattern,
                 'table_name': table_name,
                 'code': code,
-                'ps_results': ps_queryset,  # Remove limit - show all results
                 'tag_results': tag_queryset,
+                'tag_results_rendered': tag_results_rendered,  # Pre-rendered tag results
                 'qu_results': qu_queryset,
-                'ps_count': ps_queryset.count(),
+                'qu_results_rendered': qu_results_rendered,  # Pre-rendered QU results
                 'tag_count': tag_queryset.count(),
                 'qu_count': qu_queryset.count(),
-                'total_count': ps_queryset.count() + tag_queryset.count() + qu_queryset.count(),
-                'ps_admin': self,  # Pass PS admin instance for display methods
+                'total_count': tag_queryset.count() + qu_queryset.count(),
                 'tag_admin': TagAdmin(Tag, admin.site),  # Pass Tag admin instance
                 'qu_admin': QUAdmin(QU, admin.site),  # Pass QU admin instance
                 'current_tag': current_tag,
                 'fileable_under_content': fileable_under_content,
+                'fileable_above_content': fileable_above_content if 'fileable_above_content' in locals() else "",
                 'fileable_above_tags': fileable_above_tags,
                 'tagged_snippets': tagged_snippets if 'tagged_snippets' in locals() else [],
+                # Pass prefetched annotations and tags to avoid N+1 queries in template
+                'qu_annotations_map': qu_annotations_map,
+                'qu_tags_map': qu_tags_map,
             }
             
             # Render the search results template
@@ -1647,7 +1800,224 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             logger.error(f"Error in search_by_hyperlink: {str(e)}")
             return HttpResponse(f"Error: {str(e)}", status=500)
 
+    def search_by_hyperlink_preview(self, request):
+        """Lightweight preview for hovering in hxfilter-with-tags"""
+        from django.template.loader import render_to_string
+        from django.http import HttpResponse
+        import logging
 
+        logger = logging.getLogger(__name__)
+        logger.info(f"Hyperlink preview called with params: {request.GET}")
+
+        try:
+            # Get search parameters
+            table_name = request.GET.get('table', '')
+            code = request.GET.get('code', '')
+            
+            if table_name.lower() != 'tag' or not code:
+                return HttpResponse('<div class="preview-error">Invalid parameters</div>')
+            
+            from core.models import Tag, UnifiedAnnotation, QU
+            from core.admin.tag.admin import TagAdmin
+            from core.admin.qu.admin import QUAdmin
+            
+            try:
+                current_tag = Tag.objects.get(id=code)
+            except Tag.DoesNotExist:
+                return HttpResponse('<div class="preview-error">Tag not found</div>')
+            
+            # Get fileable-under content
+            fileable_under_annotations = UnifiedAnnotation.objects.filter(
+                source_type='tag',
+                source_id=current_tag.id,
+                target_type='tag'
+            ).order_by('start_offset')
+            
+            # Get target tag IDs and fetch Tag objects in one query
+            target_tag_ids = list(fileable_under_annotations.values_list('target_id', flat=True))
+            target_tags_map = {}
+            if target_tag_ids:
+                target_tags_map = {tag.id: tag for tag in Tag.objects.filter(id__in=target_tag_ids)}
+            
+            # Build colored hyperlinks from annotations
+            fileable_under_links = []
+            for annotation in fileable_under_annotations:
+                target_obj = target_tags_map.get(annotation.target_id)
+                if target_obj:
+                    color = target_obj.rgb if target_obj.rgb else '#666666'
+                    url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={target_obj.id}'
+                    link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: none; font-weight: bold;">{target_obj.name}</a>'
+                    fileable_under_links.append(link_html)
+            
+            fileable_under_content = ' '.join(fileable_under_links) if fileable_under_links else ""
+            
+            # Get fileable-above tags
+            fileable_above_annotations = UnifiedAnnotation.objects.filter(
+                target_type='tag',
+                target_id=current_tag.id,
+                source_type='tag'
+            )
+            
+            source_tag_ids = list(fileable_above_annotations.values_list('source_id', flat=True))
+            fileable_above_tags = []
+            if source_tag_ids:
+                fileable_above_tags = Tag.objects.filter(id__in=source_tag_ids)
+            
+            # Get QU results
+            annotated_qu_ids = UnifiedAnnotation.objects.filter(
+                target_type='tag', target_id=current_tag.id, source_type='qu'
+            ).values_list('source_id', flat=True).distinct()
+            qu_queryset = QU.objects.filter(id__in=annotated_qu_ids)
+            
+            # Get tag admin edit URL
+            tag_admin_url = reverse('admin:core_tag_change', args=[current_tag.id])
+            
+            # Get the tag's external URL field (if exists)
+            tag_external_url = current_tag.url if hasattr(current_tag, 'url') and current_tag.url else None
+            
+            # Create lightweight context for preview
+            context = {
+                'current_tag': current_tag,
+                'tag_admin_url': tag_admin_url,
+                'tag_external_url': tag_external_url,
+                'fileable_under_content': fileable_under_content,
+                'fileable_above_tags': fileable_above_tags,
+                'qu_results': qu_queryset,
+                'qu_count': qu_queryset.count(),
+                'qu_admin': QUAdmin(QU, admin.site),
+            }
+            
+            # Render the preview template
+            html = render_to_string('admin/core/hyperlink_preview.html', context, request=request)
+            return HttpResponse(html)
+            
+        except Exception as e:
+            logger.error(f"Error in search_by_hyperlink_preview: {str(e)}")
+            return HttpResponse(f'<div class="preview-error">Error: {str(e)}</div>', status=500)
+
+
+
+    def name_display_optimized(self, obj, annotations_map=None, tags_map=None):
+        """Optimized version of name_display that uses prefetched annotations and tags"""
+        from django.utils.safestring import mark_safe
+        from django.utils.html import escape
+        
+        name = obj.name or f"PS {obj.pk}"
+        # Render two-line display: first line Author, second line italic Title + numbers
+        author_text = obj.author or ''
+        title_text = obj.title or ''
+        number_parts = []
+        if obj.passage_level1_number:
+            number_parts.append(obj.passage_level1_number)
+        if obj.passage_level2_number:
+            number_parts.append(obj.passage_level2_number)
+        if obj.passage_level3_number:
+            number_parts.append(obj.passage_level3_number)
+        numbers_text = '.'.join(number_parts)
+        
+        line1 = escape(author_text) if author_text else ''
+        second_line_segments = []
+        if title_text:
+            second_line_segments.append(f"<i>{escape(title_text)}</i>")
+        if numbers_text:
+            if second_line_segments:
+                second_line_segments.append(f" {escape(numbers_text)}")
+            else:
+                second_line_segments.append(escape(numbers_text))
+        line2 = ''.join(second_line_segments)
+        
+        # OPTIMIZATION: Use prefetched annotations if available
+        if annotations_map and obj.id in annotations_map:
+            annotations = [ann for ann in annotations_map[obj.id] if ann.target_type == 'tag']
+        else:
+            # Fallback to original method
+            return self.name_display(obj)
+        
+        # Create hyperlinks HTML below the name from standoff annotations
+        names_html = ''
+        if annotations:
+            # Group hyperlinks by RGB color and deduplicate by name
+            color_groups = {}
+            seen_names = set()
+            
+            for annotation in annotations:
+                target_tag_id = annotation.target_id
+                target_tag_name = annotation.target_name
+                
+                if target_tag_name and target_tag_name not in seen_names:
+                    seen_names.add(target_tag_name)
+                    
+                    # OPTIMIZATION: Use prefetched tag object if available
+                    color = '#666666'  # Default color
+                    if tags_map and target_tag_id in tags_map:
+                        tag_obj = tags_map[target_tag_id]
+                        color = tag_obj.rgb if tag_obj.rgb else '#666666'
+                    
+                    if color not in color_groups:
+                        color_groups[color] = []
+                    color_groups[color].append({
+                        'name': target_tag_name,
+                        'id': target_tag_id,
+                        'color': color
+                    })
+            
+            # Build hyperlinks HTML grouped by color
+            for color, tags in color_groups.items():
+                color_line = '<div class="color-line" style="margin-bottom: 2px;">'
+                for tag_info in tags:
+                    url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={tag_info["id"]}'
+                    color_line += f'<a href="{url}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{escape(tag_info["name"])}" data-code="{tag_info["id"]}" style="color: {color}; font-weight: bold; text-decoration: underline; margin-right: 4px;">{escape(tag_info["name"])}</a>'
+                color_line += '</div>'
+                names_html += color_line
+        
+        # Combine name and hyperlinks
+        result = f'<div class="name-cell-with-controls"><div class="ps-name-hover" data-ps-name="{escape(name)}">{line1}<br>{line2}</div>{names_html}</div>'
+        return mark_safe(result)
+
+    def annotated_text_preview_optimized(self, obj, annotations_map=None):
+        """Optimized version of annotated_text_preview that uses prefetched annotations"""
+        from django.utils.html import escape
+        from django.utils.safestring import mark_safe
+        
+        content_text = obj.content_text or ''
+        
+        # OPTIMIZATION: Use prefetched annotations if available
+        if annotations_map and obj.id in annotations_map:
+            annotations = annotations_map[obj.id]
+        else:
+            # Fallback to original method
+            return self.annotated_text_preview(obj)
+        
+        if not annotations:
+            return escape(content_text[:200] + '...' if len(content_text) > 200 else content_text)
+        
+        # Build annotated HTML with proper overlapping annotation handling
+        annotated_html = content_text
+        offset_adjustment = 0
+        
+        for annotation in annotations:
+            start = annotation.start_offset + offset_adjustment
+            end = annotation.end_offset + offset_adjustment
+            
+            if start < len(annotated_html) and end <= len(annotated_html):
+                snippet = annotated_html[start:end]
+                target_name = annotation.target_name or 'Unknown'
+                target_id = annotation.target_id or ''
+                
+                # Create hyperlink
+                url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={target_id}'
+                hyperlink = f'<a href="{url}" target="_blank" class="content-hyperlink inline-hyperlink" data-code="{target_id}" style="color: #007bff; font-weight: bold; text-decoration: underline;">{escape(snippet)}</a>'
+                
+                # Replace the text with hyperlink
+                annotated_html = annotated_html[:start] + hyperlink + annotated_html[end:]
+                offset_adjustment += len(hyperlink) - (end - start)
+        
+        # Truncate if too long
+        if len(annotated_html) > 500:
+            annotated_html = annotated_html[:500] + '...'
+        
+        # Mark as safe HTML to prevent escaping
+        return mark_safe(annotated_html)
 
     def save_inline(self, request):
         """Save inline edits via AJAX"""
@@ -1733,7 +2103,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                     color_lines = []
                     for rgb, objects in color_groups.items():
                         color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                            f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                            f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                         ) + '</div>'
                         color_lines.append(color_line)
                     
@@ -2021,7 +2391,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                             color_lines = []
                             for rgb, objects in color_groups.items():
                                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
                                 ) + '</div>'
                                 color_lines.append(color_line)
                             
@@ -2046,7 +2416,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                             color_lines = []
                             for rgb, objects in color_groups.items():
                                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
                                 ) + '</div>'
                                 color_lines.append(color_line)
                             
@@ -2090,7 +2460,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                             color_lines = []
                             for rgb, objects in color_groups.items():
                                 color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                                    f'<span style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
                                 ) + '</div>'
                                 color_lines.append(color_line)
                             
@@ -2761,8 +3131,12 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                     subq = Q()
                     if author_val:
                         subq &= Q(author__iexact=author_val)
-                    if title_val:
+                    if title_val and title_val not in ['null', 'None', '']:
+                        # Only filter by title if it's not empty/null/None
                         subq &= Q(title__iexact=title_val)
+                    elif title_val in ['null', 'None', ''] or not title_val:
+                        # If title is null/empty/None, only match by author (author-only favorites)
+                        pass  # subq already has author filter
                     if subq:
                         pair_query |= subq
                 if pair_query:
@@ -2973,8 +3347,6 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             from django.middleware.csrf import get_token
             csrf_token = get_token(request)
             context['csrf_token'] = csrf_token
-            print(f"DEBUG: CSRF token generated: {csrf_token}")
-            print(f"DEBUG: CSRF token length: {len(csrf_token) if csrf_token else 0}")
             
             # Return the result (caching removed for now to focus on query optimization)
             return render(request, 'admin/core/ps/hxfilter_page.html', context)
@@ -3095,6 +3467,7 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             path('search-texts/', self.admin_site.admin_view(self.search_texts), name='core_ps_search_texts'),
             path('hyperlink-options/', self.admin_site.admin_view(self.hyperlink_options_view), name='hyperlink_options'),
             path('search-by-hyperlink/', self.admin_site.admin_view(self.search_by_hyperlink), name='core_ps_search_by_hyperlink'),
+            path('search-by-hyperlink-preview/', self.admin_site.admin_view(self.search_by_hyperlink_preview), name='core_ps_search_by_hyperlink_preview'),
             path('popup-search/', self.admin_site.admin_view(self.popup_search), name='core_ps_popup_search'),
             path('save-inline/', self.admin_site.admin_view(self.save_inline), name='core_ps_save_inline'),
             path('save-commentary/', self.admin_site.admin_view(self.save_commentary), name='core_ps_save_commentary'),
@@ -3149,5 +3522,4 @@ class PSAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
                 'success': False,
                 'error': str(e)
             })
-
 

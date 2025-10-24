@@ -3,32 +3,72 @@
 
 {% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
 
-{% block branding %}
-<h1 id="site-name">
-    <a href="{% url 'admin:index' %}">
-        <img src="{% static 'admin/img/malaf.svg' %}?v=7" alt="Malaf Logo" style="height: 64px !important; width: auto !important; border-radius: 4px !important; margin-right: 10px !important;" />
-        Malaf
-    </a>
-</h1>
-<div class="header-nav">
-    <a href="/admin/core/ps/" class="nav-btn">Texts</a>
-    <a href="/admin/core/tag/" class="nav-btn">Tags</a>
-    <a href="/admin/core/qu/" class="nav-btn">Questions</a>
-    <div class="nav-dropdown">
-        <button class="nav-btn dropdown-toggle" onclick="toggleToolsDropdown()">Tools ▼</button>
-        <div class="dropdown-menu" id="tools-dropdown">
-            <a href="{% url 'admin:enhanced_import' %}" class="dropdown-item">Import</a>
-            <a href="#" onclick="openExportModalFromHeader()" class="dropdown-item">Export</a>
-            <a href="{% url 'admin:auto_tag' %}" class="dropdown-item">Auto Tag</a>
-            <a href="{% url 'admin:semi_tag' %}" class="dropdown-item">Semi Tag</a>
-            <a href="{% url 'admin:semi_tag_remove_page' %}" class="dropdown-item">Batch Remove</a>
-            <a href="/admin/import-export-tools/" class="dropdown-item">All Tools</a>
+{% block header %}
+<header id="header">
+    <div id="branding">
+        {% block branding %}
+        <h1 id="site-name">
+            <a href="{% url 'admin:index' %}">
+                <img src="{% static 'admin/img/malaf.svg' %}?v=7" alt="Malaf Logo" style="height: 64px !important; width: auto !important; border-radius: 4px !important; margin-right: 10px !important;" />
+                Malaf
+            </a>
+        </h1>
+        <div class="header-nav">
+            <a href="/admin/core/ps/" class="nav-btn">Texts</a>
+            <a href="/admin/core/tag/" class="nav-btn">Tags</a>
+            <a href="/admin/core/qu/" class="nav-btn">Questions</a>
+            <div class="nav-dropdown">
+                <button class="nav-btn dropdown-toggle" onclick="toggleToolsDropdown()">Tools ▼</button>
+                <div class="dropdown-menu" id="tools-dropdown">
+                    <a href="{% url 'admin:enhanced_import' %}" class="dropdown-item">Import</a>
+                    <a href="#" onclick="openExportModalFromHeader()" class="dropdown-item">Export</a>
+                    <a href="{% url 'admin:auto_tag' %}" class="dropdown-item">Auto Tag</a>
+                    <a href="{% url 'admin:semi_tag' %}" class="dropdown-item">Semi Tag</a>
+                    <a href="{% url 'admin:semi_tag_remove_page' %}" class="dropdown-item">Batch Remove</a>
+                    {% load user_profile_tags %}
+                    {% if user|can_access_disambiguator %}
+                    <a href="{% url 'admin:disambiguator' %}" class="dropdown-item" style="color: #e74c3c; font-weight: bold;">Disambiguator</a>
+                    {% endif %}
+                    {% if user.is_superuser %}
+                    <a href="{% url 'admin:auth_user_changelist' %}" class="dropdown-item" style="color: #3498db; font-weight: bold;">Manage Users</a>
+                    <a href="{% url 'admin:core_userfavorite_changelist' %}" class="dropdown-item" style="color: #27ae60; font-weight: bold;">User Favorites</a>
+                    {% endif %}
+                    <a href="{% url 'admin:user_profile' %}" class="dropdown-item" style="color: #9b59b6; font-weight: bold;">My Profile</a>
+                    <a href="/admin/import-export-tools/" class="dropdown-item">All Tools</a>
+                </div>
+            </div>
+            <div class="header-search-wrapper" id="header-search-wrapper">
+                <!-- Search form will be dynamically inserted here -->
+            </div>
         </div>
+        {% endblock %}
     </div>
-    <div class="header-search-wrapper" id="header-search-wrapper">
-        <!-- Search form will be dynamically inserted here -->
+    {% block usertools %}
+    {% if has_permission %}
+    <div id="user-tools">
+        {% block welcome-msg %}
+            {% translate 'Welcome,' %}
+            <strong>{% firstof user.get_short_name user.get_username %}</strong>.
+        {% endblock %}
+        {% block userlinks %}
+            {% if site_url %}
+                <a href="{{ site_url }}">{% translate 'View site' %}</a> /
+            {% endif %}
+            {% if user.is_active and user.is_staff %}
+                {% url 'django-admindocs-docroot' as docsroot %}
+                {% if docsroot %}
+                    <a href="{{ docsroot }}">{% translate 'Documentation' %}</a> /
+                {% endif %}
+            {% endif %}
+            {% if user.has_usable_password %}
+                <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a> /
+            {% endif %}
+            <a href="{% url 'admin:logout' %}">{% translate 'Log out' %}</a>
+        {% endblock %}
     </div>
-</div>
+    {% endif %}
+    {% endblock %}
+</header>
 {% endblock %}
 
 {% block extrastyle %}
@@ -1259,30 +1299,6 @@
 </script>
 {% endblock %}
 
-{% block welcome-msg %}
-{% if has_permission %}
-    {% translate 'Welcome,' %}
-    <strong>{% firstof user.get_short_name user.get_username %}</strong>.
-{% endif %}
-{% endblock %}
-
-{% block userlinks %}
-{% if has_permission %}
-    {% if site_url %}
-        <a href="{{ site_url }}">{% translate 'View site' %}</a> /
-    {% endif %}
-    {% if user.is_active and user.is_staff %}
-        {% url 'django-admindocs-docroot' as docsroot %}
-        {% if docsroot %}
-            <a href="{{ docsroot }}">{% translate 'Documentation' %}</a> /
-        {% endif %}
-    {% endif %}
-    {% if user.has_usable_password %}
-        <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a> /
-    {% endif %}
-    <a href="{% url 'admin:logout' %}">{% translate 'Log out' %}</a>
-{% endif %}
-{% endblock %}
 
 {% block extrahead %}
 {{ block.super }}

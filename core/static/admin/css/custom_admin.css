@@ -58,13 +58,13 @@ body .nav-sidebar,
     z-index: -9999 !important;
 }
 
-/* CRITICAL: Ensure main content area is visible */
-html body .main > .content,
-body .main > .content,
-.main > .content,
-html body #content,
-body #content,
-#content {
+/* CRITICAL: Ensure main content area is visible (exclude login page) */
+html body:not(.login) .main > .content,
+body:not(.login) .main > .content,
+body:not(.login) .main > .content,
+html body:not(.login) #content,
+body:not(.login) #content,
+body:not(.login) #content {
     max-width: 100% !important;
     width: 100% !important;
     margin-left: 0 !important;
@@ -84,11 +84,12 @@ body #content,
     display: block !important;
 }
 
-/* CRITICAL: Ensure main#content-start.content has proper padding-left */
-html body main#content-start.content,
-body main#content-start.content,
-main#content-start.content {
-    padding-left: 50px !important;
+/* CRITICAL: Ensure main#content-start.content has proper padding-left (exclude login page) */
+/* Only apply to PS and hxfilter-with-tags pages */
+html body:not(.login) main#content-start.content,
+body:not(.login) main#content-start.content,
+body:not(.login) main#content-start.content {
+    padding-left: 250px !important;
     max-width: 100% !important;
     width: 100% !important;
     margin-left: 0 !important;
@@ -105,6 +106,13 @@ main#content-start.content {
     transform: none !important;
     filter: none !important;
     display: block !important;
+}
+
+/* Reset padding for login page */
+html body.login main#content-start.content,
+body.login main#content-start.content,
+body.login main#content-start.content {
+    padding-left: 0 !important;
 }
 
 /* CRITICAL: Ensure content-main is visible */
@@ -1109,7 +1117,7 @@ body .main > .content {
 html body #content-main,
 body #content-main {
     padding-right: 20px !important;
-    padding-left: 50px !important;
+    padding-left: 0px !important;
     box-sizing: border-box !important;
 }
 
@@ -1331,4 +1339,124 @@ body.app-core.model-qu.changelist .object-tools + *,
 body.app-core.model-tag.changelist .object-tools + * {
     margin-top: 0 !important;
     padding-top: 0 !important;
+}
+
+/* Left-align table cell contents */
+#result_list th,
+#result_list td,
+table th,
+table td {
+    padding-left: 0px !important;
+    text-align: left !important;
+}
+
+/* Specific targeting for field elements */
+.field-name_display,
+.field-content_text_preview {
+    padding-left: 0px !important;
+    margin-left: 0px !important;
+    text-align: left !important;
+}
+
+/* Target all child elements within these fields */
+.field-name_display *,
+.field-content_text_preview * {
+    padding-left: 0px !important;
+    margin-left: 0px !important;
+}
+
+/* Specific targeting for name cell controls */
+.field-name_display .name-cell-with-controls,
+.field-name_display .linked-names-below {
+    padding-left: 2px !important;
+    margin-left: 0px !important;
+}
+
+/* Ultra-specific targeting to override any remaining padding */
+th.field-name_display,
+td.field-content_text_preview {
+    padding-left: 0px !important;
+    margin-left: 0px !important;
+}
+
+/* Target the specific table cells in result list */
+#result_list th.field-name_display,
+#result_list td.field-content_text_preview {
+    padding-left: 0px !important;
+    margin-left: 0px !important;
+}
+
+/* Override ps_admin.css padding for name column (2nd child) with higher specificity */
+body #result_list th:nth-child(2),
+body #result_list td:nth-child(2) {
+    padding: 0px 8px 8px 0px !important;
+}
+
+/* Override ps_admin.css padding for content column (3rd child) with higher specificity */
+body #result_list th:nth-child(3),
+body #result_list td:nth-child(3) {
+    padding: 0px 8px 8px 0px !important;
+}
+
+/* Even more specific targeting to override ps_admin.css */
+html body #result_list th:nth-child(2),
+html body #result_list td:nth-child(2),
+html body #result_list th:nth-child(3),
+html body #result_list td:nth-child(3) {
+    padding-left: 0px !important;
+}
+
+/* Restore proper alignment for annotation buttons */
+.annotation-remove-btn,
+.annotation-add-btn {
+    float: right !important;
+    margin-left: auto !important;
+    margin-right: 0px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+
+/* Ensure button containers are properly aligned */
+.field-annotation_controls,
+.field-annotation_controls * {
+    text-align: right !important;
+    padding-left: 0px !important;
+}
+
+/* Target specific button containers */
+.field-annotation_controls .annotation-remove-btn,
+.field-annotation_controls .annotation-add-btn {
+    display: inline-block !important;
+    float: right !important;
+    margin-left: 8px !important;
+    margin-right: 0px !important;
+}
+
+/* Ensure hyperlink highlighting works properly */
+.content-hyperlink.inline-hyperlink.highlighted {
+    background-color: #ffeb3b !important;
+    color: #000 !important;
+    border-color: #ffc107 !important;
+    box-shadow: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.annotation.highlighted {
+    background-color: #ffeb3b !important;
+    color: #000 !important;
+    border-color: #ffc107 !important;
+    box-shadow: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+/* Override inline styles for content positioning */
+#content {
+    padding-left: 0px !important;
+    padding-right: 0px !important;
+}
+
+#content-main {
+    padding-left: 0px !important;
+    padding-right: 0px !important;
+    margin-left: 0px !important;
 }

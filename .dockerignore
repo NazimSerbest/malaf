@@ -1,6 +1,7 @@
 # Git
-.git
+.git/
 .gitignore
+.gitattributes
 
 # Python
 __pycache__/
@@ -8,27 +9,15 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+dist/
+build/
 
-# Virtual environment
+# Virtual environments
 venv/
 env/
 ENV/
+.venv/
 
 # IDE
 .vscode/
@@ -36,35 +25,13 @@ ENV/
 *.swp
 *.swo
 *~
-
-# OS
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
 
-# Django
-*.log
-*.pot
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
+# Database and backups
 *.sqlite3
 *.db
-
-# Static files (will be collected in container)
-staticfiles/
-
-# Media files (user uploads)
-media/
-
-# Backup files
-*.bak
-*.backup
-*.old
+db.sqlite3
+db.sqlite3-journal
 backups/
 *.sql
 *.dump
@@ -73,66 +40,65 @@ backups/
 # Logs
 logs/
 *.log
+*.pid
 
-# Coverage reports
-htmlcov/
-.coverage
-.coverage.*
-coverage.xml
-*.cover
-.hypothesis/
-.pytest_cache/
+# Documentation (keep only essential)
+legacy/
+*.md
+!README.md
+!DEPLOYMENT_GUIDE.md
 
-# Jupyter Notebook
-.ipynb_checkpoints
+# Media and static files (will be volume mounted)
+media/
+staticfiles/
 
-# Environment variables
+# Environment files
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+*.env
 
-# Celery
-celerybeat-schedule
-celerybeat.pid
+# Test files
+.coverage
+.pytest_cache/
+htmlcov/
+.hypothesis/
+*.cover
+
+# Workspace files
+*.code-workspace
+malaf_0.4.code-workspace
 
 # Temporary files
 *.tmp
 *.temp
+*.bak
+*.backup
+*.old
 
-# Documentation
-README.md
-DEPLOYMENT_GUIDE.md
-*.md
+# Morpheus - clean consolidated version (include in image)
+!morpheus/
 
-# Docker
-Dockerfile
+# Old morpheus directories (now in legacy, exclude)
+legacy/morpheus_old/
+legacy/morpheus_src_old/
+legacy/external_old/
+
+# Greek forms data (keep for application)
+!greek_forms_project/
+
+# Monitoring configs (if needed, include selectively)
+grafana/dashboards/
+grafana/datasources/
+
+# Docker files (not needed in image)
 docker-compose*.yml
+Dockerfile*
 .dockerignore
 
-# Scripts (except docker-entrypoint.sh)
-setup_*.sh
-backup_*.sh
-check_*.sh
-compare_*.sh
-create_*.sh
-database_*.sh
-deploy_*.sh
-extract_*.sh
-quick_*.sh
-safe_*.sh
-start_*.sh
-Makefile
+# Scripts that run outside container
+*.sh
+!docker-entrypoint.sh
+!setup_morpheus.sh
 
-# SSL certificates
+# SSL certificates (mount as volume in production)
 ssl/
-
-# Monitoring
-prometheus.yml
-grafana/
-nginx.conf
-redis.conf
-
-# CSV files (data)
-*.csv

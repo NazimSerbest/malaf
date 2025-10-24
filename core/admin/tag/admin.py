@@ -39,6 +39,26 @@ class TagAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
     show_full_result_count = False  # Disable expensive count queries
     list_per_page = 50
     
+    # Permission methods - allow all staff members to access tags
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_add_permission(self, request):
+        return request.user.is_staff
+    
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    # Performance optimizations
+    def get_queryset(self, request):
+        """Optimize queryset for better performance"""
+        return super().get_queryset(request).only(
+            'id', 'name', 'fileable_under', 'rgb', 'url'
+        )
+    
 
     
     # Removed custom get_paginator method to let Django handle _list_per_page natively
@@ -172,23 +192,28 @@ class TagAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
         from core.models import Tag, UnifiedAnnotation
         
         # Get annotations for this tag from UnifiedAnnotation (tag -> tag relationships)
+        # Limit to first 10 annotations to improve performance
         annotations = UnifiedAnnotation.objects.filter(
             source_type='tag',
             source_id=obj.id,
             target_type='tag'
-        ).order_by('start_offset')
+        ).order_by('start_offset')[:10]
         
         # Build the display with colored links
         links = []
         for annotation in annotations:
             try:
-                # Resolve referenced tag via unified annotation
-                referenced_tag = annotation.get_target_object()
-                if referenced_tag is not None:
-                    color = referenced_tag.rgb if referenced_tag.rgb else '#666666'
-                    url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={referenced_tag.id}'
-                    link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: none; font-weight: bold;">{referenced_tag.name}</a>'
-                    links.append(link_html)
+                # Use the target_name directly instead of making another query
+                if annotation.target_name:
+                    # Get the target tag directly by ID to avoid additional queries
+                    try:
+                        referenced_tag = Tag.objects.get(id=annotation.target_id)
+                        color = referenced_tag.rgb if referenced_tag.rgb else '#666666'
+                        url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=Tag&code={referenced_tag.id}'
+                        link_html = f'<a href="{url}" target="_blank" style="color: {color}; text-decoration: none; font-weight: bold;">{referenced_tag.name}</a>'
+                        links.append(link_html)
+                    except Tag.DoesNotExist:
+                        links.append(f'<span style="color: #999;">{annotation.snippet}</span>')
                 else:
                     links.append(f'<span style="color: #999;">{annotation.snippet}</span>')
             except Exception:
@@ -197,6 +222,16 @@ class TagAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
         
         # Join all links and add both buttons
         links_html = ' '.join(links) if links else '<span>-</span>'
+        
+        # Add a count indicator if there are more than 10 annotations
+        total_count = UnifiedAnnotation.objects.filter(
+            source_type='tag',
+            source_id=obj.id,
+            target_type='tag'
+        ).count()
+        
+        if total_count > 10:
+            links_html += f' <span style="color: #666; font-size: 11px;">(+{total_count - 10} more)</span>'
         
         # Create a single-row layout with only hyperlinks
         result = f'''
@@ -1224,6 +1259,32 @@ class TagAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
         # Remove trailing punctuation
         clean = re.sub(r'[.,;:!?]+$', '', clean)
         
+        # Handle common abbreviations
+        replacements = {
+            'St.': 'Saint',
+            'St ': 'Saint ',
+            'Mt.': 'Mount',
+            'Mt ': 'Mount ',
+        }
+        
+        for abbrev, full in replacements.items():
+            clean = clean.replace(abbrev, full)
+        
+        return clean.strip()
+
+        # Handle common abbreviations
+        replacements = {
+            'St.': 'Saint',
+            'St ': 'Saint ',
+            'Mt.': 'Mount',
+            'Mt ': 'Mount ',
+        }
+        
+        for abbrev, full in replacements.items():
+            clean = clean.replace(abbrev, full)
+        
+        return clean.strip()
+
         # Handle common abbreviations
         replacements = {
             'St.': 'Saint',

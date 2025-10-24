@@ -72,15 +72,18 @@ media/
 *.tmp
 *.temp
 
-# Database backups
+# Database and backups - NEVER commit to Git
 *.sql
 *.dump
 backups/
 *.sqlite3.gz
+db.sqlite3
+*.db
 
-# Logs
+# Logs - NEVER commit to Git
 logs/
 *.log
+*.pid
 
 # Coverage reports
 htmlcov/

@@ -7,6 +7,8 @@
 <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_hover_preview.css' %}">
 <link rel="stylesheet" type="text/css" href="{% static 'admin/css/annotation_editing.css' %}">
 <script src="{% static 'admin/js/button_fix.js' %}"></script>
+<script src="{% static 'admin/js/hyperlink_preview.js' %}"></script>
+<script src="{% static 'admin/js/ps_toggle.js' %}"></script>
 <style>
 .content-hyperlink.inline-hyperlink.highlighted {
     background-color: #ffeb3b !important;
@@ -424,7 +426,15 @@ body .content-hyperlink.inline-hyperlink.highlighted {
     function setupPaginatorLinks() {
         const currentUrl = new URL(window.location.href);
         const currentParams = new URLSearchParams(currentUrl.search);
-        const baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        console.log('Template baseUrl from Django:', baseUrl);
+        console.log('Current window.location.pathname:', window.location.pathname);
+        // Ensure we don't double up the URL if already on the hxfilter-with-tags page
+        if (baseUrl.includes('/hxfilter-with-tags') && window.location.pathname.includes('/hxfilter-with-tags')) {
+            // Use current path instead to avoid double URL construction
+            baseUrl = window.location.pathname.replace(/\/$/, '');
+            console.log('Using current path as baseUrl:', baseUrl);
+        }
         
         // Only update filter paginator links (not main paginator)
         const filterPaginator = document.querySelector('.filter-paginator');
@@ -463,7 +473,12 @@ body .content-hyperlink.inline-hyperlink.highlighted {
         const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
         
         // Determine the correct endpoint
-        const baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        // Ensure we don't double up the URL if already on the hxfilter-with-tags page
+        if (baseUrl.includes('/hxfilter-with-tags') && window.location.pathname.includes('/hxfilter-with-tags')) {
+            // Use current path instead to avoid double URL construction
+            baseUrl = window.location.pathname.replace(/\/$/, '');
+        }
         
         const pageSizeSelects = document.querySelectorAll('.filter-paginator .page-size-select');
         pageSizeSelects.forEach(select => {

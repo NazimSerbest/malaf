@@ -702,7 +702,7 @@ class BatchTagService:
                     elif 'text_filters' in search_criteria and search_criteria['text_filters']:
                         # This is a text filter-based request - apply tag to entire PS record
                         # Check if this PS record already has annotations for this tag
-                        record_annotations = [ann for key, anns in existing_annotations.items() if key[0] == record.id]
+                        record_annotations = [a for key, anns in existing_annotations.items() if key[0] == record.id for a in anns]
                         existing_annotation_count = len(record_annotations)
                         
                         if action == 'add':
@@ -833,7 +833,7 @@ class BatchTagService:
                     else:
                         # This is a form-based request or general search
                         # For the new annotation system, we need to check if annotations exist
-                        record_annotations = [ann for key, anns in existing_annotations.items() if key[0] == record.id]
+                        record_annotations = [a for key, anns in existing_annotations.items() if key[0] == record.id for a in anns]
                         existing_annotation_count = len(record_annotations)
                         
                         if existing_annotation_count > 0:
@@ -956,15 +956,66 @@ class BatchTagService:
                     user=user
                 )
                 
+                # Generate Morpheus data for snippets if available
+                morpheus_data = None
+                snippets = search_criteria.get('snippets', None)
+                if snippets and action == 'add':
+                    try:
+                        from core.services.morpheus_service import MorpheusService
+                        morpheus_service = MorpheusService()
+                        
+                        # Determine language from text_filters (PS Text Filter selection)
+                        text_filters = search_criteria.get('text_filters', [])
+                        language = 'greek'  # Default to Greek
+                        if text_filters:
+                            # Check if any filter indicates Latin
+                            for filter_name in text_filters:
+                                if filter_name.lower() in ['latin', 'lat']:
+                                    language = 'latin'
+                                    break
+                        
+                        # Generate Morpheus analysis for all unique snippets
+                        formatted_data = {}
+                        
+                        for snippet in snippets:
+                            if snippet:  # Skip empty snippets
+                                try:
+                                    if language == 'latin':
+                                        # Analyze as Latin
+                                        morpheus_result = morpheus_service._run_morpheus_analysis(snippet, language='latin')
+                                        if morpheus_result:
+                                            _, analysis = morpheus_service._parse_morpheus_output(morpheus_result, language='latin')
+                                            formatted_morphology = morpheus_service._format_morphological_analysis(analysis, language='latin')
+                                            if formatted_morphology:
+                                                formatted_data[snippet] = formatted_morphology
+                                    else:
+                                        # Analyze as Greek
+                                        result = morpheus_service.analyze_greek_form(snippet)
+                                        if result['success']:
+                                            formatted_morphology = result.get('formatted_morphology', '')
+                                            if formatted_morphology:
+                                                formatted_data[snippet] = formatted_morphology
+                                            
+                                except Exception as e:
+                                    logger.warning(f"Failed to analyze snippet '{snippet}' with Morpheus: {e}")
+                        
+                        # Create morpheus_data structure with formatted strings
+                        if formatted_data:
+                            morpheus_data = {
+                                'formatted': formatted_data
+                            }
+                            
+                    except Exception as e:
+                        logger.warning(f"Failed to generate Morpheus data: {e}")
+                
                 # Process each record
                 for record in queryset:
                     modified = False
                     
                     if action == 'add':
                         # For add action, we need to add annotations to the record
-                        # Pass snippets if available in search criteria
-                        snippets = search_criteria.get('snippets', None)
-                        modified = self._add_annotations_to_record(record, tag, model_name, user, snippets)
+                        # Pass snippets and morpheus_data if available
+                        modified = self._add_annotations_to_record(record, tag, model_name, user, snippets, morpheus_data=morpheus_data)
                     elif action == 'remove':
                         modified = self._remove_annotations_from_record(record, tag, model_name)
                     
@@ -1175,20 +1226,10 @@ class BatchTagService:
         
         return context_before, context_after, is_before_truncated, is_after_truncated
     
-    def _add_annotations_to_record(self, record, tag_or_tags, model_name: str, user=None, snippets=None, return_counts=False, annotation_type='Manual', case_sensitive: bool = False):
+    def _add_annotations_to_record_optimized(self, record, tag_or_tags, model_name: str, user=None, snippets=None, return_counts=False, annotation_type='Manual', case_sensitive: bool = False, morpheus_data: Dict = None):
         """
-        Add annotations to a record for the new annotation system.
-        
-        Args:
-            record: The record to annotate
-            tag_or_tags: Single Tag object or list of Tag objects
-            model_name: Model name ('ps' or 'qu')
-            user: User creating the annotations
-            snippets: List of text snippets to search for
-            return_counts: If True, return (added_count, skipped_count); if False, return boolean
-            
-        Returns:
-            Boolean success or tuple of (added_count, skipped_count) depending on return_counts
+        Optimized version that processes morphological analysis per snippet batch.
+        Creates annotations without morphological data first, then updates them in batches.
         """
         annotation_model = self._get_annotation_model(model_name)
         
@@ -1215,31 +1256,227 @@ class BatchTagService:
         for tag in tags:
             annotations_created = 0
             skipped_positions = 0
+            existing_ranges = []
+            
+            # Get existing annotations for this tag to avoid duplicates
+            existing_annotations = annotation_model.objects.filter(
+                source_type='ps' if model_name == 'ps' else 'qu',
+                source_id=record.id,
+                target_type='tag',
+                target_id=tag.id
+            ).values('start_offset', 'end_offset')
+            
+            for start_pos, end_pos in existing_annotations:
+                existing_ranges.append((start_pos, end_pos))
+            
+            for snippet in snippets:
+                if not snippet or not snippet.strip():
+                    continue
+                
+                snippet_text = snippet.strip()
+                if case_sensitive:
+                    start_pos = text.find(snippet_text)
+                else:
+                    start_pos = text.lower().find(snippet_text.lower())
+                
+                if start_pos == -1:
+                    continue
+                
+                end_pos = start_pos + len(snippet_text)
+                
+                # Check for duplicates
+                if (start_pos, end_pos) in existing_ranges:
+                    skipped_positions += 1
+                    continue
+                
+                # Create annotation without morphological data first
+                annotation = annotation_model.objects.create(
+                    source_type='ps' if model_name == 'ps' else 'qu',
+                    source_id=record.id,
+                    source_name=record.name,
+                    target_type='tag',
+                    target_id=tag.id,
+                    target_name=tag.name,
+                    start_offset=start_pos,
+                    end_offset=end_pos,
+                    snippet=snippet_text,
+                    annotation_type=annotation_type,
+                    created_by=user,
+                    # Morphological fields will be updated later in batch
+                    ambi_lemma=None,
+                    disambiguated_lemma=None,
+                    morphological_analysis=None
+                )
+                annotations_created += 1
+                existing_ranges.append((start_pos, end_pos))
+            
+            total_annotations_created += annotations_created
+            total_skipped_positions += skipped_positions
+        
+        return (total_annotations_created, total_skipped_positions) if return_counts else total_annotations_created > 0
+
+    def _update_morphological_data_batch(self, annotations, morpheus_data: Dict = None):
+        """
+        Update morphological analysis and ambi_lemma fields for a batch of annotations.
+        This is much more efficient than processing each annotation individually.
+        """
+        if not morpheus_data or not annotations:
+            return
+        
+        from core.services.morpheus_service import MorpheusService
+        morpheus_service = MorpheusService()
+        
+        # Group annotations by snippet for batch processing
+        snippet_groups = {}
+        for annotation in annotations:
+            snippet = annotation.snippet
+            if snippet not in snippet_groups:
+                snippet_groups[snippet] = []
+            snippet_groups[snippet].append(annotation)
+        
+        # Process each unique snippet once
+        for snippet_text, snippet_annotations in snippet_groups.items():
+            # Get formatted morphology for this snippet
+            # This contains: "lemma POS: morphology | lemma POS: morphology | ..."
+            formatted = morpheus_data.get('formatted', {})
+            if snippet_text in formatted:
+                ambiguity_text = formatted[snippet_text]
+            else:
+                ambiguity_text = None
+            
+            # Update all annotations for this snippet
+            for annotation in snippet_annotations:
+                annotation.ambi_lemma = ambiguity_text
+                annotation.disambiguated_lemma = None  # Not used anymore
+                annotation.morphological_analysis = None  # Will be deleted
+        
+        # Bulk update all annotations
+        annotation_model = annotations[0].__class__
+        annotation_model.objects.bulk_update(
+            annotations, 
+            ['ambi_lemma', 'disambiguated_lemma', 'morphological_analysis'],
+            batch_size=1000
+        )
+
+    def _add_annotations_to_record(self, record, tag_or_tags, model_name: str, user=None, snippets=None, return_counts=False, annotation_type='Manual', case_sensitive: bool = False, morpheus_data: Dict = None):
+        """
+        Add annotations to a record for the new annotation system.
+        
+        Args:
+            record: The record to annotate
+            tag_or_tags: Single Tag object or list of Tag objects
+            model_name: Model name ('ps' or 'qu')
+            user: User creating the annotations
+            snippets: List of text snippets to search for
+            return_counts: If True, return (added_count, skipped_count); if False, return boolean
+            annotation_type: Type of annotation ('Auto', 'Semi-Auto', 'Manual')
+            case_sensitive: Whether to perform case-sensitive search
+            morpheus_data: Dict containing Morpheus analysis data with keys:
+                - 'formatted': Dict mapping forms to formatted morphology strings 
+                  (format: "lemma POS: morphology | lemma POS: morphology | ...")
+            
+        Returns:
+            Boolean success or tuple of (added_count, skipped_count) depending on return_counts
+        """
+        annotation_model = self._get_annotation_model(model_name)
+        
+        if model_name == 'ps':
+            text_field = 'content_text'
+        elif model_name == 'qu':
+            text_field = 'answer'
+        else:
+            return False if not return_counts else (0, 0)
+        
+        text = getattr(record, text_field) or ''
+        if not text:
+            return False if not return_counts else (0, 0)
+        
+        # Handle both single tag and multiple tags
+        if isinstance(tag_or_tags, list):
+            tags = tag_or_tags
+        else:
+            tags = [tag_or_tags]
+        
+        total_annotations_created = 0
+        total_skipped_positions = 0
+        
+        # Pre-fetch all existing annotations for this record and all tags in one query (avoid N+1)
+        source_type = 'ps' if model_name == 'ps' else 'qu'
+        existing_annotations = annotation_model.objects.filter(
+            source_type=source_type,
+            source_id=record.id,
+            target_type='tag',
+            target_id__in=[tag.id for tag in tags]
+        ).values_list('target_id', 'start_offset', 'end_offset')
+        
+        # Build a set of existing positions for fast lookup
+        existing_positions = set()
+        for tag_id, start, end in existing_annotations:
+            existing_positions.add((tag_id, start, end))
+        
+        # Pre-compute morpheus data for all unique snippets (avoid repeated analysis)
+        snippet_morphology_cache = {}
+        if morpheus_data:
+            snippet_morphology_cache = morpheus_data.get('formatted', {})
+        
+        for tag in tags:
+            annotations_created = 0
+            skipped_positions = 0
             
             # If snippets are provided, use them; otherwise, use the tag name
             search_terms = snippets if snippets else [tag.name]
             
             for snippet in search_terms:
+                # Get morphology for this snippet once (not per annotation)
+                if snippet not in snippet_morphology_cache and morpheus_data is None:
+                    # Only analyze if not already in cache and morpheus_data wasn't provided
+                    try:
+                        from core.services.morpheus_service import MorpheusService
+                        morpheus_service = MorpheusService()
+                        # Determine language and use appropriate analysis method
+                        if any(char in snippet for char in 'aeiouAEIOU') and len(snippet) > 2:
+                            # Simple heuristic: if it looks like Latin, try Latin analysis
+                            form_result = morpheus_service.analyze_latin_lemma(snippet)
+                            if not form_result['success']:
+                                # Fallback to Greek analysis
+                                form_result = morpheus_service.analyze_greek_form(snippet)
+                        else:
+                            form_result = morpheus_service.analyze_greek_form(snippet)
+                        
+                        if form_result['success']:
+                            # Use the pre-formatted morphology string
+                            if form_result.get('formatted_morphology'):
+                                snippet_morphology_cache[snippet] = form_result['formatted_morphology']
+                    except Exception as e:
+                        logger.warning(f"Failed to analyze snippet '{snippet}' with Morpheus: {e}")
+                
                 # Find all occurrences of the snippet in the text
                 snippet_positions = self._find_whole_word_positions(text, snippet, case_sensitive)
                 
                 for start_pos, end_pos in snippet_positions:
-                    # Check if annotation already exists for this position or overlapping range
-                    # Two ranges overlap if: start1 < end2 AND start2 < end1
-                    existing = annotation_model.objects.filter(
-                        source_type='ps' if model_name == 'ps' else 'qu',
-                        source_id=record.id,
-                        target_type='tag',
-                        target_id=tag.id,
-                        start_offset__lt=end_pos,  # start1 < end2
-                        end_offset__gt=start_pos   # start2 < end1 (equivalent to end1 > start2)
-                    ).first()
-                    
-                    if existing:
-                        # Log that we're skipping this position due to overlapping annotation
-                        logger.debug(f"Skipping annotation for tag '{tag.id}' at position {start_pos}-{end_pos} in record {record.name} - overlapping annotation exists at {existing.start_offset}-{existing.end_offset}")
+                    # Check if annotation already exists for this position using the pre-fetched set
+                    # Check for exact match first
+                    if (tag.id, start_pos, end_pos) in existing_positions:
                         skipped_positions += 1
                         continue
+                    
+                    # Check for overlapping annotations (more expensive, but only if exact match fails)
+                    overlaps = False
+                    for existing_tag_id, existing_start, existing_end in existing_positions:
+                        if existing_tag_id == tag.id:
+                            # Two ranges overlap if: start1 < end2 AND start2 < end1
+                            if start_pos < existing_end and end_pos > existing_start:
+                                overlaps = True
+                                break
+                    
+                    if overlaps:
+                        logger.debug(f"Skipping annotation for tag '{tag.id}' at position {start_pos}-{end_pos} in record {record.name} - overlapping annotation exists")
+                        skipped_positions += 1
+                        continue
+                    
+                    # Get morphology from cache (already computed per snippet, not per annotation)
+                    snippet_text = text[start_pos:end_pos]
+                    ambiguity_text = snippet_morphology_cache.get(snippet_text)
                     
                     # Create new annotation using UnifiedAnnotation model
                     annotation_model.objects.create(
@@ -1251,9 +1488,13 @@ class BatchTagService:
                         target_name=tag.name,
                         start_offset=start_pos,
                         end_offset=end_pos,
-                        snippet=text[start_pos:end_pos],
+                        snippet=snippet_text,
                         annotation_type=annotation_type,
-                        created_by=user
+                        created_by=user,
+                        # Morpheus disambiguation fields (populated from Morpheus analysis)
+                        ambi_lemma=ambiguity_text,
+                        disambiguated_lemma=None,  # Not used anymore, will be deleted
+                        morphological_analysis=None  # Will be deleted
                     )
                     annotations_created += 1
                     logger.debug(f"Created annotation for tag '{tag.id}' at position {start_pos}-{end_pos} in record {record.name}")
@@ -1269,7 +1510,7 @@ class BatchTagService:
         else:
             return total_annotations_created > 0
     
-    def _add_annotations_to_record_with_tracking(self, record, tag_or_tags, model_name: str, user=None, snippets=None, return_counts=False, annotation_type='Manual', case_sensitive: bool = False):
+    def _add_annotations_to_record_with_tracking(self, record, tag_or_tags, model_name: str, user=None, snippets=None, return_counts=False, annotation_type='Manual', case_sensitive: bool = False, morpheus_data: Dict = None):
         """
         Add annotations to a record and return the created annotations for undo tracking.
         
@@ -1282,6 +1523,9 @@ class BatchTagService:
             return_counts: If True, return (added_count, skipped_count, created_annotations); if False, return boolean
             annotation_type: Type of annotation ('Auto', 'Semi-Auto', 'Manual')
             case_sensitive: Whether to perform case-sensitive search
+            morpheus_data: Dict containing Morpheus analysis data with keys:
+                - 'disambiguation': Dict mapping forms to possible lemmas
+                - 'analysis': Dict mapping forms to morphological analysis
             
         Returns:
             Boolean success or tuple of (added_count, skipped_count, created_annotations) depending on return_counts
@@ -1325,15 +1569,46 @@ class BatchTagService:
 
             def overlaps_existing(start_pos: int, end_pos: int) -> bool:
                 for s, e in existing_ranges:
+                    # Skip if any value is None
+                    if s is None or e is None:
+                        continue
                     # Overlap if start1 < end2 and end1 > start2
                     if start_pos < e and end_pos > s:
                         return True
                 return False
 
+            # Pre-compute morpheus data for all unique snippets (avoid repeated analysis)
+            snippet_morphology_cache = {}
+            if morpheus_data:
+                snippet_morphology_cache = morpheus_data.get('formatted', {})
+            
             # If snippets are provided, use them; otherwise, use the tag name
             search_terms = snippets if snippets else [tag.name]
 
             for snippet in search_terms:
+                # Get morphology for this snippet once (not per annotation)
+                if snippet not in snippet_morphology_cache and morpheus_data is None:
+                    # Only analyze if not already in cache and morpheus_data wasn't provided
+                    try:
+                        from core.services.morpheus_service import MorpheusService
+                        morpheus_service = MorpheusService()
+                        # Determine language and use appropriate analysis method
+                        if any(char in snippet for char in 'aeiouAEIOU') and len(snippet) > 2:
+                            # Simple heuristic: if it looks like Latin, try Latin analysis
+                            form_result = morpheus_service.analyze_latin_lemma(snippet)
+                            if not form_result['success']:
+                                # Fallback to Greek analysis
+                                form_result = morpheus_service.analyze_greek_form(snippet)
+                        else:
+                            form_result = morpheus_service.analyze_greek_form(snippet)
+                        
+                        if form_result['success']:
+                            # Use the pre-formatted morphology string
+                            if form_result.get('formatted_morphology'):
+                                snippet_morphology_cache[snippet] = form_result['formatted_morphology']
+                    except Exception as e:
+                        logger.warning(f"Failed to analyze snippet '{snippet}' with Morpheus: {e}")
+                
                 # Find all occurrences of the snippet in the text
                 snippet_positions = self._find_whole_word_positions(text, snippet, case_sensitive)
 
@@ -1343,6 +1618,10 @@ class BatchTagService:
                         skipped_positions += 1
                         continue
 
+                    # Get morphology from cache (already computed per snippet, not per annotation)
+                    snippet_text = text[start_pos:end_pos]
+                    ambiguity_text = snippet_morphology_cache.get(snippet_text)
+                    
                     # Create new annotation using UnifiedAnnotation model
                     annotation = annotation_model.objects.create(
                         source_type='ps' if model_name == 'ps' else 'qu',
@@ -1353,9 +1632,13 @@ class BatchTagService:
                         target_name=tag.name,
                         start_offset=start_pos,
                         end_offset=end_pos,
-                        snippet=text[start_pos:end_pos],
+                        snippet=snippet_text,
                         annotation_type=annotation_type,
-                        created_by=user
+                        created_by=user,
+                        # Morpheus disambiguation fields (populated from Morpheus analysis)
+                        ambi_lemma=ambiguity_text,
+                        disambiguated_lemma=None,  # Not used anymore, will be deleted
+                        morphological_analysis=None  # Will be deleted
                     )
                     created_annotations.append(annotation)
                     annotations_created += 1

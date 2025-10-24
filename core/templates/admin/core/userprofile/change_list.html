@@ -1,0 +1,99 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls static admin_list %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    .user-profile-list {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .user-profile-item {
+        border: 1px solid #ddd;
+        margin: 5px 0;
+        padding: 10px;
+        background: #fff;
+        border-radius: 4px;
+    }
+    .user-profile-header {
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 5px;
+    }
+    .user-profile-details {
+        font-size: 12px;
+        color: #666;
+    }
+    .languages {
+        display: inline-block;
+        background: #f0f0f0;
+        padding: 2px 6px;
+        margin: 2px;
+        border-radius: 3px;
+        font-size: 11px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="user-profile-list">
+    <h1>User Profiles (Ultra-Fast Mode)</h1>
+    
+    {% if cl.result_count %}
+        <p>Found {{ cl.result_count }} user profiles</p>
+        
+        {% for obj in cl.result_list %}
+            <div class="user-profile-item">
+                <div class="user-profile-header">
+                    <a href="{% url 'admin:core_userprofile_change' obj.id %}">{{ obj.user.username }}</a>
+                    {% if obj.user.first_name or obj.user.last_name %}
+                        ({{ obj.user.first_name }} {{ obj.user.last_name }})
+                    {% endif %}
+                </div>
+                <div class="user-profile-details">
+                    <strong>Email:</strong> {{ obj.user.email }}<br>
+                    <strong>Disambiguator Access:</strong> 
+                    {% if obj.can_access_disambiguator %}
+                        <span style="color: green;">✓ Enabled</span>
+                        {% if obj.disambiguator_languages %}
+                            <br><strong>Languages:</strong>
+                            {% for lang in obj.disambiguator_languages %}
+                                <span class="languages">{{ lang }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    {% else %}
+                        <span style="color: red;">✗ Disabled</span>
+                    {% endif %}
+                    <br>
+                    <strong>Annotator Languages:</strong>
+                    {% if obj.annotator_languages %}
+                        {% for lang in obj.annotator_languages %}
+                            <span class="languages">{{ lang }}</span>
+                        {% endfor %}
+                    {% else %}
+                        <span style="color: #999;">None assigned</span>
+                    {% endif %}
+                    <br>
+                    <strong>Created:</strong> {{ obj.created_at|date:"Y-m-d H:i" }}
+                    <strong>Updated:</strong> {{ obj.updated_at|date:"Y-m-d H:i" }}
+                </div>
+            </div>
+        {% endfor %}
+        
+        {% if cl.has_previous or cl.has_next %}
+            <div class="pagination">
+                {% if cl.has_previous %}
+                    <a href="?page={{ cl.previous_page_number }}">← Previous</a>
+                {% endif %}
+                
+                <span>Page {{ cl.page_num }} of {{ cl.paginator.num_pages }}</span>
+                
+                {% if cl.has_next %}
+                    <a href="?page={{ cl.next_page_number }}">Next →</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% else %}
+        <p>No user profiles found.</p>
+    {% endif %}
+</div>
+{% endblock %}

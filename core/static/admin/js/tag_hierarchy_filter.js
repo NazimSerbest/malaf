@@ -869,19 +869,19 @@
                 if (existingTexts) existingTexts.remove();
             }
             
-            // Insert sections in correct order: Selected Filters (already exists), then Sort, then Favorites, then Texts
+            // Insert sections in correct order: Selected Filters (already exists), then Favorites, then Sort, then Texts
             const selectedFiltersSection = document.getElementById('selected-filters-section');
             if (selectedFiltersSection) {
-                // Insert Sort after Selected Filters
-                container.insertBefore(sortSection, selectedFiltersSection.nextSibling);
-                // Insert Favorites after Sort
-                container.insertBefore(favoritesSection, sortSection.nextSibling);
-                // Insert Texts after Favorites
-                container.insertBefore(textsFilterSection, favoritesSection.nextSibling);
+                // Insert Favorites after Selected Filters
+                container.insertBefore(favoritesSection, selectedFiltersSection.nextSibling);
+                // Insert Sort after Favorites
+                container.insertBefore(sortSection, favoritesSection.nextSibling);
+                // Insert Texts after Sort
+                container.insertBefore(textsFilterSection, sortSection.nextSibling);
             } else {
                 // Fallback if no selected filters section
-                container.appendChild(sortSection);
                 container.appendChild(favoritesSection);
+                container.appendChild(sortSection);
                 container.appendChild(textsFilterSection);
             }
         }
@@ -913,8 +913,6 @@
                     <h3>Tags</h3>
                 </div>
                 <div class="header-right" style="display:flex; align-items:center; gap:8px;">
-                    <input type="text" id="tag-search-input" placeholder="Search tags...">
-                    <button id="clear-tag-search-btn">Clear</button>
                     <div class="toggle-hit-area" role="button" tabindex="0" title="Toggle tags" aria-label="Toggle tags">
                         <span class="toggle-icon">▶</span>
                     </div>
@@ -941,14 +939,10 @@
                         if (e.key === 'Enter' || e.key === ' ') handler(e);
                     });
                 }
-                // Make entire tag header clickable except interactive controls
+                // Make entire tag header clickable
                 const headerRow = header.querySelector('div');
                 if (headerRow) {
                     headerRow.addEventListener('click', function(e) {
-                        const interactive = e.target.closest('input, button, .search-input, #tag-search-input, #clear-tag-search-btn');
-                        if (interactive) {
-                            return; // don't toggle when interacting with inputs/buttons
-                        }
                         e.preventDefault();
                         e.stopPropagation();
                         toggleTagHierarchyContent();
@@ -963,11 +957,23 @@
         content.className = 'tag-hierarchy-content';
         content.style.display = 'none'; // Start collapsed
         
+        // Add search input at the top of the content
+        const searchContainer = document.createElement('div');
+        searchContainer.className = 'tag-search-container';
+        searchContainer.style.cssText = 'padding: 10px; border-bottom: 1px solid #e0e0e0; background: #f8f9fa;';
+        searchContainer.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <input type="text" id="tag-search-input" placeholder="Search tags..." style="flex: 1; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px;">
+                <button id="clear-tag-search-btn" style="padding: 6px 12px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; display: none;">Clear</button>
+            </div>
+        `;
+        content.appendChild(searchContainer);
+        
         try {
             let createdCount = 0;
             
             hierarchy.forEach((item, index) => {
-                const hierarchyItem = createHierarchyItem(item);
+                const hierarchyItem = createHierarchyItem(item, '');
                 content.appendChild(hierarchyItem);
                 createdCount++;
             });
@@ -1005,7 +1011,7 @@
             }
         }
     }
-    function createHierarchyItem(item) {
+    function createHierarchyItem(item, parentPath = '') {
         
         const div = document.createElement('div');
         div.className = 'tag-hierarchy-item';
@@ -1032,17 +1038,37 @@
         toggleIcon.className = 'toggle-icon';
         toggleIcon.textContent = item.children && item.children.length > 0 ? '▶' : '';
         
+        // Toggle icon click handler will be set up in bindTagHierarchyEvents
+        
+        // Create middle section for tag name (clickable area)
+        const middleSection = document.createElement('div');
+        middleSection.className = 'tag-hierarchy-middle-section';
+        
         const tagName = document.createElement('span');
         tagName.className = 'tag-name';
         tagName.textContent = item.name;
         
-        const count = document.createElement('span');
-        count.className = 'tag-hierarchy-count';
-        count.textContent = `(${item.count})`;
+        middleSection.appendChild(tagName);
+        
+        // Middle section click handler will be set up in bindTagHierarchyEvents
+        
+        // Create add to favorites button
+        const addToFavoritesBtn = document.createElement('button');
+        addToFavoritesBtn.className = 'tag-hierarchy-add-favorite';
+        addToFavoritesBtn.innerHTML = '+';
+        addToFavoritesBtn.title = 'Add to favorites';
+        // Build hierarchy path
+        const currentPath = parentPath ? `${parentPath} > ${item.name}` : item.name;
+        
+        addToFavoritesBtn.onclick = (e) => {
+            e.stopPropagation(); // Prevent triggering the toggle
+            console.log('Add to favorites clicked for:', item.name, item.code, currentPath);
+            addTagToFavorites(item.name, item.code, currentPath);
+        };
         
         rightHalf.appendChild(toggleIcon);
-        rightHalf.appendChild(tagName);
-        rightHalf.appendChild(count);
+        rightHalf.appendChild(middleSection);
+        rightHalf.appendChild(addToFavoritesBtn);
         
         toggle.appendChild(leftHalf);
         toggle.appendChild(rightHalf);
@@ -1056,7 +1082,7 @@
             // Remove inline style - let CSS handle the display
             
             item.children.forEach(child => {
-                const childItem = createHierarchyItem(child);
+                const childItem = createHierarchyItem(child, currentPath);
                 childrenContainer.appendChild(childItem);
             });
             
@@ -1313,41 +1339,43 @@
         const toggles = document.querySelectorAll('.tag-hierarchy-toggle');
         
         toggles.forEach(toggle => {
-            // Remove existing event listeners to prevent duplicates
-            const newToggle = toggle.cloneNode(true);
-            toggle.parentNode.replaceChild(newToggle, toggle);
+            // Don't clone and replace - just bind events to existing elements
+            const tagName = toggle.getAttribute('data-tag-name');
+            const children = toggle.parentElement.querySelector('.tag-hierarchy-children');
             
-            newToggle.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                
-                const tagName = this.getAttribute('data-tag-name');
-                const children = this.parentElement.querySelector('.tag-hierarchy-children');
-                
-                // Check if this is an expansion click (has children and click is on the toggle icon)
-                const toggleIcon = this.querySelector('.toggle-icon');
-                const isExpansionClick = children && toggleIcon && (
-                    e.target === toggleIcon || 
-                    e.target.classList.contains('toggle-icon')
-                );
-                
-                if (isExpansionClick) {
-                    // Handle expansion/collapse only
-                    const isExpanded = children.classList.contains('expanded');
+            // Bind toggle icon click for expand/collapse
+            const toggleIcon = toggle.querySelector('.toggle-icon');
+            if (toggleIcon && children) {
+                // Remove any existing event listeners
+                toggleIcon.onclick = null;
+                toggleIcon.onclick = (e) => {
+                    e.stopPropagation();
+                    console.log('Toggle icon clicked for:', tagName);
+                    const isExpanded = toggle.classList.contains('expanded');
                     
                     if (isExpanded) {
-                        children.classList.remove('expanded');
-                        this.classList.remove('expanded');
+                        children.style.display = 'none';
+                        toggle.classList.remove('expanded');
                     } else {
-                        children.classList.add('expanded');
-                        this.classList.add('expanded');
+                        children.style.display = 'block';
+                        toggle.classList.add('expanded');
                     }
-                    return; // Don't proceed to filtering
-                }
-                
-                // Handle filtering (click on the main button area)
-                toggleTagFilter(tagName);
-            });
+                };
+            }
+            
+            // Bind middle section click for tag selection
+            const middleSection = toggle.querySelector('.tag-hierarchy-middle-section');
+            if (middleSection) {
+                // Remove any existing event listeners
+                middleSection.onclick = null;
+                middleSection.onclick = (e) => {
+                    e.stopPropagation();
+                    console.log('Middle section clicked for:', tagName);
+                    toggleTagFilter(tagName);
+                };
+            }
+            
+            // The + button already has its own onclick handler set in createHierarchyItem
         });
     }
     
@@ -1395,6 +1423,9 @@
             return;
         }
         
+        // Declare timeoutId at the beginning
+        let timeoutId;
+        
         // Show loading indicator in the HTMX container only
         const htmxContainer = document.getElementById('htmx-results-container');
         if (htmxContainer) {
@@ -1402,7 +1433,6 @@
             htmxContainer.style.display = 'block';
         } else {
             console.error('Target element #htmx-results-container not found');
-            clearTimeout(timeoutId);
             return;
         }
         
@@ -1413,7 +1443,7 @@
         }
         
         // Set a timeout to prevent hanging requests
-        const timeoutId = setTimeout(() => {
+        timeoutId = setTimeout(() => {
             console.error('Request timeout - too many filters selected');
             // Show timeout error in the container
             const htmxContainer = document.getElementById('htmx-results-container');
@@ -1437,7 +1467,21 @@
         
         let baseUrl;
         // Use unified tag-aware endpoint for both texts and tags
-        baseUrl = window.hxfilterWithTagsUrl || window.hxfilterUrl || window.location.pathname.replace(/\/$/, '') + '/hxfilter-with-tags/';
+        // Fix URL construction to avoid double hxfilter-with-tags
+        if (window.hxfilterWithTagsUrl) {
+            baseUrl = window.hxfilterWithTagsUrl;
+        } else if (window.hxfilterUrl) {
+            baseUrl = window.hxfilterUrl;
+        } else {
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/hxfilter-with-tags')) {
+                // Already on hxfilter-with-tags page, use current path
+                baseUrl = currentPath.replace(/\/$/, '');
+            } else {
+                // Not on hxfilter-with-tags page, add the endpoint
+                baseUrl = currentPath.replace(/\/$/, '') + '/hxfilter-with-tags/';
+            }
+        }
         const params = new URLSearchParams();
         
         // Add page size parameter
@@ -1627,7 +1671,21 @@
         
         let baseUrl;
         // Use unified tag-aware endpoint for both texts and tags
-        baseUrl = window.hxfilterWithTagsUrl || window.hxfilterUrl || window.location.pathname.replace(/\/$/, '') + '/hxfilter-with-tags/';
+        // Fix URL construction to avoid double hxfilter-with-tags
+        if (window.hxfilterWithTagsUrl) {
+            baseUrl = window.hxfilterWithTagsUrl;
+        } else if (window.hxfilterUrl) {
+            baseUrl = window.hxfilterUrl;
+        } else {
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/hxfilter-with-tags')) {
+                // Already on hxfilter-with-tags page, use current path
+                baseUrl = currentPath.replace(/\/$/, '');
+            } else {
+                // Not on hxfilter-with-tags page, add the endpoint
+                baseUrl = currentPath.replace(/\/$/, '') + '/hxfilter-with-tags/';
+            }
+        }
         const params = new URLSearchParams();
         
         // Add page size parameter - check both main and filter paginators
@@ -1959,9 +2017,13 @@
 
         container.addEventListener('click', function(e) {
             try {
-                const inSearchControl = e.target.closest('input, textarea, select, button, .search-input, #tag-search-input, #clear-tag-search-btn');
-                if (inSearchControl) {
-                    return;
+                // Check if click is inside tag hierarchy content (where search input is now located)
+                const inTagHierarchyContent = e.target.closest('.tag-hierarchy-content');
+                if (inTagHierarchyContent) {
+                    const inSearchControl = e.target.closest('input, textarea, select, button, .search-input, #tag-search-input, #clear-tag-search-btn');
+                    if (inSearchControl) {
+                        return;
+                    }
                 }
 
                 const favoritesHeader = e.target.closest('.favorites-filter-section .filter-section-header');
@@ -2097,7 +2159,114 @@
     window.activeTitleFilters = activeTitleFilters;
     window.activeAuthorTitlePairs = activeAuthorTitlePairs;
     window.monitorExistingFilters = monitorExistingFilters;
-    // Note: goToFilterPage is defined in change_list.html and should not be overridden here
+    
+    // Filter pagination function - globally available for both change_list.html and hxfilter_page.html
+    window.goToFilterPage = function(pageNum) {
+        // This function is used by filter pagination
+        
+        // Set flag to prevent duplicate requests
+        window.paginationInProgress = true;
+        
+        // Start with the current URL to preserve all existing parameters
+        const currentUrl = new URL(window.location.href);
+        
+        // Update only the page number
+        currentUrl.searchParams.set('p', pageNum);
+        
+        // Update page size if a page size selector exists
+        const currentPageSize = document.querySelector('.page-size-select')?.value;
+        if (currentPageSize) {
+            currentUrl.searchParams.set('_list_per_page', currentPageSize);
+        }
+        
+        // Update the browser URL and preserve history
+        window.history.pushState({}, '', currentUrl.toString());
+        
+        // Trigger HTMX request to update results
+        const container = document.getElementById('htmx-results-container');
+        if (container && typeof htmx !== 'undefined') {
+            htmx.ajax('GET', currentUrl.toString(), {
+                target: '#htmx-results-container',
+                swap: 'innerHTML'
+            }).then(() => {
+                window.paginationInProgress = false;
+            }).catch((error) => {
+                console.error('Error during pagination:', error);
+                window.paginationInProgress = false;
+            });
+        } else {
+            // Fallback to regular page navigation if HTMX is not available
+            window.location.href = currentUrl.toString();
+        }
+        
+        // Fallback to clear pagination flag after 5 seconds
+        setTimeout(() => {
+            if (window.paginationInProgress) {
+                window.paginationInProgress = false;
+            }
+        }, 5000);
+    };
+    
+    // Page size change function - handles HTMX page size selector changes
+    window.goToPageSizeChange = function(newPageSize) {
+        // Start with the current URL to preserve all existing parameters
+        const currentUrl = new URL(window.location.href);
+        
+        // Update the page size
+        currentUrl.searchParams.set('_list_per_page', newPageSize);
+        
+        // Reset to page 1 when changing page size
+        currentUrl.searchParams.set('p', '1');
+        
+        // Update the browser URL and preserve history
+        window.history.pushState({}, '', currentUrl.toString());
+        
+        // Trigger HTMX request to update results
+        const container = document.getElementById('htmx-results-container');
+        if (container && typeof htmx !== 'undefined') {
+            htmx.ajax('GET', currentUrl.toString(), {
+                target: '#htmx-results-container',
+                swap: 'innerHTML'
+            });
+        } else {
+            // Fallback to regular page navigation if HTMX is not available
+            window.location.href = currentUrl.toString();
+        }
+    };
+    
+    // Bind page size selector change events
+    function bindPageSizeSelectors() {
+        const pageSizeSelects = document.querySelectorAll('.htmx-page-size-select');
+        
+        pageSizeSelects.forEach(select => {
+            // Remove any existing listener to avoid duplicates
+            select.removeEventListener('change', select._pageSizeHandler);
+            
+            // Create new handler
+            select._pageSizeHandler = function(e) {
+                e.preventDefault();
+                const newPageSize = e.target.value;
+                window.goToPageSizeChange(newPageSize);
+            };
+            
+            // Add the event listener
+            select.addEventListener('change', select._pageSizeHandler);
+        });
+    }
+    
+    // Make bindPageSizeSelectors globally available
+    window.bindPageSizeSelectors = bindPageSizeSelectors;
+    
+    // Bind page size selectors on page load
+    document.addEventListener('DOMContentLoaded', bindPageSizeSelectors);
+    
+    // Re-bind after HTMX updates
+    document.addEventListener('htmx:afterSwap', function(event) {
+        if (event.target && event.target.id === 'htmx-results-container') {
+            // Re-bind page size selectors after content update
+            setTimeout(bindPageSizeSelectors, 100);
+        }
+    });
     
     // Initialize text search functionality
     function initializeTextSearch() {
@@ -2136,30 +2305,77 @@
                 })
                 .then(data => {
                     if (data.success) {
-                        const favorites = data.favorites || [];
+                        const textFavorites = data.text_favorites || [];
+                        const tagFavorites = data.tag_favorites || [];
                         
-                        if (favorites.length === 0) {
-                            favoritesContent.innerHTML = '<div class="help-text">No favorites yet. Search and add author-title pairs to favorites.</div>';
+                        if (textFavorites.length === 0 && tagFavorites.length === 0) {
+                            favoritesContent.innerHTML = '<div class="help-text">No favorites yet. Search and add author-title pairs or tags to favorites.</div>';
                             return;
                         }
                         
                         favoritesContent.innerHTML = '';
-                        favorites.forEach(favorite => {
-                            // Clean up display text to remove any count numbers
-                            let cleanDisplay = favorite.display;
-                            if (cleanDisplay.includes('(') && cleanDisplay.includes(')')) {
-                                cleanDisplay = cleanDisplay.replace(/\s*\(\d+\)\s*$/, '');
-                            }
-                            
-                            const button = document.createElement('button');
-                            button.className = 'favorite-button';
-                            button.innerHTML = `
-                                <span class="favorite-text">${cleanDisplay}</span>
-                                <span class="favorite-remove" onclick="removeFavorite('${favorite.author}', '${favorite.title}')">×</span>
+                        
+                        // Add Texts section
+                        if (textFavorites.length > 0) {
+                            const textsSection = document.createElement('div');
+                            textsSection.className = 'favorites-subsection';
+                            textsSection.innerHTML = `
+                                <div class="subsection-content">
+                                    <!-- Text favorites will be added here -->
+                                </div>
                             `;
-                            button.onclick = () => applyFavoriteFilter(favorite.author, favorite.title);
-                            favoritesContent.appendChild(button);
-                        });
+                            favoritesContent.appendChild(textsSection);
+                            
+                            const textsContent = textsSection.querySelector('.subsection-content');
+                            textFavorites.forEach(favorite => {
+                                // Clean up display text to remove any count numbers
+                                let cleanDisplay = favorite.display;
+                                if (cleanDisplay.includes('(') && cleanDisplay.includes(')')) {
+                                    cleanDisplay = cleanDisplay.replace(/\s*\(\d+\)\s*$/, '');
+                                }
+                                
+                                // Use the display name from the database instead of constructing it
+                                const displayName = favorite.display || favorite.author;
+                                
+                                const button = document.createElement('button');
+                                button.className = 'favorite-button text-favorite';
+                                // Handle empty/null/None titles properly
+                                const cleanTitle = (favorite.title && !['null', 'None', ''].includes(favorite.title) && favorite.title.trim()) ? favorite.title : '';
+                                
+                                button.innerHTML = `
+                                    <span class="favorite-text">
+                                        <span class="favorite-display">${displayName}</span>
+                                    </span>
+                                    <span class="favorite-remove" onclick="event.stopPropagation(); removeFavorite('${favorite.author}', '${cleanTitle}')">×</span>
+                                `;
+                                button.onclick = () => applyFavoriteFilter(favorite.author, cleanTitle);
+                                textsContent.appendChild(button);
+                            });
+                        }
+                        
+                        // Add Tags section
+                        if (tagFavorites.length > 0) {
+                            const tagsSection = document.createElement('div');
+                            tagsSection.className = 'favorites-subsection';
+                            tagsSection.innerHTML = `
+                                <div class="subsection-content">
+                                    <!-- Tag favorites will be added here -->
+                                </div>
+                            `;
+                            favoritesContent.appendChild(tagsSection);
+                            
+                            const tagsContent = tagsSection.querySelector('.subsection-content');
+                            tagFavorites.forEach(favorite => {
+                                const button = document.createElement('button');
+                                button.className = 'favorite-button tag-favorite';
+                                button.innerHTML = `
+                                    <span class="favorite-text">${favorite.display}</span>
+                                    <span class="favorite-remove" onclick="event.stopPropagation(); removeTagFavorite('${favorite.tag_code}')">×</span>
+                                `;
+                                button.onclick = () => applyTagFavoriteFilter(favorite.tag_name, favorite.tag_hierarchy_path);
+                                tagsContent.appendChild(button);
+                            });
+                        }
                     } else {
                         favoritesContent.innerHTML = '<div class="error-text">Error loading favorites.</div>';
                     }
@@ -2232,7 +2448,9 @@
         // Apply favorite filter
         function applyFavoriteFilter(author, title) {
             // Add to active author-title pairs
-            const pairKey = `${author}|||${title}`;
+            // Handle empty/null/None titles properly
+            const cleanTitle = (title && !['null', 'None', ''].includes(title) && title.trim()) ? title : '';
+            const pairKey = `${author}|||${cleanTitle}`;
             activeAuthorTitlePairs.add(pairKey);
             
             // Update URL with the pair
@@ -2277,6 +2495,123 @@
                 window.location.href = url.toString();
             }
         }
+
+        // Apply tag favorite filter
+        function applyTagFavoriteFilter(tagName, tagHierarchyPath) {
+            // This function applies the tag filter using the tag name
+            console.log('Applying tag favorite filter:', tagName, tagHierarchyPath);
+            
+            // Add to active tag filters
+            activeTagFilters.add(tagName);
+            
+            // Update the tag hierarchy visual state
+            const toggle = document.querySelector(`[data-tag-name="${tagName}"]`);
+            if (toggle) {
+                toggle.classList.add('selected');
+                toggle.classList.remove('unselected');
+            }
+            
+            // Update URL with tag filter - APPEND instead of SET to combine with existing filters
+            const url = new URL(window.location);
+            url.searchParams.append('tag_filter', tagName);
+            url.searchParams.delete('p'); // Reset to first page
+            
+            // Update the selected filters display
+            updateSelectedFiltersDisplay();
+            
+            // Update the PS list with the new filter
+            updatePSList();
+            
+            // Use HTMX to update only the results table (no full page reload)
+            if (typeof htmx !== 'undefined' && htmx.ajax) {
+                const targetElement = document.getElementById('htmx-results-container');
+                if (targetElement) {
+                    // Update browser URL without reload
+                    window.history.pushState({}, '', url.toString());
+                    
+                    // Show loading indicator
+                    targetElement.innerHTML = '<div style="text-align: center; padding: 20px;"><p>Loading...</p></div>';
+                    
+                    // Make HTMX request for partial update
+                    htmx.ajax('GET', url.toString(), {
+                        target: '#htmx-results-container',
+                        swap: 'innerHTML',
+                        timeout: 10000,
+                        headers: {
+                            'HX-Request': 'true',
+                            'HX-Target': 'htmx-results-container',
+                            'X-CSRFToken': getCookie('csrftoken'),
+                            'Accept': 'text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8'
+                        },
+                        withCredentials: true
+                    });
+                } else {
+                    // Fallback to full page reload if HTMX container not found
+                    window.location.href = url.toString();
+                }
+            } else {
+                // Fallback to full page reload if HTMX not available
+                window.location.href = url.toString();
+            }
+        }
+
+        // Remove tag favorite
+        window.removeTagFavorite = function(tagCode) {
+            fetch('/admin/favorites/tag/remove/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ tag_code: tagCode })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    loadFavorites(); // Reload favorites
+                } else {
+                    console.error('Error removing tag favorite:', data.error);
+                    alert('Error removing tag favorite: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error removing tag favorite:', error);
+                alert('Error removing tag favorite');
+            });
+        };
+
+        // Add tag to favorites
+        window.addTagToFavorites = function(tagName, tagCode, tagHierarchyPath) {
+            fetch('/admin/favorites/tag/add/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ 
+                    tag_name: tagName,
+                    tag_code: tagCode,
+                    tag_hierarchy_path: tagHierarchyPath
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    loadFavorites(); // Reload favorites
+                } else {
+                    console.error('Error adding tag favorite:', data.error);
+                    alert('Error adding tag favorite: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error adding tag favorite:', error);
+                alert('Error adding tag favorite');
+            });
+        };
 
         // Perform search
         function performSearch() {
@@ -2529,5 +2864,11 @@ function toggleDateRangeSection() {
         }
     }
 } 
+
+
+
+
+
+
 
 

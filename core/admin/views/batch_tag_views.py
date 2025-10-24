@@ -1162,11 +1162,10 @@ def batch_tag_remove_view(request):
 
 @staff_member_required
 def batch_tag_tokenize_view(request):
-    """Tokenize view for fetching Greek forms from uniqueTokens database"""
+    """Tokenize view using Morpheus morphological analysis engine"""
     from django.http import JsonResponse
+    from core.services.morpheus_service import MorpheusService
     import json
-    import subprocess
-    import os
     
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'Invalid request method'}, status=405)
@@ -1178,96 +1177,28 @@ def batch_tag_tokenize_view(request):
         if not lemma:
             return JsonResponse({'success': False, 'error': 'No lemma provided'})
         
-        # Get the path to the greek_forms_project directory
-        script_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'greek_forms_project')
+        # Use Morpheus service for Greek morphological analysis
+        morpheus_service = MorpheusService()
+        result = morpheus_service.analyze_greek_lemma(lemma)
         
-        # Run the search command using the virtual environment's Python
-        venv_python = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'venv', 'bin', 'python3')
-        cmd = [venv_python, 'run_unique_tokens_utils.py', 'search', lemma]
-        
-        try:
-            # Run the command and capture output
-            result = subprocess.run(
-                cmd, 
-                cwd=script_dir, 
-                capture_output=True, 
-                text=True, 
-                timeout=30
-            )
-            
-            if result.returncode == 0:
-                # Parse the output to extract tokens
-                output_lines = result.stdout.strip().split('\n')
-                tokens = []
-                
-                # Look for the "Attested forms:" section
-                in_forms_section = False
-                for line in output_lines:
-                    line = line.strip()
-                    if line == 'Attested forms:':
-                        in_forms_section = True
-                        continue
-                    elif in_forms_section and line.startswith('Lemma:'):
-                        # We've reached the next lemma, stop parsing
-                        break
-                    elif in_forms_section and line and not line.startswith('Number of attested forms:'):
-                        # Extract the form from lines like "  1. λόγος"
-                        if '.' in line:
-                            form = line.split('.', 1)[1].strip()
-                            if form:
-                                tokens.append(form)
-                
-                if tokens:
-                    # Remove duplicates case-insensitively, preferring lowercase versions
-                    token_dict = {}
-                    for token in tokens:
-                        token_lower = token.lower()
-                        # Prefer lowercase version if available, otherwise keep the first occurrence
-                        if token_lower not in token_dict or token == token_lower:
-                            token_dict[token_lower] = token
-                    
-                    # Convert to list, maintaining original order but with deduplication
-                    final_tokens = []
-                    seen_lower = set()
-                    for token in tokens:
-                        token_lower = token.lower()
-                        if token_lower not in seen_lower:
-                            final_tokens.append(token_dict[token_lower])
-                            seen_lower.add(token_lower)
-                    
-                    return JsonResponse({
-                        'success': True, 
-                        'tokens': final_tokens,
-                        'count': len(final_tokens),
-                        'original_count': len(tokens)
-                    })
-                else:
-                    return JsonResponse({
-                        'success': False, 
-                        'error': f'No attested forms found for lemma "{lemma}"'
-                    })
-            else:
-                error_msg = result.stderr.strip() if result.stderr else 'Unknown error'
-                return JsonResponse({
-                    'success': False, 
-                    'error': f'Error running tokenize command: {error_msg}'
-                })
-                
-        except subprocess.TimeoutExpired:
+        if result['success']:
             return JsonResponse({
-                'success': False, 
-                'error': 'Command timed out. Please try again.'
+                'success': True,
+                'tokens': result['forms'],
+                'count': result['count'],
+                'disambiguation': result['disambiguation'],
+                'analysis': result['analysis']
             })
-        except Exception as e:
+        else:
             return JsonResponse({
-                'success': False, 
-                'error': f'Error executing command: {str(e)}'
+                'success': False,
+                'error': result.get('error', 'Morpheus analysis failed')
             })
             
     except json.JSONDecodeError:
         return JsonResponse({'success': False, 'error': 'Invalid JSON data'}, status=400)
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+        return JsonResponse({'success': False, 'error': f'Unexpected error: {str(e)}'}, status=500)
 
 
 @staff_member_required
@@ -1303,25 +1234,38 @@ def batch_tag_progress_view(request, operation_id):
 
 @staff_member_required
 def batch_tag_progress_stream_view(request, operation_id):
-    """Server-Sent Events stream for batch progress.
-    Emits one event per 100000-PS chunk (or when progress changes) and on completion/error.
+    """Server-Sent Events stream for persistent batch progress tracking.
+    Provides real-time updates with heartbeat and connection management.
     """
     from django.http import StreamingHttpResponse
     from django.utils.timezone import now
     import time
+    import json
 
     batch_tag_service = BatchTagService()
 
     def event_stream():
         last_percentage_sent = None
         last_current_sent = None
+        last_message_sent = None
         start_time = time.time()
-        timeout_seconds = 60 * 15  # 15 minutes safety timeout
+        timeout_seconds = 60 * 30  # 30 minutes safety timeout
+        heartbeat_interval = 5  # Send heartbeat every 5 seconds
+        last_heartbeat = start_time
 
-        # Send initial heartbeat to open the stream
-        yield "retry: 2000\n\n"
+        # Send initial connection event
+        yield f"event: connected\n"
+        yield f"data: {json.dumps({'operation_id': operation_id, 'timestamp': time.time()})}\n\n"
 
         while True:
+            current_time = time.time()
+            
+            # Check for timeout
+            if current_time - start_time > timeout_seconds:
+                yield f"event: timeout\n"
+                yield f"data: {json.dumps({'error': 'Connection timeout', 'timestamp': current_time})}\n\n"
+                break
+
             progress = batch_tag_service._get_progress(operation_id)
             status = progress.get('status', 'not_started')
             current = int(progress.get('current', 0) or 0)
@@ -1329,13 +1273,11 @@ def batch_tag_progress_stream_view(request, operation_id):
             percentage = int(progress.get('percentage', 0) or 0)
             message = progress.get('message', '')
 
-            # Emit only when percentage or current advanced enough
+            # Emit progress updates when values change
             should_emit = False
-
-            # Emit whenever percentage or segment index changes
-            if last_percentage_sent is None or percentage != last_percentage_sent:
-                should_emit = True
-            elif last_current_sent is None or current != last_current_sent:
+            if (last_percentage_sent is None or percentage != last_percentage_sent or
+                last_current_sent is None or current != last_current_sent or
+                last_message_sent is None or message != last_message_sent):
                 should_emit = True
 
             if should_emit:
@@ -1347,31 +1289,29 @@ def batch_tag_progress_stream_view(request, operation_id):
                     'message': message,
                     'timestamp': progress.get('timestamp', time.time()),
                 }
-                import json as _json
-                yield f"event: progress\n".encode('utf-8')
-                yield f"data: {_json.dumps(payload)}\n\n".encode('utf-8')
+                yield f"event: progress\n"
+                yield f"data: {json.dumps(payload)}\n\n"
                 last_percentage_sent = percentage
                 last_current_sent = current
+                last_message_sent = message
 
-            if status in ('completed', 'error'):
+            # Send heartbeat to keep connection alive
+            if current_time - last_heartbeat >= heartbeat_interval:
+                yield f"event: heartbeat\n"
+                yield f"data: {json.dumps({'timestamp': current_time})}\n\n"
+                last_heartbeat = current_time
+
+            if status in ('completed', 'error', 'cancelled'):
                 # Final event
-                import json as _json
-                yield f"event: {status}\n".encode('utf-8')
-                yield f"data: {_json.dumps(progress)}\n\n".encode('utf-8')
+                yield f"event: {status}\n"
+                yield f"data: {json.dumps(progress)}\n\n"
                 break
 
-            if (time.time() - start_time) > timeout_seconds:
-                # Timeout event to force client to reconnect/stop
-                import json as _json
-                timeout_payload = {**progress, 'status': 'timeout'}
-                yield f"event: timeout\n".encode('utf-8')
-                yield f"data: {_json.dumps(timeout_payload)}\n\n".encode('utf-8')
-                break
-
-            time.sleep(1.0)
+            time.sleep(0.5)  # Check every 500ms for more responsive updates
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
     response['Cache-Control'] = 'no-cache'
+    response['Connection'] = 'keep-alive'
     response['X-Accel-Buffering'] = 'no'  # For proxies like Nginx
     return response
 
@@ -1493,9 +1433,14 @@ def _execute_multiple_batch_operation(batch_actions, operation_id, user, batch_t
         per_action_ps_id_lists = []
         # Emit a starting progress so UI won't sit at 0%
         try:
-            batch_tag_service._update_progress(operation_id, 0, 1, 'processing', 'Collecting FTS candidates...')
+            batch_tag_service._update_progress(operation_id, 0, 1, 'processing', 'Starting batch operation...')
         except Exception:
             pass
+        
+        # Phase 1: FTS Prefiltering with detailed progress
+        total_actions = len(batch_actions)
+        fts_progress_interval = max(1, total_actions // 10)  # Update every 10% of actions
+        
         for i, action in enumerate(batch_actions):
             if batch_tag_service.is_cancellation_requested(operation_id):
                 batch_tag_service._update_progress(operation_id, 0, 1, 'cancelled', 'Operation cancelled by user')
@@ -1526,9 +1471,17 @@ def _execute_multiple_batch_operation(batch_actions, operation_id, user, batch_t
                         logger.info(f"Action {i+1}: FTS returned {len(fts_ids)} ids for match='{match[:64]}...'")
                     except Exception:
                         pass
-                    # Early progress update: FTS candidates collected
+                    # FTS prefiltering progress update
                     try:
-                        batch_tag_service._update_progress(operation_id, 0, max(1, len(fts_ids)), 'processing', f'Collected {len(fts_ids)} FTS candidates for action {i+1}')
+                        fts_progress = i + 1
+                        fts_percentage = int((fts_progress / total_actions) * 100)
+                        batch_tag_service._update_progress(
+                            operation_id, 
+                            fts_progress, 
+                            total_actions, 
+                            'processing', 
+                            f'FTS Prefiltering: {fts_progress}/{total_actions} actions ({fts_percentage}%) - Found {len(fts_ids)} candidates for action {i+1}'
+                        )
                     except Exception:
                         pass
                     if fts_ids:
@@ -1667,7 +1620,63 @@ def _execute_multiple_batch_operation(batch_actions, operation_id, user, batch_t
                     # Build new annotations in-memory and bulk create per chunk
                     annotation_model = batch_tag_service._get_annotation_model('ps')
                     new_annotations = []
+                    snippet_batch = {}  # Collect unique snippets for batch Morpheus analysis
+                    
+                    # PRE-COMPUTE morphological data for all unique snippets BEFORE creating annotations
+                    morpheus_cache = {}  # Cache morphological data per snippet
+                    
+                    # Determine language from text_filters (PS Text Filter selection)
+                    text_filters = action.get('text_filters', [])
+                    language = 'greek'  # Default to Greek
+                    if text_filters:
+                        # Check if any filter indicates Latin
+                        for filter_name in text_filters:
+                            if filter_name.lower() in ['latin', 'lat']:
+                                language = 'latin'
+                                break
+                    
+                    # First pass: collect all unique snippets
+                    unique_snippets_in_chunk = set()
+                    for ps in ps_chunk:
+                        if not ps.content_text:
+                            continue
+                        if ps.id in processed_ps_ids:
+                            continue
+                        for tag in tags:
+                            if not snippets:
+                                continue
+                            for snippet in snippets:
+                                positions = batch_tag_service._find_whole_word_positions(ps.content_text or '', snippet, False)
+                                for start_pos, end_pos in positions:
+                                    snippet_text = (ps.content_text or '')[start_pos:end_pos]
+                                    unique_snippets_in_chunk.add(snippet_text)
+                    
+                    # Analyze all unique snippets with Morpheus ONCE
+                    if unique_snippets_in_chunk:
+                        try:
+                            from core.services.morpheus_service import MorpheusService
+                            morpheus_service = MorpheusService()
+                            
+                            for snippet_text in unique_snippets_in_chunk:
+                                try:
+                                    ambiguity_text = None
+                                    if language == 'latin':
+                                        morpheus_result = morpheus_service._run_morpheus_analysis(snippet_text, language='latin')
+                                        if morpheus_result:
+                                            _, analysis = morpheus_service._parse_morpheus_output(morpheus_result, language='latin')
+                                            ambiguity_text = morpheus_service._format_morphological_analysis(analysis, language='latin')
+                                    else:
+                                        form_result = morpheus_service.analyze_greek_form(snippet_text)
+                                        if form_result['success']:
+                                            ambiguity_text = form_result.get('formatted_morphology', '')
+                                    morpheus_cache[snippet_text] = ambiguity_text
+                                except Exception as e:
+                                    logger.warning(f"Morpheus analysis failed for snippet '{snippet_text}': {str(e)}")
+                                    morpheus_cache[snippet_text] = None
+                        except Exception as e:
+                            logger.warning(f"Batch Morpheus pre-analysis failed: {str(e)}")
 
+                    # Second pass: create annotations WITH morphological data
                     for ps in ps_chunk:
                         if not ps.content_text:
                             continue
@@ -1696,7 +1705,12 @@ def _execute_multiple_batch_operation(batch_actions, operation_id, user, batch_t
                                     if (start_pos, end_pos) in existing_set:
                                         skipped_count += 1
                                         continue
-                                    new_annotations.append(annotation_model(
+                                    # Get snippet text and its morphological data from cache
+                                    snippet_text = (ps.content_text or '')[start_pos:end_pos]
+                                    ambi_lemma_value = morpheus_cache.get(snippet_text, None)
+                                    
+                                    # Create annotation WITH morphological data
+                                    annotation = annotation_model(
                                         source_type='ps',
                                         source_id=ps.id,
                                         source_name=ps.name,
@@ -1705,13 +1719,19 @@ def _execute_multiple_batch_operation(batch_actions, operation_id, user, batch_t
                                         target_name=tag.name,
                                         start_offset=start_pos,
                                         end_offset=end_pos,
-                                        snippet=(ps.content_text or '')[start_pos:end_pos],
+                                        snippet=snippet_text,
                                         annotation_type='Auto',
-                                        created_by=user
-                                    ))
+                                        created_by=user,
+                                        # Set morphological data directly
+                                        morphological_analysis=None,
+                                        ambi_lemma=ambi_lemma_value,
+                                        disambiguated_lemma=None
+                                    )
+                                    new_annotations.append(annotation)
                                     existing_set.add((start_pos, end_pos))
                                     annotations_added += 1
 
+                    # Bulk create annotations WITH morphological data
                     if new_annotations:
                         annotation_model.objects.bulk_create(new_annotations, batch_size=5000)
 
@@ -2120,6 +2140,93 @@ def _handle_selected_actions(request, data, selected_actions, selected_tags):
                             annotations_skipped += 1
                             continue
                         
+                        # Extract Morpheus data from action if available
+                        morpheus_data = action.get('morpheus_data')
+                        ambiguity_text = None
+                        disambiguated_lemma = None
+                        morphological_analysis = None
+                        
+                        if morpheus_data:
+                            # Get formatted disambiguation data for this snippet
+                            formatted_disambiguation = morpheus_data.get('formatted_disambiguation', {})
+                            if snippet in formatted_disambiguation:
+                                formatted_lemmas = formatted_disambiguation[snippet]
+                                if formatted_lemmas and '|' in formatted_lemmas:
+                                    # Multiple lemmas - store as pipe-separated string
+                                    ambiguity_text = formatted_lemmas
+                                elif formatted_lemmas:
+                                    # Single lemma - no ambiguity
+                                    disambiguated_lemma = formatted_lemmas
+                            else:
+                                # Fallback to raw disambiguation data - format it properly
+                                disambiguation = morpheus_data.get('disambiguation', {})
+                                if snippet in disambiguation:
+                                    possible_lemmas = disambiguation[snippet]
+                                    if len(possible_lemmas) > 1:
+                                        # Multiple lemmas - store as pipe-separated string
+                                        ambiguity_text = ' | '.join(possible_lemmas)
+                                    elif possible_lemmas:
+                                        # Single lemma - no ambiguity
+                                        disambiguated_lemma = possible_lemmas[0]
+                            
+                            # Get formatted morphological analysis for this snippet
+                            formatted_morphology = morpheus_data.get('formatted_morphology', {})
+                            if snippet in formatted_morphology:
+                                morphological_analysis = formatted_morphology[snippet]
+                            else:
+                                # Fallback to raw analysis data - format it properly
+                                analysis = morpheus_data.get('analysis', {})
+                                if snippet in analysis:
+                                    # Use the Morpheus service's formatting method for Unicode conversion
+                                    from core.services.morpheus_service import MorpheusService
+                                    morpheus_service = MorpheusService()
+                                    morphological_analysis = morpheus_service._format_morphological_analysis(analysis[snippet])
+                        else:
+                            # No Morpheus data provided - analyze the snippet directly
+                            try:
+                                from core.services.morpheus_service import MorpheusService
+                                morpheus_service = MorpheusService()
+                                # Determine language and use appropriate analysis method
+                                # For now, assume Greek unless we have a way to detect Latin
+                                if any(char in snippet for char in 'aeiouAEIOU') and len(snippet) > 2:
+                                    # Simple heuristic: if it looks like Latin, try Latin analysis
+                                    form_result = morpheus_service.analyze_latin_lemma(snippet)
+                                    if not form_result['success']:
+                                        # Fallback to Greek analysis
+                                        form_result = morpheus_service.analyze_greek_form(snippet)
+                                else:
+                                    form_result = morpheus_service.analyze_greek_form(snippet)
+                                
+                                if form_result['success']:
+                                    # Extract morphological analysis and format as pipe-separated string
+                                    if form_result.get('formatted_morphology'):
+                                        # Use pre-formatted morphology if available (from Latin analysis)
+                                        morphological_analysis = form_result['formatted_morphology']
+                                    elif form_result.get('analysis'):
+                                        # Use the Morpheus service's formatting method for Unicode conversion
+                                        morphological_analysis = morpheus_service._format_morphological_analysis(form_result['analysis'])
+                                    
+                                    # Extract disambiguation data
+                                    if form_result.get('formatted_disambiguation') and snippet in form_result['formatted_disambiguation']:
+                                        # Use pre-formatted disambiguation if available (from Latin analysis)
+                                        ambiguity_text = form_result['formatted_disambiguation'][snippet]
+                                    elif form_result.get('disambiguation') and snippet in form_result['disambiguation']:
+                                        # Process disambiguation data
+                                        possible_lemmas = form_result['disambiguation'][snippet]
+                                        if len(possible_lemmas) > 1:
+                                            # Multiple lemmas - store as pipe-separated string
+                                            ambiguity_text = ' | '.join(possible_lemmas)
+                                        else:
+                                            # Single lemma - no ambiguity
+                                            disambiguated_lemma = possible_lemmas[0] if possible_lemmas else None
+                                    
+                                    # If no ambiguity but we have forms, set disambiguated_lemma to the lemma
+                                    if not ambiguity_text and not disambiguated_lemma and form_result.get('forms'):
+                                        # For Latin analysis, the lemma is usually the first form or we can use the original snippet
+                                        disambiguated_lemma = snippet
+                            except Exception as e:
+                                logger.warning(f"Failed to analyze snippet '{snippet}' with Morpheus: {e}")
+                        
                         # Create new annotation
                         UnifiedAnnotation.objects.create(
                             source_type='ps',
@@ -2132,7 +2239,11 @@ def _handle_selected_actions(request, data, selected_actions, selected_tags):
                             target_name=tag.name,
                             snippet=snippet,
                             annotation_type='Manual',
-                            created_by=request.user
+                            created_by=request.user,
+                            # Morpheus disambiguation fields (populated from Morpheus analysis)
+                            ambi_lemma=ambiguity_text,
+                            disambiguated_lemma=disambiguated_lemma,
+                            morphological_analysis=morphological_analysis
                         )
                         annotations_created += 1
                         

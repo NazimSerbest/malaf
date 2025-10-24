@@ -864,7 +864,7 @@ class UnifiedAnnotation(models.Model):
         ('ps', 'PS Record'),
         ('qu', 'QU Record'),
         ('tag', 'Tag'),
-    ], help_text="Type of the source record")
+    ], default='ps', help_text="Type of the source record")
     source_id = models.PositiveIntegerField(null=True, help_text="ID of the source record")
     source_name = models.CharField(max_length=500, null=True, blank=True, help_text="Name of the source record")
     
@@ -874,7 +874,7 @@ class UnifiedAnnotation(models.Model):
         ('ps', 'PS Record'),
         ('qu', 'QU Record'),
         ('tag_relationship', 'Tag Relationship')
-    ])
+    ], default='tag')
     target_id = models.PositiveIntegerField(null=True, help_text="ID of the target record")
     target_name = models.CharField(max_length=500, null=True, help_text="Name of the target record")
     
@@ -888,6 +888,59 @@ class UnifiedAnnotation(models.Model):
         ('Auto', 'Auto')
     ], default='Manual', help_text="How the annotation was created: Manual (user interface), Semi-Auto (single batch), Auto (multi-batch)")
     confidence = models.FloatField(default=1.0, help_text="Annotation confidence score")
+    language = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        db_index=True,
+        help_text="Language of the source text (e.g., 'Greek', 'Latin', 'Arabic')"
+    )
+    
+    # Morpheus disambiguation fields
+    ambi_lemma = models.CharField(
+        max_length=1000,
+        blank=True, 
+        null=True, 
+        help_text="Pipe-separated list of possible lemmas for ambiguous tokens. Format: 'lemma1 | lemma2 | lemma3'"
+    )
+    disambiguated_lemma = models.CharField(
+        max_length=255, 
+        blank=True, 
+        null=True, 
+        help_text="The resolved lemma after disambiguation (manual or automatic)"
+    )
+    morphological_analysis = models.CharField(
+        max_length=1000,
+        blank=True, 
+        null=True, 
+        help_text="Pipe-separated morphological analysis from Morpheus. Format: 'POS: morphology1, morphology2 | POS2: morphology3'"
+    )
+    disambiguated_morphology = models.CharField(
+        max_length=1000,
+        blank=True,
+        null=True,
+        help_text="Disambiguated morphological analysis"
+    )
+    ambi_dependency = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Ambiguous dependency parse"
+    )
+    disambiguated_dependency = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Disambiguated dependency parse"
+    )
+    ambi_semantics = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Ambiguous semantic information"
+    )
+    disambiguated_semantics = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Disambiguated semantic information"
+    )
     
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
@@ -915,6 +968,11 @@ class UnifiedAnnotation(models.Model):
             Index(fields=["created_at"], name="unified_ann_created_idx"),
             # Composite to speed ps-tag lookups used in hxfilter
             Index(fields=["source_type", "target_type", "source_id", "start_offset"], name="ua_src_tgt_sid_start_idx"),
+            # User-based indexes for user profile queries
+            Index(fields=["created_by"], name="ua_created_by_idx"),
+            Index(fields=["updated_by"], name="ua_updated_by_idx"),
+            Index(fields=["created_by", "created_at"], name="ua_created_by_date_idx"),
+            Index(fields=["updated_by", "updated_at"], name="ua_updated_by_date_idx"),
         ]
         constraints = [
             # Ensure valid offsets
@@ -1166,4 +1224,269 @@ class ImportLog(models.Model):
     
     def __str__(self):
         return f"{self.import_session.import_id} - Row {self.row_number}: {self.get_action_type_display()}"
+
+
+class UserFavorite(models.Model):
+    """User-specific favorites for both texts (author-title pairs) and tags with hybrid cache+DB storage"""
+    
+    FAVORITE_TYPE_CHOICES = [
+        ('text', 'Text'),
+        ('tag', 'Tag'),
+    ]
+    
+    user = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.CASCADE,
+        db_index=True,
+        help_text="User who owns this favorite"
+    )
+    favorite_type = models.CharField(
+        max_length=10,
+        choices=FAVORITE_TYPE_CHOICES,
+        default='text',
+        db_index=True,
+        help_text="Type of favorite: text or tag"
+    )
+    
+    # Text favorites fields (for author-title pairs)
+    author = models.CharField(
+        max_length=255,
+        verbose_name="Author",
+        blank=True,
+        null=True,
+        help_text="Author of the work (for text favorites)"
+    )
+    title = models.CharField(
+        max_length=255,
+        verbose_name="Title", 
+        blank=True,
+        null=True,
+        help_text="Title of the work (for text favorites)"
+    )
+    
+    # Tag favorites fields (for tag hierarchy items)
+    tag_name = models.CharField(
+        max_length=255,
+        verbose_name="Tag Name",
+        blank=True,
+        null=True,
+        help_text="Name of the tag (for tag favorites)"
+    )
+    tag_code = models.CharField(
+        max_length=255,
+        verbose_name="Tag Code",
+        blank=True,
+        null=True,
+        help_text="Code of the tag (for tag favorites)"
+    )
+    tag_hierarchy_path = models.TextField(
+        verbose_name="Tag Hierarchy Path",
+        blank=True,
+        null=True,
+        help_text="Full hierarchy path for the tag (for tag favorites)"
+    )
+    
+    # Common fields
+    display_name = models.CharField(
+        max_length=512,
+        verbose_name="Display Name",
+        help_text="Formatted display name for the favorite"
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        db_index=True,
+        help_text="When this favorite was created"
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        help_text="When this favorite was last updated"
+    )
+    
+    class Meta:
+        verbose_name = "User Favorite"
+        verbose_name_plural = "User Favorites"
+        ordering = ['user', 'favorite_type', 'display_name']
+        # Ensure unique favorites per user and type
+        constraints = [
+            # Unique text favorites (author-title pairs)
+            UniqueConstraint(
+                fields=['user', 'favorite_type', 'author', 'title'],
+                condition=models.Q(favorite_type='text'),
+                name='unique_user_text_favorite'
+            ),
+            # Unique tag favorites (tag_code)
+            UniqueConstraint(
+                fields=['user', 'favorite_type', 'tag_code'],
+                condition=models.Q(favorite_type='tag'),
+                name='unique_user_tag_favorite'
+            ),
+        ]
+        indexes = [
+            Index(fields=['user'], name='user_favorite_user_idx'),
+            Index(fields=['favorite_type'], name='user_favorite_type_idx'),
+            Index(fields=['user', 'favorite_type'], name='user_favorite_user_type_idx'),
+            Index(fields=['author'], name='user_favorite_author_idx'),
+            Index(fields=['title'], name='user_favorite_title_idx'),
+            Index(fields=['tag_name'], name='user_favorite_tag_name_idx'),
+            Index(fields=['tag_code'], name='user_favorite_tag_code_idx'),
+            Index(fields=['created_at'], name='user_favorite_created_idx'),
+        ]
+    
+    def save(self, *args, **kwargs):
+        """Auto-generate display_name when saving"""
+        if not self.display_name:
+            if self.favorite_type == 'text':
+                self.display_name = f"{self.author} - {self.title}"
+            elif self.favorite_type == 'tag':
+                self.display_name = self.tag_name or self.tag_code or 'Unknown Tag'
+        super().save(*args, **kwargs)
+    
+    def __str__(self):
+        return f"{self.user.username}: {self.display_name} ({self.get_favorite_type_display()})"
+    
+    @classmethod
+    def get_user_favorites_list(cls, user, favorite_type=None):
+        """Get user's favorites as a list of dicts (compatible with existing API)"""
+        queryset = cls.objects.filter(user=user)
+        if favorite_type:
+            queryset = queryset.filter(favorite_type=favorite_type)
+        
+        favorites = queryset.order_by('favorite_type', 'display_name')
+        result = []
+        
+        for fav in favorites:
+            if fav.favorite_type == 'text':
+                result.append({
+                    'type': 'text',
+                    'author': fav.author,
+                    'title': fav.title,
+                    'display': fav.display_name
+                })
+            elif fav.favorite_type == 'tag':
+                result.append({
+                    'type': 'tag',
+                    'tag_name': fav.tag_name,
+                    'tag_code': fav.tag_code,
+                    'tag_hierarchy_path': fav.tag_hierarchy_path,
+                    'display': fav.display_name
+                })
+        
+        return result
+    
+    @classmethod
+    def get_user_text_favorites_list(cls, user):
+        """Get user's text favorites as a list of dicts (backward compatibility)"""
+        return cls.get_user_favorites_list(user, favorite_type='text')
+    
+    @classmethod
+    def get_user_tag_favorites_list(cls, user):
+        """Get user's tag favorites as a list of dicts"""
+        return cls.get_user_favorites_list(user, favorite_type='tag')
+    
+    @classmethod
+    def sync_to_cache(cls, user):
+        """Sync user's favorites from database to cache"""
+        from django.core.cache import cache
+        cache_key = f'user_favorites_{user.id}'
+        favorites_list = cls.get_user_favorites_list(user)
+        cache.set(cache_key, favorites_list, 86400)  # 24 hour timeout
+        return favorites_list
+    
+    @classmethod
+    def sync_from_cache(cls, user):
+        """Sync user's favorites from cache to database"""
+        from django.core.cache import cache
+        cache_key = f'user_favorites_{user.id}'
+        cached_favorites = cache.get(cache_key, [])
+        
+        # Clear existing favorites for this user
+        cls.objects.filter(user=user).delete()
+        
+        # Add favorites from cache
+        for fav_data in cached_favorites:
+            if fav_data.get('type') == 'text':
+                cls.objects.create(
+                    user=user,
+                    favorite_type='text',
+                    author=fav_data['author'],
+                    title=fav_data['title'],
+                    display_name=fav_data.get('display', f"{fav_data['author']} - {fav_data['title']}")
+                )
+            elif fav_data.get('type') == 'tag':
+                cls.objects.create(
+                    user=user,
+                    favorite_type='tag',
+                    tag_name=fav_data.get('tag_name'),
+                    tag_code=fav_data.get('tag_code'),
+                    tag_hierarchy_path=fav_data.get('tag_hierarchy_path'),
+                    display_name=fav_data.get('display', fav_data.get('tag_name', 'Unknown Tag'))
+                )
+        
+        return len(cached_favorites)
+
+
+class UserProfile(models.Model):
+    """User profile with permissions for disambiguator and annotator access"""
+    
+    user = models.OneToOneField(
+        get_user_model(),
+        on_delete=models.CASCADE,
+        related_name='profile',
+        help_text='Associated user account'
+    )
+    can_access_disambiguator = models.BooleanField(
+        default=False,
+        help_text='Allow access to the Disambiguator tool'
+    )
+    disambiguator_languages = models.JSONField(
+        default=list,
+        help_text="List of languages the user can disambiguate (e.g., ['greek', 'latin', 'arabic'])"
+    )
+    annotator_languages = models.JSONField(
+        default=list,
+        help_text="List of languages the user can annotate/access in PS records (e.g., ['greek', 'latin', 'arabic'])"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = 'User Profile'
+        verbose_name_plural = 'User Profiles'
+        ordering = ['user__username']
+        indexes = [
+            models.Index(fields=['user'], name='user_profile_user_idx'),
+            models.Index(fields=['can_access_disambiguator'], name='user_profile_disambiguator_idx'),
+            models.Index(fields=['created_at'], name='user_profile_created_idx'),
+            models.Index(fields=['updated_at'], name='user_profile_updated_idx'),
+            models.Index(fields=['user', 'can_access_disambiguator'], name='user_profile_user_dis_idx'),
+        ]
+    
+    def __str__(self):
+        return f"{self.user.username} Profile"
+    
+    @classmethod
+    def get_user_annotator_languages(cls, user):
+        """Get the languages a user can annotate/access"""
+        if user.is_superuser:
+            return None  # Superusers can access all languages
+        
+        try:
+            profile = user.profile
+            return profile.annotator_languages if profile.annotator_languages else []
+        except cls.DoesNotExist:
+            return []
+    
+    @classmethod
+    def get_user_disambiguator_languages(cls, user):
+        """Get the languages a user can disambiguate"""
+        if user.is_superuser:
+            return None  # Superusers can access all languages
+        
+        try:
+            profile = user.profile
+            if not profile.can_access_disambiguator:
+                return []
+            return profile.disambiguator_languages if profile.disambiguator_languages else []
+        except cls.DoesNotExist:
+            return []
 

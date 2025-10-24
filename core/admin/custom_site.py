@@ -49,6 +49,30 @@ from .views.batch_tag_views import (
     batch_tag_redo_view,
     batch_tag_stop_view,
 )
+from .views.morpheus_tokenize_views import (
+    morpheus_greek_tokenize_view,
+    morpheus_latin_tokenize_view,
+    morpheus_status_view,
+)
+from .views.disambiguation_views import (
+    get_ambiguous_annotations_view,
+    disambiguate_annotation_view,
+    batch_disambiguate_view,
+    disambiguation_stats_view,
+)
+from .views.user_profile_views import (
+    user_profile_view,
+    update_user_profile,
+    user_annotations_api,
+    invalidate_user_cache,
+)
+from .views.disambiguator_views import (
+    disambiguator_view,
+    disambiguator_api,
+    update_annotation,
+    ps_preview_api,
+    tag_preview_api,
+)
 from .views.hyperlink_views import (
     hyperlink_options_view,
     detect_broken_hyperlinks_view,
@@ -83,16 +107,22 @@ class CustomAdminSite(admin.AdminSite):
     def register_models(self):
         """Register all models with their admin classes"""
         # Import models and admin classes here to avoid circular imports
-        from core.models import PS, PS2, Tag, QU, ImportExportLog, BatchTagLog, BatchTagCommandLog, BatchTagUndoLog
+        from core.models import PS, PS2, Tag, QU, ImportExportLog, BatchTagLog, BatchTagCommandLog, BatchTagUndoLog, UserFavorite, UserProfile
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.admin import UserAdmin
         from .ps.admin import PSAdmin
         from .ps2.admin import PS2Admin
         from .tag.admin import TagAdmin
         from .qu.admin import QUAdmin
         from .import_export.admin import ImportExportLogAdmin
         from .batch_tag.admin import BatchTagLogAdmin, BatchTagCommandLogAdmin, BatchTagUndoLogAdmin
+        from .favorites.admin import UserFavoriteAdmin
+        from .user_profile.admin import CustomUserAdmin, UserProfileAdmin
         # TagChangeLogAdmin removed - legacy functionality
 
         # Register models with custom admin site
+        User = get_user_model()
+        self.register(User, CustomUserAdmin)
         self.register(PS, PSAdmin)
         self.register(PS2, PS2Admin)
         self.register(Tag, TagAdmin)
@@ -101,6 +131,8 @@ class CustomAdminSite(admin.AdminSite):
         self.register(BatchTagLog, BatchTagLogAdmin)
         self.register(BatchTagCommandLog, BatchTagCommandLogAdmin)
         self.register(BatchTagUndoLog, BatchTagUndoLogAdmin)
+        self.register(UserFavorite, UserFavoriteAdmin)
+        self.register(UserProfile, UserProfileAdmin)
         # TagChangeLog registration removed - legacy functionality
     
     def index(self, request, extra_context=None):
@@ -275,6 +307,15 @@ class CustomAdminSite(admin.AdminSite):
             path('auto/remove-preview/', self.admin_view(batch_tag_remove_preview_view), name='auto_tag_remove_preview'),
             path('auto/remove/', self.admin_view(batch_tag_remove_view), name='auto_tag_remove'),
             path('auto/tokenize/', self.admin_view(batch_tag_tokenize_view), name='auto_tag_tokenize'),
+            path('auto/tokenize-greek/', self.admin_view(morpheus_greek_tokenize_view), name='auto_tag_tokenize_greek'),
+            path('auto/tokenize-latin/', self.admin_view(morpheus_latin_tokenize_view), name='auto_tag_tokenize_latin'),
+            path('auto/morpheus-status/', self.admin_view(morpheus_status_view), name='morpheus_status'),
+            
+            # Disambiguation URLs
+            path('disambiguation/ambiguous/', self.admin_view(get_ambiguous_annotations_view), name='get_ambiguous_annotations'),
+            path('disambiguation/disambiguate/', self.admin_view(disambiguate_annotation_view), name='disambiguate_annotation'),
+            path('disambiguation/batch-disambiguate/', self.admin_view(batch_disambiguate_view), name='batch_disambiguate'),
+            path('disambiguation/stats/', self.admin_view(disambiguation_stats_view), name='disambiguation_stats'),
             path('auto/progress/<str:operation_id>/', self.admin_view(batch_tag_progress_view), name='auto_tag_progress'),
             path('auto/progress-stream/<str:operation_id>/', self.admin_view(batch_tag_progress_stream_view), name='auto_tag_progress_stream'),
             path('auto/stop/', self.admin_view(batch_tag_stop_view), name='auto_tag_stop'),
@@ -291,6 +332,8 @@ class CustomAdminSite(admin.AdminSite):
             path('semi/remove-preview/', self.admin_view(batch_tag_remove_preview_view), name='semi_tag_remove_preview'),
             path('semi/remove/', self.admin_view(batch_tag_remove_view), name='semi_tag_remove'),
             path('semi/tokenize/', self.admin_view(batch_tag_tokenize_view), name='semi_tag_tokenize'),
+            path('semi/tokenize-greek/', self.admin_view(morpheus_greek_tokenize_view), name='semi_tag_tokenize_greek'),
+            path('semi/tokenize-latin/', self.admin_view(morpheus_latin_tokenize_view), name='semi_tag_tokenize_latin'),
             path('semi/progress/<str:operation_id>/', self.admin_view(batch_tag_progress_view), name='semi_tag_progress'),
             path('semi/progress-stream/<str:operation_id>/', self.admin_view(batch_tag_progress_stream_view), name='semi_tag_progress_stream'),
             path('semi/stop/', self.admin_view(batch_tag_stop_view), name='semi_tag_stop'),
@@ -310,8 +353,20 @@ class CustomAdminSite(admin.AdminSite):
             path('extract-hyperlinks/', self.admin_view(extract_hyperlinks_view), name='extract_hyperlinks'),
             path('fix-z-index/', self.admin_view(fix_z_index_view), name='fix_z_index'),
             
-            # Logout
-            path('logout/', self.admin_view(self.logout_view), name='logout'),
+            # User Profile URLs
+            path('user-profile/', self.admin_view(user_profile_view), name='user_profile'),
+            path('update-user-profile/', self.admin_view(update_user_profile), name='update_user_profile'),
+            path('invalidate-user-cache/', self.admin_view(invalidate_user_cache), name='invalidate_user_cache'),
+            path('user-annotations-api/', self.admin_view(user_annotations_api), name='user_annotations_api'),
+            
+            # Disambiguator URLs
+            path('disambiguator/', self.admin_view(disambiguator_view), name='disambiguator'),
+            path('disambiguator-api/', self.admin_view(disambiguator_api), name='disambiguator_api'),
+            path('disambiguator/update/<int:annotation_id>/', self.admin_view(update_annotation), name='update_annotation'),
+            path('disambiguator/ps-preview/<int:ps_id>/', self.admin_view(ps_preview_api), name='ps_preview_api'),
+            path('disambiguator/tag-preview/<int:tag_id>/', self.admin_view(tag_preview_api), name='tag_preview_api'),
+            
+            # Logout - handled by overriding logout method below
         ]
         
         # Filter out the catch-all pattern and place custom URLs before it
@@ -399,12 +454,19 @@ class CustomAdminSite(admin.AdminSite):
         from django.http import JsonResponse
         return JsonResponse({'success': False, 'error': 'Not implemented in modular version'})
 
-    def logout_view(self, request):
-        """Custom logout view"""
+    def logout(self, request, extra_context=None):
+        """Override logout to handle both GET and POST requests"""
         from django.contrib.auth import logout
         from django.shortcuts import redirect
+        from django.contrib import messages
         
+        # Always logout regardless of method
         logout(request)
+        
+        # Clear any existing messages
+        messages.info(request, 'You have been successfully logged out.')
+        
+        # Redirect to login page
         return redirect('admin:login')
 
     def perform_enhanced_interactive_import(self, update_choices, field_choices, append_options, request):

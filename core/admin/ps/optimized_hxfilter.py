@@ -73,7 +73,8 @@ class OptimizedHXFilter:
                 tag_filters=tag_filters,
                 author_title_pairs=author_title_pairs,
                 date_from=date_from,
-                date_to=date_to
+                date_to=date_to,
+                user=request.user
             )
             filter_time = time.time() - start_time
             
@@ -221,7 +222,7 @@ class OptimizedHXFilter:
                     color_lines = []
                     for rgb, objects in color_groups.items():
                         color_line = '<div class="color-line" style="margin-bottom: 4px;">' + ''.join(
-                            f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 2px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important;">{n["name"]}</a></span>' for n in objects
+                            f'<span class="hyperlink-span" style="color: {n["rgb"]} !important; font-weight: bold; text-decoration: underline; margin-right: 0px; display: inline; word-wrap: break-word; overflow-wrap: break-word; white-space: normal;"><a href="{n["url"]}" target="_blank" class="content-hyperlink linked-name-below" data-snippet="{n["snippet"]}" data-code="{n["code"]}" style="color: inherit !important; text-decoration: inherit !important; margin-left: 2px;">{n["name"]}</a></span>' for n in objects
                         ) + '</div>'
                         color_lines.append(color_line)
                     names_html = ''.join(color_lines)
@@ -275,9 +276,13 @@ class OptimizedHXFilter:
                                 else:
                                     html_parts.append(segment)
                             if btype == 'start':
-                                current.add(ua)
+                                # Only add if the instance has a primary key (is saved)
+                                if ua.pk is not None:
+                                    current.add(ua)
                             else:
-                                current.discard(ua)
+                                # Only discard if the instance has a primary key (is saved)
+                                if ua.pk is not None:
+                                    current.discard(ua)
                             last_pos = pos
                         if last_pos < len(text):
                             segment = escape(text[last_pos:])
@@ -326,10 +331,10 @@ class OptimizedHXFilter:
                 'name_filters': name_filters,
                 'tag_filters': tag_filters,
                 'author_title_pairs': author_title_pairs,
-                'current_page': int(page_number),
+                'current_page': int(page_number) if page_number and page_number != 'NaN' else 1,
                 'list_per_page': list_per_page,
                 'page_range': paginator.get_elided_page_range(
-                    number=int(page_number), 
+                    number=int(page_number) if page_number and page_number != 'NaN' else 1, 
                     on_each_side=2, 
                     on_ends=1
                 ),
@@ -395,9 +400,9 @@ class OptimizedHXFilter:
                 
                 unique_qs = (
                     PS.objects
-                    .exclude(lang__isnull=True).exclude(lang='')
-                    .exclude(author__isnull=True).exclude(author='')
-                    .exclude(title__isnull=True).exclude(title='')
+                    .filter(lang__isnull=False).exclude(lang='')
+                    .filter(author__isnull=False).exclude(author='')
+                    .filter(title__isnull=False).exclude(title='')
                     .values('lang', 'author', 'title', 'date', 'source')
                     .order_by(f'{sort_prefix}{sort_by}', 'lang', 'title', 'source')
                     .distinct()
@@ -405,6 +410,7 @@ class OptimizedHXFilter:
                 
                 # Safety cap
                 unique_rows = list(unique_qs[:5000])
+                logger.info(f"Found {len(unique_rows)} unique rows for empty filters")
                 cache.set(cache_key, unique_rows, 86400)  # 24 hours
             
             empty_context = {
@@ -428,6 +434,7 @@ class OptimizedHXFilter:
                 'current_sort': sort_by,
                 'current_order': sort_order,
             }
+            logger.info(f"Empty context created with {len(unique_rows)} unique rows")
             if hasattr(self.admin, 'admin_site') and self.admin.admin_site:
                 empty_context.update(self.admin.admin_site.each_context(request))
             

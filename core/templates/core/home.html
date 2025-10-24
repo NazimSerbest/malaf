@@ -10,66 +10,70 @@
             line-height: 1.6;
             margin: 0;
             padding: 0;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: white;
             min-height: 100vh;
         }
         .container {
             max-width: 1200px;
             margin: 0 auto;
             padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100vh;
         }
         .header {
             text-align: center;
-            color: white;
+            color: #333;
             margin-bottom: 40px;
         }
         .header h1 {
-            font-size: 3em;
+            font-size: 2.5em;
             margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            font-weight: 300;
         }
         .header p {
-            font-size: 1.2em;
-            opacity: 0.9;
+            font-size: 1em;
+            color: #666;
+        }
+        .stats-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 40px;
+            gap: 20px;
+        }
+        .stats-image {
+            width: 1000px;
+            height: 500px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin-bottom: 40px;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            max-width: 300px;
         }
         .stat-card {
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
             text-align: center;
-            transition: transform 0.3s ease;
-        }
-        .stat-card:hover {
-            transform: translateY(-5px);
         }
         .stat-number {
-            font-size: 3em;
-            font-weight: bold;
-            color: #667eea;
-            margin-bottom: 10px;
+            font-size: 1.8em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 6px;
         }
         .stat-label {
-            font-size: 1.2em;
+            font-size: 0.8em;
             color: #666;
             text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .total-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-        .total-card .stat-number {
-            color: white;
-        }
-        .total-card .stat-label {
-            color: rgba(255,255,255,0.9);
+            letter-spacing: 0.5px;
         }
         .actions {
             text-align: center;
@@ -77,19 +81,17 @@
         }
         .btn {
             display: inline-block;
-            padding: 15px 30px;
+            padding: 12px 24px;
             margin: 10px;
             background: #667eea;
             color: white;
             text-decoration: none;
-            border-radius: 5px;
-            font-size: 1.1em;
-            transition: background 0.3s ease;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 4px;
+            font-size: 1em;
+            transition: background 0.2s ease;
         }
         .btn:hover {
             background: #5a6fd8;
-            transform: translateY(-2px);
         }
         .btn-secondary {
             background: #6c757d;
@@ -97,96 +99,40 @@
         .btn-secondary:hover {
             background: #5a6268;
         }
-        .features {
-            background: white;
-            padding: 40px;
-            border-radius: 10px;
-            margin-top: 40px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .features h2 {
-            color: #333;
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        .feature-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-        }
-        .feature-item {
-            padding: 20px;
-            border-left: 4px solid #667eea;
-            background: #f8f9fa;
-            border-radius: 0 5px 5px 0;
-        }
-        .feature-item h3 {
-            color: #667eea;
-            margin-bottom: 10px;
-        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>🔍 Malaf</h1>
-            <p>Advanced Database Management System with Toggle Functionality</p>
+            <h1><img src="/static/admin/img/malaf.svg?v=7" alt="Malaf Logo" style="height: 60px; vertical-align: middle; margin-right: 15px;">Malaf</h1>
+            <p>Fast Annotation and Disambiguation Platform</p>
         </div>
 
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-number">{{ ps_count }}</div>
-                <div class="stat-label">PS Records</div>
+        <div class="stats-container">
+            <img src="/static/malaf/venezia-background.png" alt="Venezia Background" class="stats-image">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number">{{ greek_authors }}</div>
+                    <div class="stat-label">Greek Authors</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ latin_authors }}</div>
+                    <div class="stat-label">Latin Authors</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ disambiguated_annotations }}</div>
+                    <div class="stat-label">Disambiguated Annotations</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ ambiguous_annotations }}</div>
+                    <div class="stat-label">Ambiguous Annotations</div>
+                </div>
             </div>
-            <div class="stat-card">
-                <div class="stat-number">{{ tag_count }}</div>
-                <div class="stat-label">Tag Records</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number">{{ qu_count }}</div>
-                <div class="stat-label">Question Records</div>
-            </div>
-            <div class="stat-card total-card">
-                <div class="stat-number">{{ total_records }}</div>
-                <div class="stat-label">Total Records</div>
-            </div>
+            <img src="/static/malaf/Ramelli_1588_317.jpeg" alt="Ramelli 1588" class="stats-image">
         </div>
 
         <div class="actions">
-            <a href="/admin/" class="btn">🚀 Access Admin Interface</a>
-            <a href="/admin/core/ps/" class="btn btn-secondary">📊 View PS Data</a>
-            <a href="/admin/core/tag/" class="btn btn-secondary">🔗 View Tag Data</a>
-            <a href="/admin/core/qu/" class="btn btn-secondary">❓ View Question Data</a>
-        </div>
-
-        <div class="features">
-            <h2>✨ Key Features</h2>
-            <div class="feature-list">
-                <div class="feature-item">
-                    <h3>Toggle Functionality</h3>
-                    <p>Advanced toggle system for PS table columns with first items always visible and additional content hidden behind toggle buttons.</p>
-                </div>
-                <div class="feature-item">
-                    <h3>CSV Import</h3>
-                    <p>Automatic import from CSV files with management commands for easy data loading.</p>
-                </div>
-                <div class="feature-item">
-                    <h3>Hyperlink Support</h3>
-                    <p>URL fields in Tag table display as clickable links for easy navigation.</p>
-                </div>
-                <div class="feature-item">
-                    <h3>Advanced Filtering</h3>
-                    <p>Multiple filters and search capabilities across all tables for efficient data exploration.</p>
-                </div>
-                <div class="feature-item">
-                    <h3>Responsive Design</h3>
-                    <p>Modern, responsive interface that works well on desktop and mobile devices.</p>
-                </div>
-                <div class="feature-item">
-                    <h3>SQLite Database</h3>
-                    <p>Lightweight SQLite database with Django ORM for efficient data management.</p>
-                </div>
-            </div>
+            <a href="/admin/" class="btn">🏠 Malaf Home</a>
         </div>
     </div>
 </body>

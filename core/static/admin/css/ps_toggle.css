@@ -890,7 +890,7 @@
 }
 
 .linked-name-below {
-    margin-right: 8px;
+    margin-right: 1px;
     display: inline-block;
     font-size: 12px !important;
     font-weight: 500;
@@ -901,6 +901,16 @@
     transition: all 0.2s ease;
     width: auto;
     max-width: none;
+}
+
+/* Add left margin to hyperlink elements inside hyperlink spans */
+.hyperlink-span a.content-hyperlink.linked-name-below {
+    margin-left: 2px !important;
+}
+
+/* Override margin-right for content-hyperlink linked-name-below elements */
+a.content-hyperlink.linked-name-below {
+    margin-right: 1px !important;
 }
 
 .linked-name-below:hover {

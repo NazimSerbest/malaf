@@ -10,12 +10,13 @@ from django.http import HttpResponse
 from django.template.response import TemplateResponse
 from django.urls import path
 from django import forms
-from .models import PS, Tag, QU, ImportExportLog, BatchTagLog, BatchTagCommandLog
+from .models import PS, Tag, QU, ImportExportLog, BatchTagLog, BatchTagCommandLog, UserFavorite
 import re
 import csv
 import sys
 from core.views import tag_options_view, create_tag_view
 from core.admin.views.batch_tag_views import batch_tag_view, batch_tag_preview_view, batch_tag_remove_preview_view, batch_tag_remove_view, batch_tag_tokenize_view, batch_tag_multiple_batch_view, batch_tag_text_filters_view, batch_tag_undo_list_view, batch_tag_undo_view
+from core.admin.views.morpheus_tokenize_views import morpheus_greek_tokenize_view, morpheus_latin_tokenize_view, morpheus_status_view
 from django.core.paginator import Paginator
 from django.contrib.admin.views.main import ChangeList
 import json
@@ -2429,6 +2430,19 @@ class QUAdmin(AdminDynPaginationMixin, ExportMixin, admin.ModelAdmin):
     actions = ['export_selected_to_csv', 'export_selected_columns_to_csv']
     actions_on_top = True
     
+    # Permission methods - allow all staff members to access QU records
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_add_permission(self, request):
+        return request.user.is_staff
+    
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_staff
+    
     def get_urls(self):
         from django.urls import path
         urls = super().get_urls()
@@ -4056,11 +4070,51 @@ class BatchTagCommandLogAdmin(admin.ModelAdmin):
             from core.services.batch_tag_service import BatchTagService
             batch_service = BatchTagService()
             
+            # Generate Morpheus data for snippets if available
+            morpheus_data = None
+            if command_log.snippets:
+                try:
+                    from core.services.morpheus_service import MorpheusService
+                    morpheus_service = MorpheusService()
+                    
+                    # Generate Morpheus analysis for all unique snippets
+                    disambiguation_data = {}
+                    analysis_data = {}
+                    
+                    for snippet in command_log.snippets:
+                        if snippet:  # Skip empty snippets
+                            try:
+                                # Analyze the snippet with Morpheus
+                                result = morpheus_service.analyze_greek_form(snippet)
+                                if result['success']:
+                                    # Store disambiguation data
+                                    if result.get('disambiguation'):
+                                        disambiguation_data.update(result['disambiguation'])
+                                    
+                                    # Store analysis data
+                                    if result.get('analysis'):
+                                        analysis_data.update(result['analysis'])
+                                        
+                            except Exception as e:
+                                logger.warning(f"Failed to analyze snippet '{snippet}' with Morpheus: {e}")
+                    
+                    # Create morpheus_data structure
+                    if disambiguation_data or analysis_data:
+                        morpheus_data = {
+                            'disambiguation': disambiguation_data,
+                            'analysis': analysis_data
+                        }
+                        
+                except Exception as e:
+                    logger.warning(f"Failed to generate Morpheus data: {e}")
+            
             annotations_added, skipped_count = batch_service._add_annotations_to_record(
                 ps, 
                 tags, 
-                command_log.snippets, 
-                request.user
+                'ps',  # model_name
+                request.user,
+                command_log.snippets,
+                morpheus_data=morpheus_data
             )
             
             total_tags_added += annotations_added

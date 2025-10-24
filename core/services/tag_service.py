@@ -163,6 +163,7 @@ class TagService:
                 t.id: {
                     'id': t.id,
                     'name': t.name,
+                    'code': f'tag_{t.id:03d}_{t.name.replace(" ", "")}',
                     'rgb': t.rgb or '#666666',
                     'url': t.url,
                     'children': []
@@ -204,6 +205,7 @@ class TagService:
                     node_copy = {
                         'id': node['id'],
                         'name': node['name'],
+                        'code': node['code'],
                         'rgb': node['rgb'],
                         'url': node['url'],
                         'children': build_children(cid_int)
@@ -220,6 +222,7 @@ class TagService:
                 hierarchy.append({
                     'id': root['id'],
                     'name': root['name'],
+                    'code': root['code'],
                     'rgb': root['rgb'],
                     'url': root['url'],
                     'children': build_children(rid)

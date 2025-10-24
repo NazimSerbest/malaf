@@ -1,377 +1,94 @@
 {% extends "admin/base_site.html" %}
-{% load static %}
+{% load i18n admin_urls static %}
+
+{% block title %}PS Filter with Tags{% endblock %}
 
 {% block extrahead %}
     {{ block.super }}
-    <meta name="csrf-token" content="{{ csrf_token }}">
-    <!-- Hidden form for CSRF token -->
-    <form style="display: none;" id="csrf-form">
-        {% csrf_token %}
-    </form>
-    <!-- Alternative CSRF token in script tag -->
-    <script>
-        window.csrfToken = '{{ csrf_token }}';
-    </script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-    <script src="{% static 'admin/js/ps_column_resize.js' %}"></script>
-    <script src="{% static 'admin/js/ps_toggle.js' %}"></script>
-    <script src="{% static 'admin/js/tag_hierarchy_filter.js' %}?v=2.8"></script>
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_admin.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_toggle.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_hover_preview.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/annotation_editing.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/tag_hierarchy_filter.css' %}">
+    <script src="{% static 'admin/js/button_fix.js' %}"></script>
+    <script src="{% static 'admin/js/hyperlink_preview.js' %}"></script>
     <script src="{% static 'admin/js/ps_hover_preview.js' %}"></script>
-    <link rel="stylesheet" href="{% static 'admin/css/tag_hierarchy_filter.css' %}?v=2.0">
-    <link rel="stylesheet" href="{% static 'admin/css/ps_hover_preview.css' %}">
-    <link rel="stylesheet" href="{% static 'admin/css/ps_toggle.css' %}">
-    <link rel="stylesheet" href="{% static 'admin/css/changelists.css' %}">
-    <style>
-        /* Ensure proper margin-top for hxfilter page to prevent header overlap */
-        body.filters-active #content-main,
-        body.filters-active #content {
-            /* Use padding-top to avoid margin-collapsing with children */
-            margin-top: 0 !important;
-            padding-top: 0px !important;
-        }
+    <script src="{% static 'admin/js/tag_hierarchy_filter.js' %}"></script>
+    <script src="{% static 'admin/js/userfavorite_autocomplete.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module filtered" id="changelist">
+        <!-- Texts Filter Section -->
+        <div class="texts-filter-section" style="display: none;">
+            <div class="texts-filter-hierarchy">
+                <!-- This will be populated by JavaScript -->
+            </div>
+        </div>
         
-        /* Ensure paginator is visible and properly positioned */
-        body.filters-active .paginator {
-            margin-top: 20px !important;
-            padding-top: 0 !important;
-        }
-        
-        body.filters-active .filter-paginator {
-            margin-top: 20px !important;
-            padding-top: 0 !important;
-        }
-        
-        body.filters-active .main-paginator {
-            margin-top: 20px !important;
-            padding-top: 0 !important;
-        }
-        
-        
-        /* Ensure filter-paginator has proper spacing from header */
-        body.filters-active .filter-paginator {
-            margin-top: 20px !important;
-            margin-bottom: 0 !important;
-            padding-top: 0 !important;
-            padding-bottom: 0 !important;
-            line-height: 22px !important;
-            vertical-align: baseline !important;
-        }
-        
-        /* Ensure proper structure for slider functionality */
-        body.filters-active #content.content-main-with-slider {
-            margin-left: 275px !important;
-        }
-        /* If both classes end up present, still honor the slider offset */
-        body.filters-active #content.content-main-with-slider.content-main-without-slider {
-            margin-left: 275px !important;
-        }
-        
-        body.filters-active #content.content-main-without-slider {
-            margin-left: 0 !important;
-        }
-        
-        /* Ensure results table has no top padding */
-        .results {
-            padding-top: 0 !important;
-        }
-        
-        /* Ensure paginator elements are properly aligned */
-        .filter-paginator .paginator-link,
-        .filter-paginator .this-page,
-        .filter-paginator span {
-            vertical-align: baseline !important;
-            line-height: 22px !important;
-        }
-        
-        /* Ensure proper left padding for containers */
-        body.filters-active #content-main,
-        body.filters-active #content {
-            padding-left: 0 !important;
-        }
-        
-        /* Ensure paginator links maintain their styling */
-        .filter-paginator .paginator-link {
-            padding: 2px 6px !important;
-            background: #417690 !important;
-            text-decoration: none !important;
-            color: #fff !important;
-            font-size: 0.8125rem !important;
-            line-height: 22px !important;
-            border: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            display: inline-block !important;
-        }
-        
-        .filter-paginator .paginator-link:hover,
-        .filter-paginator .paginator-link:focus {
-            color: white !important;
-            background: #036 !important;
-        }
-        
-        .filter-paginator .this-page {
-            padding: 2px 6px !important;
-            font-weight: bold !important;
-            font-size: 0.8125rem !important;
-            line-height: 22px !important;
-            background: white !important;
-            color: #333 !important;
-            border: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            display: inline-block !important;
-            text-decoration: none !important;
-        }
-        
-        /* Results container spacing */
-        #htmx-results-container {
-            margin-top: 0 !important;
-        }
-        
-        /* Ensure proper spacing for the results container */
-        body.filters-active #htmx-results-container {
-            margin-top: 0 !important;
-            margin-bottom: 20px !important;
-        }
-    </style>
+        <div class="results">
+            <div id="htmx-results-container">
+                {% include "admin/core/ps/filter_results.html" %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+    {{ block.super }}
     <script>
-        // Disable legacy texts hierarchy path in favor of search/favorites
-        window.textsHierarchyEnabled = false;
-        window.hxfilterWithTagsUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
-        window.hxfilterUrl = "{% url 'admin:core_ps_hxfilter' %}";
-        try {
-            window.preloadedTextsHierarchy = {{ preloaded_texts_hierarchy|default:"[]"|safe }};
-        } catch (e) {
-            console.warn('Failed to parse preloaded texts hierarchy:', e);
-            window.preloadedTextsHierarchy = [];
-        }
-        
-        // Utility function to get CSRF token
-        function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
-        }
-        
-        // Ensure tag hierarchy filter is initialized when page loads
-        let initialized = false;
-        document.addEventListener('DOMContentLoaded', function() {
-            if (!initialized && typeof initializeTagHierarchyFilterOnPage === 'function') {
-                initialized = true;
-                initializeTagHierarchyFilterOnPage();
-            }
-            
-            // Add missing CSS classes for proper layout
-            document.body.classList.add('filters-active');
-            
-            // Ensure proper structure for slider functionality
-            const content = document.getElementById('content');
-            if (content) {
-                content.classList.add('content-main-with-slider');
-                content.classList.remove('content-main-without-slider');
-                // Ensure header clears the fixed admin header
-                content.style.setProperty('padding-top', '60px', 'important');
-                content.style.setProperty('margin-top', '0', 'important');
-            }
-            
-            // Initialize paginator on page load and enforce container spacing
-            setTimeout(() => {
-                initializePaginator();
-                try {
-                    const htmxContainer = document.getElementById('htmx-results-container');
-                    if (htmxContainer) {
-                        htmxContainer.style.setProperty('margin-top', '0px', 'important');
-                        htmxContainer.style.setProperty('margin-bottom', '20px', 'important');
-                    }
-                    const filterPaginator = document.querySelector('.filter-paginator');
-                    if (filterPaginator) {
-                        filterPaginator.style.setProperty('margin-top', '20px', 'important');
-                    }
-                } catch (e) {}
-            }, 100);
-            
-            // Restore slider state if it was open before refresh
-            const urlParams = new URLSearchParams(window.location.search);
-            const hasFilters = urlParams.has('name_filter') || urlParams.has('tag_filter');
-            if (hasFilters) {
-                // If there are filters, the slider should be open
-                setTimeout(() => {
-                    const slider = document.getElementById('tag-hierarchy-slider');
-                    const toggleBtn = document.querySelector('.tag-hierarchy-toggle-btn');
-                    if (slider && toggleBtn && !slider.classList.contains('open')) {
-                        // Simulate click to open slider
-                        toggleBtn.click();
-                    }
-                }, 500); // Small delay to ensure slider is initialized
-            }
-            
-            // Initialize paginator styling and functionality
-            setTimeout(() => {
-                initializePaginator();
-            }, 200);
-        });
-        
-        // Also initialize immediately if DOM is already loaded
-        if (document.readyState !== 'loading' && !initialized) {
-            if (typeof initializeTagHierarchyFilterOnPage === 'function') {
-                initialized = true;
-                initializeTagHierarchyFilterOnPage();
-            }
-            
-            // Add missing CSS classes for proper layout
-            document.body.classList.add('filters-active');
-            
-            // Ensure proper structure for slider functionality
-            const content = document.getElementById('content');
-            if (content) {
-                content.classList.add('content-main-with-slider');
-                content.classList.remove('content-main-without-slider');
-                content.style.setProperty('padding-top', '60px', 'important');
-                content.style.setProperty('margin-top', '0', 'important');
-            }
-            
-            // Restore slider state if it was open before refresh
-            const urlParams = new URLSearchParams(window.location.search);
-            const hasFilters = urlParams.has('name_filter') || urlParams.has('tag_filter');
-            if (hasFilters) {
-                // If there are filters, the slider should be open
-                setTimeout(() => {
-                    const slider = document.getElementById('tag-hierarchy-slider');
-                    const toggleBtn = document.querySelector('.tag-hierarchy-toggle-btn');
-                    if (slider && toggleBtn && !slider.classList.contains('open')) {
-                        // Simulate click to open slider
-                        toggleBtn.click();
-                    }
-                }, 500); // Small delay to ensure slider is initialized
-            }
-            
-            // Initialize paginator styling and functionality
-            setTimeout(() => {
-                initializePaginator();
-            }, 200);
-        }
-        
-        // Initialize paginator styling and functionality
-        function initializePaginator() {
-            // Apply paginator link styling
-            const paginatorLinks = document.querySelectorAll('.paginator-link');
-            paginatorLinks.forEach(link => {
-                // Ensure proper styling
-                link.style.padding = '2px 6px';
-                link.style.background = '#417690';
-                link.style.textDecoration = 'none';
-                link.style.color = '#fff';
-                link.style.fontSize = '0.8125rem';
-                link.style.lineHeight = '22px';
-                link.style.border = 'none';
-                link.style.borderRadius = '0';
-                link.style.margin = '0';
-                link.style.display = 'inline-block';
-                
-                // Bind click events
-                link.removeEventListener('click', link.paginatorClickHandler);
-                link.paginatorClickHandler = function(e) {
-                    e.preventDefault();
-                    const pageNum = this.getAttribute('data-page');
-                    if (pageNum && pageNum !== '...') {
-                        goToFilterPage(parseInt(pageNum));
-                    }
-                };
-                link.addEventListener('click', link.paginatorClickHandler);
-            });
-            
-            // Apply current page styling
-            const currentPage = document.querySelector('.this-page');
-            if (currentPage) {
-                currentPage.style.padding = '2px 6px';
-                currentPage.style.fontWeight = 'bold';
-                currentPage.style.fontSize = '0.8125rem';
-                currentPage.style.lineHeight = '22px';
-                currentPage.style.background = 'white';
-                currentPage.style.color = '#333';
-                currentPage.style.border = 'none';
-                currentPage.style.borderRadius = '0';
-                currentPage.style.margin = '0';
-                currentPage.style.display = 'inline-block';
-                currentPage.style.textDecoration = 'none';
-            }
-            
-            // Fix filter-paginator positioning to match main paginator
-            const filterPaginator = document.querySelector('.filter-paginator');
-            if (filterPaginator) {
-                filterPaginator.style.marginTop = '20px';
-                filterPaginator.style.marginBottom = '0';
-                filterPaginator.style.paddingTop = '0';
-                filterPaginator.style.paddingBottom = '0';
-                filterPaginator.style.lineHeight = '22px';
-                filterPaginator.style.verticalAlign = 'baseline';
-            }
-            
-            // Ensure htmx-results-container has proper margin
-            const htmxContainer = document.getElementById('htmx-results-container');
-            if (htmxContainer) {
-                htmxContainer.style.marginTop = '20px';
-                htmxContainer.style.marginBottom = '20px';
-            }
-            
-            // Bind page size selector events
-            const pageSizeSelects = document.querySelectorAll('.htmx-page-size-select');
-            pageSizeSelects.forEach(select => {
-                // Remove existing listeners to prevent duplicates
-                select.removeEventListener('change', handlePageSizeChange);
-                select.addEventListener('change', handlePageSizeChange);
-            });
-            
-            // Also bind regular page-size-select elements
-            const regularPageSizeSelects = document.querySelectorAll('.page-size-select');
-            regularPageSizeSelects.forEach(select => {
-                // Remove existing listeners to prevent duplicates
-                select.removeEventListener('change', handlePageSizeChange);
-                select.addEventListener('change', handlePageSizeChange);
-            });
-            
-            // Ensure proper container padding
-            const content = document.getElementById('content');
-            if (content) {
-                content.style.paddingLeft = '0';
-                content.style.setProperty('padding-top', '60px', 'important');
-                content.style.setProperty('margin-top', '0', 'important');
-            }
-            
-            const contentMain = document.getElementById('content-main');
-            if (contentMain) {
-                contentMain.style.paddingLeft = '0';
-            }
-        }
-        
-        // Paginator functions for hxfilter page
+        // Filter pagination function
         function goToFilterPage(pageNum) {
             // This function is used by filter pagination
             
             // Set flag to prevent duplicate requests
             window.paginationInProgress = true;
             
-            // Get current URL parameters
-            const urlParams = new URLSearchParams(window.location.search);
-            urlParams.set('p', pageNum);
+            // Get all active filters properly
+            const activeTextButtons = document.querySelectorAll('.texts-filter-btn.active');
+            const textFilters = Array.from(activeTextButtons).map(b => b.getAttribute('data-filter'));
+            const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+            const hasTextFilters = textFilters.length > 0;
             
-            // Ensure we have the current page size
+            // Determine the appropriate endpoint based on active filters
+            let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+            
+            const url = new URL(baseUrl, window.location.origin);
+            url.searchParams.set('p', pageNum);
+            
+            // Add current page size
             const currentPageSize = document.querySelector('.page-size-select')?.value || '25';
-            urlParams.set('_list_per_page', currentPageSize);
+            url.searchParams.set('_list_per_page', currentPageSize);
             
-            const newUrl = window.hxfilterWithTagsUrl + '?' + urlParams.toString();
+            // Add text filters
+            textFilters.forEach(function(f) {
+                url.searchParams.append('name_filter', f);
+            });
+            
+            // Add tag filters if they exist
+            if (hasTagFilters) {
+                const tagFiltersArray = Array.from(window.activeTagFilters);
+                tagFiltersArray.slice(0, 15).forEach(tagName => {
+                    url.searchParams.append('tag_filter', tagName);
+                });
+            }
             
             // Update the browser URL and preserve history
-            window.history.pushState({}, '', newUrl);
+            window.history.pushState({}, '', url.toString());
+            
+            // Trigger HTMX request to update results
+            const container = document.getElementById('htmx-results-container');
+            if (container) {
+                htmx.ajax('GET', url.toString(), {
+                    target: '#htmx-results-container',
+                    swap: 'innerHTML'
+                }).then(() => {
+                    window.paginationInProgress = false;
+                });
+            }
             
             // Fallback to clear pagination flag after 5 seconds
             setTimeout(() => {
@@ -379,188 +96,27 @@
                     window.paginationInProgress = false;
                 }
             }, 5000);
-            
-            if (typeof htmx !== 'undefined' && htmx.ajax) {
-                // Check if target element exists
-                const targetElement = document.getElementById('htmx-results-container');
-                if (!targetElement) {
-                    console.error('Target element #htmx-results-container not found');
-                    window.paginationInProgress = false;
-                    window.location.href = newUrl;
-                    return;
-                }
-                
-                htmx.ajax('GET', newUrl, {
-                    target: '#htmx-results-container',
-                    swap: 'innerHTML',
-                    headers: {
-                        'HX-Request': 'true',
-                        'HX-Target': 'htmx-results-container',
-                        'X-CSRFToken': getCookie('csrftoken')
-                    },
-                    withCredentials: true,
-                    beforeRequest: function(xhr) {
-                        // Ensure target element is visible and ready
-                        if (targetElement) {
-                            targetElement.style.display = 'block';
-                        }
-                    },
-                    afterRequest: function(xhr) {
-                        // Clear pagination flag after request completes
-                        window.paginationInProgress = false;
-                    }
-                });
-            } else {
-                window.paginationInProgress = false;
-                window.location.href = newUrl;
-            }
         }
         
-        // Page size change handler
-        function handlePageSizeChange(event) {
-            const newPageSize = event.target.value;
-            const urlParams = new URLSearchParams(window.location.search);
-            urlParams.set('_list_per_page', newPageSize);
-            urlParams.set('p', '1'); // Reset to first page
-            
-            const newUrl = window.hxfilterWithTagsUrl + '?' + urlParams.toString();
-            
-            // Update browser URL
-            window.history.pushState({}, '', newUrl);
-            
-            if (typeof htmx !== 'undefined' && htmx.ajax) {
-                // Check if target element exists
-                const targetElement = document.getElementById('htmx-results-container');
-                if (!targetElement) {
-                    console.error('Target element #htmx-results-container not found');
-                    window.location.href = newUrl;
-                    return;
-                }
-                
-                htmx.ajax('GET', newUrl, {
-                    target: '#htmx-results-container',
-                    swap: 'innerHTML',
-                    headers: {
-                        'HX-Request': 'true',
-                        'HX-Target': 'htmx-results-container',
-                        'X-CSRFToken': getCookie('csrftoken')
-                    },
-                    withCredentials: true,
-                    beforeRequest: function(xhr) {
-                        // Ensure target element is visible and ready
-                        if (targetElement) {
-                            targetElement.style.display = 'block';
-                        }
-                    },
-                    afterRequest: function(xhr) {
-                        // Re-initialize paginator after page size change
-                        setTimeout(() => {
-                            initializePaginator();
-                        }, 100);
-                    }
-                });
-            } else {
-                window.location.href = newUrl;
-            }
-        }
+        // Make function globally available
+        window.goToFilterPage = goToFilterPage;
         
-        // Bind page size change events after DOM is loaded
+        // Initialize HTMX functionality
         document.addEventListener('DOMContentLoaded', function() {
-            // Bind page size selectors
-            const pageSizeSelects = document.querySelectorAll('.htmx-page-size-select');
-            pageSizeSelects.forEach(select => {
-                select.addEventListener('change', handlePageSizeChange);
-            });
-        });
-        
-        // Also bind immediately if DOM is already loaded
-        if (document.readyState !== 'loading') {
-            const pageSizeSelects = document.querySelectorAll('.htmx-page-size-select');
-            pageSizeSelects.forEach(select => {
-                select.addEventListener('change', handlePageSizeChange);
-            });
-        }
-
-        
-        // Re-bind events after HTMX updates
-        if (document.body) {
-            document.body.addEventListener('htmx:afterSwap', function(event) {
-            // Re-bind page size selectors after HTMX updates
-            const pageSizeSelects = document.querySelectorAll('.htmx-page-size-select');
-            pageSizeSelects.forEach(select => {
-                // Remove existing listeners to prevent duplicates
-                select.removeEventListener('change', handlePageSizeChange);
-                select.addEventListener('change', handlePageSizeChange);
-            });
+            // Initialize tag hierarchy filter
+            if (typeof initializeTagHierarchyFilter === 'function') {
+                initializeTagHierarchyFilter();
+            }
             
-            // Re-apply paginator styling and functionality
-            setTimeout(() => {
-                // Call the comprehensive initializePaginator function
-                initializePaginator();
-                
-                // Additional styling to ensure consistency
-                const paginatorLinks = document.querySelectorAll('.paginator-link');
-                paginatorLinks.forEach(link => {
-                    // Force apply styles with !important equivalent
-                    link.setAttribute('style', link.getAttribute('style') + '; padding: 2px 6px !important; background: #417690 !important; text-decoration: none !important; color: #fff !important; font-size: 0.8125rem !important; line-height: 22px !important; border: none !important; border-radius: 0 !important; margin: 0 !important; display: inline-block !important;');
-                });
-                
-                const currentPage = document.querySelector('.this-page');
-                if (currentPage) {
-                    currentPage.setAttribute('style', currentPage.getAttribute('style') + '; padding: 2px 6px !important; font-weight: bold !important; font-size: 0.8125rem !important; line-height: 22px !important; background: white !important; color: #333 !important; border: none !important; border-radius: 0 !important; margin: 0 !important; display: inline-block !important; text-decoration: none !important;');
-                }
-                
-                // Ensure proper container padding
-                const content = document.getElementById('content');
-                if (content) {
-                    content.style.paddingLeft = '0';
-                    content.style.setProperty('padding-top', '60px', 'important');
-                    content.style.setProperty('margin-top', '0', 'important');
-                }
-                
-                const contentMain = document.getElementById('content-main');
-                if (contentMain) {
-                    contentMain.style.paddingLeft = '0';
-                }
-                
-                // Ensure htmx-results-container has proper margin
-                const htmxContainer = document.getElementById('htmx-results-container');
-                if (htmxContainer) {
-                    htmxContainer.style.setProperty('margin-top', '20px', 'important');
-                    htmxContainer.style.setProperty('margin-bottom', '20px', 'important');
-                }
-                
-                // Ensure filter-paginator has proper margin
-                const filterPaginator = document.querySelector('.filter-paginator');
-                if (filterPaginator) {
-                    filterPaginator.style.setProperty('margin-top', '20px', 'important');
-                    filterPaginator.style.marginBottom = '0';
-                    filterPaginator.style.paddingTop = '0';
-                    filterPaginator.style.paddingBottom = '0';
-                    filterPaginator.style.lineHeight = '22px';
-                    filterPaginator.style.verticalAlign = 'baseline';
-                }
-            }, 100);
-            });
-        }
-        
-
+            // Initialize user favorite autocomplete
+            if (typeof initializeUserFavoriteAutocomplete === 'function') {
+                initializeUserFavoriteAutocomplete();
+            }
+            
+            // Initialize page size selectors
+            if (typeof bindPageSizeSelectors === 'function') {
+                bindPageSizeSelectors();
+            }
+        });
     </script>
 {% endblock %}
-
-{% block content %}
-<div id="content" class="content">
-    <div id="page-wide-texts-header" style="text-align: left; margin: 0 0 0 0; font-weight: bold; font-size: 18px; padding-left: 275px;">Texts</div>
-    <div id="changelist" class="module changelist filtered">
-    <form id="changelist-form" method="post" novalidate>
-        <div id="result-list">
-            <div id="htmx-results-container" class="changelist-form-container" hx-target="this">
-                {% include "admin/core/ps/filter_results.html" %}
-            </div>
-        </div>
-    </form>
-    </div>
-</div>
-{% endblock %}
-
-

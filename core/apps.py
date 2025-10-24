@@ -16,3 +16,9 @@ class CoreConfig(AppConfig):
         except Exception:
             # Avoid crashing app startup if optional pieces fail
             pass
+        # Always register stats cache invalidation signals
+        try:
+            import core.signals  # noqa: F401
+        except Exception:
+            # Avoid crashing app startup if signals fail
+            pass

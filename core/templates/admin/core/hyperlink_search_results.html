@@ -1,6 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load i18n admin_urls static %}
 {% load admin_display %}
+{% load optimized_display %}
 
 {% block title %}Hyperlink Search Results{% endblock %}
 
@@ -866,17 +867,8 @@
             <div class="tag-field">
                 <span class="field-label">Fileable-Above:</span>
                 <span class="field-content">
-                    {% if fileable_above_tags %}
-                        {% for tag in fileable_above_tags %}
-                            <span class="tag-item">
-                                <a href="{% url 'admin:core_ps_search_by_hyperlink' %}?table=Tag&code={{ tag.id }}" target="_blank">
-                                    {{ tag.name }}
-                                </a>
-                                {% if tag.rgb %}
-                                    <span class="color-indicator" style="background-color: {{ tag.rgb }};"></span>
-                                {% endif %}
-                            </span>
-                        {% endfor %}
+                    {% if fileable_above_content %}
+                        {{ fileable_above_content|safe }}
                     {% else %}
                         <em>No tags found</em>
                     {% endif %}
@@ -910,13 +902,13 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for qu in qu_results %}
+                    {% for qu_data in qu_results_rendered %}
                     <tr>
                         <td class="name-column">
-                            {% admin_display qu_admin 'name_with_links' qu %}
+                            {{ qu_data.name_with_links|safe }}
                         </td>
                         <td>
-                            {% admin_display qu_admin 'answer_toggle' qu %}
+                            {{ qu_data.answer_toggle|safe }}
                         </td>
                     </tr>
                     {% endfor %}
@@ -943,52 +935,25 @@
     </div>
     {% endif %}
     
-    <!-- PS Results -->
-    <div class="results-section">
-        <div class="section-header ps">
-            {{ ps_count }} passages
-        </div>
-        {% if ps_results %}
-            <table class="results-table ps-table">
-                <thead>
-                    <tr>
-                        <th class="name-column">Name</th>
-                        <th>Text</th>
-                        <th>Translations</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ps in ps_results %}
-                    <tr>
-                        <td class="name-column">
-                            {% admin_display ps_admin 'name_display' ps %}
-                        </td>
-                        <td>
-                            {% admin_display ps_admin 'annotated_text_preview' ps %}
-                        </td>
-                        <td>
-                            {% admin_display ps_admin 'translations_toggle' ps %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        {% else %}
-            <div class="no-results">No PS records found containing this hyperlink.</div>
-        {% endif %}
-    </div>
 </div>
 
 <script>
 function toggleContent(elementId) {
-    const element = document.getElementById(elementId);
-    const button = element.nextElementSibling;
+    const previewElement = document.getElementById(elementId);
+    const fullElementId = elementId.replace('answer-preview-', 'answer-full-');
+    const fullElement = document.getElementById(fullElementId);
+    const buttonId = elementId.replace('answer-preview-', 'toggle-btn-');
+    const button = document.getElementById(buttonId);
     
-    if (element.classList.contains('expanded')) {
-        element.classList.remove('expanded');
+    if (previewElement.style.display === 'none') {
+        // Currently showing full content, switch to preview
+        previewElement.style.display = 'block';
+        fullElement.style.display = 'none';
         button.textContent = 'Show more';
     } else {
-        element.classList.add('expanded');
+        // Currently showing preview, switch to full content
+        previewElement.style.display = 'none';
+        fullElement.style.display = 'block';
         button.textContent = 'Show less';
     }
 }

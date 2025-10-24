@@ -75,90 +75,130 @@ class OptimizedTagFilter:
         return list(ps_ids)
     
     def filter_ps_by_tags_optimized_no_limit(self, tag_filters, queryset=None):
-        """Optimized tag filtering without result limiting (for author-title pair compatibility)."""
+        """Optimized tag filtering without result limiting (for author-title pair compatibility) using AND logic."""
         if not tag_filters:
             return queryset or PS.objects.none()
         
         start_time = time.time()
         
-        # Resolve transitive descendant IDs (including the selected tags) via cached hierarchy
+        # Resolve transitive descendant IDs for each tag group separately
         tag_service = TagService()
         descendants_payload = tag_service.get_descendant_ids_for_names(tag_filters)
+        
         if not descendants_payload.get('success'):
             logger.warning(f"Falling back to direct Tag lookup due to hierarchy error: {descendants_payload.get('error')}")
             filter_tags = list(Tag.objects.filter(name__in=tag_filters))
             if not filter_tags:
                 return PS.objects.none()
-            requested_tag_ids = [t.id for t in filter_tags]
+            # Create individual groups for each tag
+            tag_groups = [[t.id] for t in filter_tags]
         else:
-            requested_tag_ids = list(descendants_payload.get('all_ids') or [])
-            # If cache returned nothing (e.g., names not found), fallback to direct names
-            if not requested_tag_ids:
-                filter_tags = list(Tag.objects.filter(name__in=tag_filters))
-                requested_tag_ids = [t.id for t in filter_tags]
+            # Get descendants for each tag individually
+            by_name = descendants_payload.get('by_name', {})
+            tag_groups = []
+            for tag_name in tag_filters:
+                tag_ids = list(by_name.get(tag_name, []))
+                if tag_ids:
+                    tag_groups.append(tag_ids)
+                else:
+                    # Fallback for tags not found in hierarchy
+                    try:
+                        tag = Tag.objects.get(name=tag_name)
+                        tag_groups.append([tag.id])
+                    except Tag.DoesNotExist:
+                        continue
         
-        # Use OR logic across all requested tags and their descendants in one go
-        ps_ids_union = set(self.get_tag_ps_relationships(requested_tag_ids))
-        logger.info(f"Tag hierarchy union produced {len(ps_ids_union)} PS records for {len(requested_tag_ids)} tags (with descendants)")
+        if not tag_groups:
+            return PS.objects.none()
+        
+        # Use AND logic between tag groups: intersect PS IDs from each group
+        ps_ids_intersection = None
+        for group_tag_ids in tag_groups:
+            group_ps_ids = set(self.get_tag_ps_relationships(group_tag_ids))
+            if ps_ids_intersection is None:
+                ps_ids_intersection = group_ps_ids
+            else:
+                ps_ids_intersection &= group_ps_ids  # Intersection (AND logic)
         
         filter_time = time.time() - start_time
-        logger.info(f'Tag filtering (no limit) took {filter_time:.3f}s, found {len(ps_ids_union)} PS records')
+        logger.info(f'Tag filtering (no limit) took {filter_time:.3f}s, found {len(ps_ids_intersection)} PS records')
         
-        if ps_ids_union:
+        if ps_ids_intersection:
             if queryset is not None:
-                return queryset.filter(id__in=list(ps_ids_union))
+                return queryset.filter(id__in=list(ps_ids_intersection))
             else:
-                return PS.objects.filter(id__in=list(ps_ids_union))
+                return PS.objects.filter(id__in=list(ps_ids_intersection))
         else:
             return PS.objects.none()
     
     def filter_ps_by_tags_optimized(self, tag_filters, queryset=None):
-        """Optimized tag filtering using cached relationships with result limiting."""
+        """Optimized tag filtering using AND logic between tag groups with result limiting."""
         if not tag_filters:
             return queryset or PS.objects.none()
         
         start_time = time.time()
         
-        # Resolve transitive descendant IDs (including the selected tags) via cached hierarchy
+        # Resolve transitive descendant IDs for each tag group separately
         tag_service = TagService()
         descendants_payload = tag_service.get_descendant_ids_for_names(tag_filters)
+        
         if not descendants_payload.get('success'):
             logger.warning(f"Falling back to direct Tag lookup due to hierarchy error: {descendants_payload.get('error')}")
             filter_tags = list(Tag.objects.filter(name__in=tag_filters))
             if not filter_tags:
                 return PS.objects.none()
-            requested_tag_ids = [t.id for t in filter_tags]
+            # Create individual groups for each tag
+            tag_groups = [[t.id] for t in filter_tags]
         else:
-            requested_tag_ids = list(descendants_payload.get('all_ids') or [])
-            # If cache returned nothing (e.g., names not found), fallback to direct names
-            if not requested_tag_ids:
-                filter_tags = list(Tag.objects.filter(name__in=tag_filters))
-                requested_tag_ids = [t.id for t in filter_tags]
+            # Get descendants for each tag individually
+            by_name = descendants_payload.get('by_name', {})
+            tag_groups = []
+            for tag_name in tag_filters:
+                tag_ids = list(by_name.get(tag_name, []))
+                if tag_ids:
+                    tag_groups.append(tag_ids)
+                else:
+                    # Fallback for tags not found in hierarchy
+                    try:
+                        tag = Tag.objects.get(name=tag_name)
+                        tag_groups.append([tag.id])
+                    except Tag.DoesNotExist:
+                        continue
         
-        # Use OR logic across all requested tags and their descendants in one go
-        ps_ids_union = set(self.get_tag_ps_relationships(requested_tag_ids))
-        logger.info(f"Tag hierarchy union produced {len(ps_ids_union)} PS records for {len(requested_tag_ids)} tags (with descendants)")
+        if not tag_groups:
+            return PS.objects.none()
+        
+        # Use AND logic between tag groups: intersect PS IDs from each group
+        ps_ids_intersection = None
+        for group_tag_ids in tag_groups:
+            group_ps_ids = set(self.get_tag_ps_relationships(group_tag_ids))
+            logger.info(f"Tag group with {len(group_tag_ids)} tags found {len(group_ps_ids)} PS records")
+            
+            if ps_ids_intersection is None:
+                ps_ids_intersection = group_ps_ids
+            else:
+                ps_ids_intersection &= group_ps_ids
         
         filter_time = time.time() - start_time
-        logger.info(f'Tag filtering took {filter_time:.3f}s, found {len(ps_ids_union)} PS records')
+        logger.info(f'Tag filtering took {filter_time:.3f}s, found {len(ps_ids_intersection or set())} PS records')
         
-        if ps_ids_union:
+        if ps_ids_intersection:
             # Limit results to prevent performance issues
             max_results = 1000  # Limit to 1k results for performance
-            if len(ps_ids_union) > max_results:
-                logger.warning(f'Limiting results from {len(ps_ids_union)} to {max_results} for performance')
-                ps_ids_union = set(list(ps_ids_union)[:max_results])
+            if len(ps_ids_intersection) > max_results:
+                logger.warning(f'Limiting results from {len(ps_ids_intersection)} to {max_results} for performance')
+                ps_ids_intersection = set(list(ps_ids_intersection)[:max_results])
             
             if queryset is not None:
-                return queryset.filter(id__in=list(ps_ids_union))
+                return queryset.filter(id__in=list(ps_ids_intersection))
             else:
-                return PS.objects.filter(id__in=list(ps_ids_union))
+                return PS.objects.filter(id__in=list(ps_ids_intersection))
         else:
             return PS.objects.none()
     
     def get_optimized_queryset(self, name_filters=None, title_filters=None, 
                              tag_filters=None, author_title_pairs=None,
-                             date_from=None, date_to=None):
+                             date_from=None, date_to=None, user=None):
         """Get optimized queryset with all filters applied."""
         start_time = time.time()
         
@@ -167,8 +207,18 @@ class OptimizedTagFilter:
         queryset = PS.objects.only(
             'id', 'name', 'author', 'title',
             'passage_level1_number', 'passage_level2_number', 'passage_level3_number',
-            'source'
+            'source', 'lang'
         )
+        
+        # Apply user language filtering based on annotator permissions
+        if user and not user.is_superuser:
+            from core.models import UserProfile
+            allowed_languages = UserProfile.get_user_annotator_languages(user)
+            if allowed_languages:
+                queryset = queryset.filter(lang__in=allowed_languages)
+            else:
+                # If user has no language permissions, return empty queryset
+                return PS.objects.none()
         
         # Apply name filters (lang field)
         if name_filters:
@@ -193,8 +243,12 @@ class OptimizedTagFilter:
                     subq = Q()
                     if author_val:
                         subq &= Q(author__iexact=author_val)
-                    if title_val:
+                    if title_val and title_val not in ['null', 'None', '']:
+                        # Only filter by title if it's not empty/null/None
                         subq &= Q(title__iexact=title_val)
+                    elif title_val in ['null', 'None', ''] or not title_val:
+                        # If title is null/empty/None, only match by author (author-only favorites)
+                        pass  # subq already has author filter
                     if subq:
                         pair_query |= subq
                 except ValueError:
@@ -386,3 +440,4 @@ class OptimizedTagFilter:
                 return (start_num, end_num)
         
         return None, None
+

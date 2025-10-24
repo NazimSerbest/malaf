@@ -7,9 +7,14 @@ django-filter==25.1
 django-htmx==1.23.2
 idna==3.10
 lxml==5.3.0
+pygtrie==2.5.0
+betacode==1.0
 sqlparse==0.5.3
 urllib3==2.5.0
 requests==2.31.0
+
+# Latin morphological analysis
+pycollatinus==0.1.6
 
 # API and Documentation
 djangorestframework==3.14.0

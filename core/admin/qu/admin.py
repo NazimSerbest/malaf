@@ -38,6 +38,19 @@ class QUAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
     actions = ['export_selected_to_csv', 'export_selected_columns_to_csv']
     actions_on_top = True
     
+    # Permission methods - allow all staff members to access QU records
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_add_permission(self, request):
+        return request.user.is_staff
+    
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff
+    
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_staff
+    
     def get_urls(self):
         from django.urls import path
         urls = super().get_urls()
@@ -124,7 +137,7 @@ class QUAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
         # Extract the reverse call outside the f-string to avoid backslash issues
         qu_change_url = reverse('admin:core_qu_change', args=[obj.id])
         header_html = (
-            f'<div class="qu-name-header" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">'
+            f'<div class="qu-name-header" style="display: flex; align-items: center; justify-content: flex-start; gap: 10px;">'
             f'  <div class="qu-name"><a href="{qu_change_url}">{obj.name}</a></div>'
             f'  <div class="qu-name-actions" style="display: inline-flex; gap: 6px;">'
             f'    <button type="button" onclick="event.preventDefault(); event.stopPropagation(); showAddOptions(\'{obj.id}\')" '
@@ -134,34 +147,51 @@ class QUAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             f'  </div>'
             f'</div>'
         )
-        # Build grouped links by color
-        annotations = UnifiedAnnotation.objects.filter(
-            source_type='qu',
-            source_id=obj.id
-        )
+        
+        # OPTIMIZATION: Use prefetched annotations if available, otherwise fallback to direct query
+        if hasattr(obj, '_prefetched_annotations'):
+            annotations = obj._prefetched_annotations
+        else:
+            annotations = UnifiedAnnotation.objects.filter(
+                source_type='qu',
+                source_id=obj.id
+            )
+        
+        # OPTIMIZATION: Get all target IDs first to avoid N+1 queries
+        tag_ids = []
+        ps_ids = []
+        for annotation in annotations:
+            if annotation.target_type == 'tag' and annotation.target_id:
+                tag_ids.append(annotation.target_id)
+            elif annotation.target_type == 'ps' and annotation.target_id:
+                ps_ids.append(annotation.target_id)
+        
+        # OPTIMIZATION: Fetch all Tag and PS objects in bulk
+        tags_map = {}
+        if tag_ids:
+            tags_map = {tag.id: tag for tag in Tag.objects.filter(id__in=tag_ids)}
+        
+        ps_map = {}
+        if ps_ids:
+            ps_map = {ps.id: ps for ps in PS.objects.filter(id__in=ps_ids)}
+        
         # Group links by RGB color
         color_to_links = {}
         for annotation in annotations:
             if annotation.target_type == 'tag' and annotation.target_id:
-                try:
-                    tag_obj = Tag.objects.get(id=annotation.target_id)
+                tag_obj = tags_map.get(annotation.target_id)
+                if tag_obj:
                     color = tag_obj.rgb if tag_obj.rgb else '#666666'
                     url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=tag&code={tag_obj.id}'
                     link_html = f'<a href="{url}" target="_blank" class="content-hyperlink" style="color: {color}; font-weight: bold; text-decoration: underline;">{tag_obj.name}</a>'
-                except Tag.DoesNotExist:
-                    continue
+                    color_to_links.setdefault(color, []).append(link_html)
             elif annotation.target_type == 'ps' and annotation.target_id:
-                try:
-                    ps_obj = PS.objects.get(id=annotation.target_id)
+                ps_obj = ps_map.get(annotation.target_id)
+                if ps_obj:
                     color = '#007cba'
                     url = reverse('admin:core_ps_search_by_hyperlink') + f'?table=ps&code={ps_obj.id}'
                     link_html = f'<a href="{url}" target="_blank" class="content-hyperlink" style="color: {color}; font-weight: bold; text-decoration: underline;">{ps_obj.name}</a>'
-                except PS.DoesNotExist:
-                    continue
-            else:
-                continue
-
-            color_to_links.setdefault(color, []).append(link_html)
+                    color_to_links.setdefault(color, []).append(link_html)
 
         if not color_to_links:
             return mark_safe(header_html)
@@ -172,7 +202,6 @@ class QUAdmin(AdminDynPaginationMixin, admin.ModelAdmin):
             # Individual group shown inline with color indicator and links separated by commas
             group_html = (
                 f'<div class="qu-link-group" style="display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; margin-top: 6px; white-space: nowrap;">'
-                f'<span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: {color}; border: 1px solid #ccc;"></span>'
                 f'<span class="qu-link-items">{", ".join(links)}</span>'
                 f'</div>'
             )

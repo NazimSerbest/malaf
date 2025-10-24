@@ -206,6 +206,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    align-items: flex-start; /* Align items to start to prevent stretching */
 }
 
 .selected-filters-empty {
@@ -229,8 +230,11 @@
     transition: all 0.2s ease;
     width: auto;
     min-width: fit-content;
-    flex-shrink: 0;
+    max-width: 200px !important; /* Force maximum width for truncation */
+    flex-shrink: 1; /* Allow item to shrink */
     font-size: 12px;
+    overflow: hidden;
+    box-sizing: border-box; /* Include padding in width calculation */
 }
 
 .selected-filter-item:hover {
@@ -251,6 +255,11 @@
     font-size: 12px;
     font-weight: 500;
     color: #333;
+    min-width: 0; /* Allow flex item to shrink */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: calc(200px - 40px); /* Account for color dot, remove button, and padding */
 }
 
 .selected-filter-remove {
@@ -542,11 +551,27 @@
 .tag-hierarchy-right-half {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     padding: 6px 10px; /* let line-height drive height */
     background: #007bff;
     flex: 1;
     border-radius: 0 4px 4px 0;
+    gap: 8px;
+}
+
+/* Middle section for tag name (clickable area) */
+.tag-hierarchy-middle-section {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+    border-right: 1px solid rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.tag-hierarchy-middle-section:hover {
+    background-color: rgba(255, 255, 255, 0.1);
 }
 
 .tag-hierarchy-toggle:hover .tag-hierarchy-right-half {
@@ -590,8 +615,15 @@
 
 .tag-hierarchy-toggle .toggle-icon {
     font-size: 12px;
-    margin-right: 8px;
     transition: transform 0.2s ease;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 2px;
+}
+
+.tag-hierarchy-toggle .toggle-icon:hover {
+    background-color: rgba(255, 255, 255, 0.1);
 }
 
 .tag-hierarchy-toggle.expanded .toggle-icon {
@@ -606,6 +638,33 @@
     font-size: 11px;
     font-weight: bold;
     margin-left: 8px;
+}
+
+/* Add to favorites button */
+.tag-hierarchy-add-favorite {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.tag-hierarchy-add-favorite:hover {
+    background: rgba(255, 255, 255, 0.4);
+    transform: scale(1.1);
+}
+
+.tag-hierarchy-add-favorite:active {
+    transform: scale(0.95);
 }
 
 .tag-hierarchy-toggle.selected .tag-hierarchy-count {
@@ -967,7 +1026,8 @@
 }
 
 .favorite-button {
-    display: inline-block;
+    display: flex;
+    align-items: center;
     padding: 4px 8px;
     background: #417690;
     color: white;
@@ -979,7 +1039,8 @@
     margin: 2px;
     white-space: nowrap;
     width: auto;
-    max-width: none;
+    max-width: 200px; /* Set a maximum width for truncation */
+    overflow: hidden;
 }
 
 .favorite-button:hover {
@@ -987,8 +1048,24 @@
 }
 
 .favorite-text {
-    display: inline;
+    display: flex;
+    align-items: center;
     margin-right: 8px;
+    min-width: 0; /* Allow flex item to shrink */
+    flex: 1;
+}
+
+.favorite-author {
+    flex-shrink: 0; /* Never shrink the author part */
+    white-space: nowrap;
+}
+
+.favorite-title {
+    flex: 1;
+    min-width: 0; /* Allow this part to shrink */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .favorite-remove {
@@ -996,18 +1073,61 @@
     border-radius: 50%;
     width: 16px;
     height: 16px;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     font-size: 12px;
     font-weight: bold;
     margin-left: 8px;
+    flex-shrink: 0; /* Never shrink the remove button */
     vertical-align: middle;
 }
 
 .favorite-remove:hover {
     background: rgba(255, 255, 255, 0.3);
+}
+
+/* Favorites Subsections */
+.favorites-subsection {
+    margin-bottom: 15px;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    background: #f9f9f9;
+}
+
+.subsection-header {
+    background: #f0f0f0;
+    padding: 8px 12px;
+    border-bottom: 1px solid #e0e0e0;
+    border-radius: 4px 4px 0 0;
+}
+
+.subsection-header h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+}
+
+.subsection-content {
+    padding: 8px;
+}
+
+.text-favorite {
+    background: #417690 !important;
+}
+
+.text-favorite:hover {
+    background: #2c5aa0 !important;
+}
+
+.tag-favorite {
+    background: #28a745 !important;
+}
+
+.tag-favorite:hover {
+    background: #1e7e34 !important;
 }
 
 /* Date Range Filter Section Styles */

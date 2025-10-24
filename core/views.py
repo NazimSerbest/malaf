@@ -17,11 +17,18 @@ import json
 
 def home(request):
     """Home page view with project information and data statistics"""
+    from core.services.stats_service import StatsService
+    
+    # Get the new stats
+    stats = StatsService.get_homepage_stats()
+    
     context = {
-        'ps_count': PS.objects.count(),
-        'tag_count': Tag.objects.count(),
-        'qu_count': QU.objects.count(),
-        'total_records': PS.objects.count() + Tag.objects.count() + QU.objects.count(),
+        'unique_authors_by_language': stats.get('unique_authors_by_language', {}),
+        'disambiguated_annotations': stats.get('disambiguated_annotations', 0),
+        'ambiguous_annotations': stats.get('ambiguous_annotations', 0),
+        'total_annotations': stats.get('total_annotations', 0),
+        'greek_authors': stats.get('unique_authors_by_language', {}).get('Greek', 0),
+        'latin_authors': stats.get('unique_authors_by_language', {}).get('Latin', 0),
     }
     return render(request, 'core/home.html', context)
 

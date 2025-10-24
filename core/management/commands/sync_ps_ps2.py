@@ -6,7 +6,7 @@ This ensures that every PS record has a corresponding PS2 record.
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from core.models import PS, PS2
-from core.signals import sync_all_ps_to_ps2
+# Legacy PS-PS2 sync functionality removed
 import logging
 
 logger = logging.getLogger(__name__)

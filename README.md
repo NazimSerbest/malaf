@@ -1,65 +1,119 @@
 # Malaf
 
-A clean, optimized Django application for managing textual data with advanced admin interface features, CSV import/export functionality, and interactive data management tools.
+A clean, optimized Django application for managing textual data with advanced morphological analysis, standoff annotation, and comprehensive data management tools for classical languages research.
 
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Django](https://img.shields.io/badge/Django-5.2.4-green.svg)](https://www.djangoproject.com/)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
+[![License](https://img.shields.io/badge/License-MIT%20%2B%20Components-blue.svg)](ACKNOWLEDGMENTS.md)
+[![Research](https://img.shields.io/badge/Use-Research%20Only-green.svg)](https://github.com/NazimSerbest/malaf)
+
+## 🎓 Research & Non-Commercial Project
+
+**Malaf is a non-commercial, research-focused application** designed for academic study of classical texts. The project adheres to **fair code** and **open data principles** as it approaches production readiness.
+
+**Intended Use:**
+- ✅ Academic research and education
+- ✅ Non-commercial scholarly work
+- ✅ Open source development and collaboration
+- ❌ Commercial applications (restricted by component licenses)
+
+**License Compliance:** This project integrates components with non-commercial restrictions (CC BY-NC 4.0 for Greek data, GPL-3.0 for Latin tools). See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) for full details.
 
 ## ✨ Features
 
-- **Three Core Models**: PS (textual passages), Tag (phenomenon classification), and QU (questions/answers)
-- **CSV Import/Export**: Full data import/export with column-based options
+- **Rich Data Models**: PS (textual data), PS2 (contextual data), Tag (hierarchical taxonomy), QU (research questions/answers), UnifiedAnnotation (standoff annotations)
+- **CSV Import/Export**: Full data import/export with column-based options and templates
 - **Interactive Import**: Review and handle duplicates with side-by-side comparison
-- **Advanced Admin Interface**: Toggle functionality for PS table columns
-- **Hyperlink Support**: URL fields in Tag table
-- **Batch Tagging**: Automated tagging with logging
-- **Import/Export Logging**: Track all data operations
-- **Standoff Annotation System**: Modern annotation system for text tagging
-- **Docker Ready**: Full containerization with multiple deployment options
-- **Health Monitoring**: Built-in health checks and metrics
-- **API Support**: RESTful API with Swagger documentation
-- **Redis Caching**: High-performance caching with Redis
+- **Advanced Admin Interface**: Customizable views with toggle functionality, natural sorting, and advanced filtering
+- **Standoff Annotation System**: Modern character-offset-based annotation for linguistic analysis
+- **Morphological Integration**: Morpheus engine integration for Ancient Greek and Latin
+- **User Permissions**: Granular language-based access control for annotators and disambiguators
+- **Batch Tagging**: Automated and semi-automatic tagging with progress tracking
+- **Operation Logging**: Comprehensive audit trail for all data operations with undo support
+- **Docker Ready**: Full containerization with multiple deployment options (simple, full, minimal)
+- **Health Monitoring**: Built-in health checks and metrics with Prometheus integration
+- **API Support**: RESTful API with Swagger documentation and filtering
+- **Redis Caching**: High-performance caching with intelligent invalidation
 - **Background Tasks**: Celery integration for async processing
 
 ## Database Schema
 
 ### PS (Passages)
-- **name**: Primary identifier with natural sorting
-- **content_text**: Text content without markup
-- **translations**: Binary field for translation data
+The primary model for storing textual passages with bibliographic metadata:
+- **name**: Auto-generated identifier (format: `Author|Title|Level1.Level2.Level3`)
+- **author**: Author name
+- **title**: Work title
+- **passage_level1, passage_level2, passage_level3**: Hierarchical passage labels (e.g., Book, Chapter, Section)
+- **passage_level1_number, passage_level2_number, passage_level3_number**: Numeric identifiers for each level
+- **content_text**: Main text content
+- **source**: Source information
+- **lang**: Language code
+- **date**: Date expression (supports ranges, circa, BC/AD notation)
+- **century_earliest, century_latest**: Parsed date boundaries
+- **century_earliest_num**: Numeric date for efficient sorting/filtering
+- **form**: Work form (Verse/Prose)
 
 ### PS2 (Passage Details)
-- **name**: Corresponds to PS record
-- **editions**: Text field for edition data
-- **commentaries**: Text field for commentary data
+Stores large text fields separately for performance:
+- **name**: Corresponds to PS record name
+- **editions**: Edition information
+- **commentaries**: Commentary text
+- **translations**: Translation text
 
 ### Tag (Phenomenon Classification)
-- **code**: Primary identifier
-- **name**: Tag name
-- **fileable_under**: Category classification
-- **rgb**: Color code
-- **url**: Hyperlink field
+Hierarchical taxonomy for annotating linguistic phenomena:
+- **name**: Tag name (primary identifier)
+- **fileable_under**: Parent category for hierarchical organization
+- **rgb**: Color code for visual display (hex format)
+- **url**: Optional reference URL
 
-### QU (Questions)
+### QU (Questions/Queries)
+Question-answer pairs for structured annotations:
 - **name**: Question identifier
-- **answer**: Answer content
+- **answer**: Answer content with embedded references
 
-### Annotation System
-- **UnifiedAnnotation**: Modern standoff annotation system for all text-to-target relationships
-  - **Source Types**: PS, QU, or Tag records
-  - **Target Types**: Tag, PS, QU records, or Tag relationships
-  - **Features**: Character offsets, confidence scores, annotation types (Manual/Semi-Auto/Auto)
-  - **Metadata**: Creation/update tracking with user attribution
+### UnifiedAnnotation (Standoff Annotation System)
+Modern annotation system supporting linguistic analysis:
+- **Source/Target**: Generic foreign keys supporting PS, QU, or Tag records
+  - **source_type, source_id, source_name**: What is being annotated
+  - **target_type, target_id, target_name**: What it points to (Tag, PS, QU, or relationships)
+- **Offsets**: Character-based positioning (`start_offset`, `end_offset`, `snippet`)
+- **Annotation Type**: Manual, Semi-Auto, or Auto
+- **Morphological Analysis**: Integration with Morpheus for Greek/Latin
+  - **ambi_lemma**: Ambiguous lemma options (pipe-separated)
+  - **disambiguated_lemma**: Resolved lemma
+  - **morphological_analysis**: Detailed morphological information
+  - **disambiguated_morphology, ambi_dependency, disambiguated_dependency**: Advanced linguistic features
+- **Metadata**: User attribution, timestamps, confidence scores, language tags
+
+### Supporting Models
+
+**Import/Export Management:**
+- **ImportTemplate**: Reusable import configurations with field mappings and validation rules
+- **ImportSession**: Tracks import operations with progress, statistics, and error details
+- **ImportLog**: Detailed row-level import logs
+
+**Operation Logging:**
+- **ImportExportLog**: Audit trail for all import/export operations
+- **BatchTagLog**: Detailed logs for batch tagging operations
+- **BatchTagCommandLog**: Command history for batch operations with re-execution support
+- **BatchTagUndoLog**: Undo information for reversible batch operations
+
+**User Management:**
+- **UserProfile**: Language-based permissions for annotator and disambiguator access
+- **UserFavorite**: User-specific favorites for texts (author-title pairs) and tags
 
 ## 🚀 Quick Start
 
 ### Option 1: Docker (Recommended)
 
+**📘 For detailed Docker deployment instructions, see [DOCKER_DEPLOYMENT_GUIDE.md](DOCKER_DEPLOYMENT_GUIDE.md)**
+
 #### 🐳 Simple Docker Setup (SQLite + Redis)
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/NazimSerbest/malaf.git
 cd malaf
 
 # Build and run with SQLite (no external dependencies)
@@ -70,16 +124,21 @@ docker-compose -f docker-compose-simple.yml up --build
 # Health Check: http://localhost:8080/health/
 ```
 
-#### 🐳 Full Docker Setup (PostgreSQL + Redis + Monitoring)
+#### 🐳 Production Docker Setup (PostgreSQL + Optimized)
 ```bash
-# Build and run all services
-docker-compose up --build
+# Copy and configure environment
+cp .env.example .env
+# Edit .env with your settings
+
+# Build and run with optimized configuration
+docker-compose -f docker-compose.prod.yml up --build -d
+
+# Create superuser
+docker exec -it malaf-web-prod python manage.py createsuperuser
 
 # Access the application
-# URL: http://localhost:8000/admin/
-# Monitoring: http://localhost:3000 (Grafana)
-# API Docs: http://localhost:8000/api/docs/
-# Health Check: http://localhost:8000/health/
+# URL: http://localhost/admin/
+# Health Check: http://localhost/health/
 ```
 
 #### 🐳 Minimal Docker Setup (Django only)
@@ -101,7 +160,7 @@ docker-compose -f docker-compose-minimal.yml up --build
 #### 1. Setup Environment
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/NazimSerbest/malaf.git
 cd malaf
 
 # Create and activate virtual environment
@@ -190,8 +249,13 @@ CELERY_RESULT_BACKEND=redis://redis:6379/4
 | Setup | File | Description | Use Case |
 |-------|------|-------------|----------|
 | **Simple** | `docker-compose-simple.yml` | SQLite + Redis | Development, testing |
-| **Full** | `docker-compose.yml` | PostgreSQL + Redis + Monitoring + Nginx | Production |
-| **Minimal** | `docker-compose-minimal.yml` | Basic Django only | Quick testing |
+| **Production** | `docker-compose.prod.yml` | PostgreSQL + Redis + Nginx (Optimized) | Production deployment |
+| **Full Stack** | `docker-compose.yml` | PostgreSQL + Redis + Monitoring | Full feature testing |
+
+📘 **Documentation:**
+- [DOCKER_DEPLOYMENT_GUIDE.md](DOCKER_DEPLOYMENT_GUIDE.md) - Complete deployment guide
+- [DOCKER_FILES_EXPLAINED.md](DOCKER_FILES_EXPLAINED.md) - Docker files reference
+- [MORPHEUS_SETUP.md](MORPHEUS_SETUP.md) - Morpheus configuration guide
 
 ## 📊 Data Management
 
@@ -364,15 +428,90 @@ The application uses a modern, modular architecture:
 
 ## 🤝 Contributing
 
+Contributions are welcome! Malaf is committed to open source and collaborative development in alignment with fair code principles.
+
+**Guidelines:**
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-## 📄 License
+**Please Note:**
+- Ensure contributions respect the licenses of integrated components
+- Document any new third-party dependencies in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
+- Maintain non-commercial, research-focused intent
+- Follow Django and Python best practices
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## 📄 License & Fair Code Principles
+
+### Project License
+
+**Malaf Core Code:** MIT License (see [LICENSE](LICENSE))
+
+**Project Philosophy:** Malaf is committed to **fair code** and **open data principles**, ensuring accessibility for research while respecting the licenses of integrated components.
+
+### Integrated Components
+
+Malaf combines several open-source components with different licenses:
+
+| Component | License | Restriction |
+|-----------|---------|-------------|
+| Malaf Core | MIT | Permissive |
+| Morpheus | MPL-2.0 | Attribution required |
+| pycollatinus | GPL-3.0 | Copyleft (derivatives must be GPL) |
+| Greek Forms Data | CC BY-NC 4.0 | **Non-commercial only** |
+
+### Usage Rights
+
+**✅ Permitted Uses:**
+- Academic research and scholarly work
+- Educational purposes
+- Non-commercial applications
+- Open source development
+- Personal study and learning
+
+**❌ Restricted Uses:**
+- Commercial applications (due to CC BY-NC 4.0 and GPL-3.0)
+- Proprietary closed-source derivatives (due to GPL-3.0)
+
+**📖 Citation Required:** If you use Malaf in academic work, please cite both Malaf and the relevant integrated components (Morpheus, pycollatinus, LemmatizedAncientGreekXML).
+
+**📄 Full Details:** See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) for complete licensing information, citation guidelines, and compliance requirements.
+
+## 🔗 Third-Party Components and Acknowledgments
+
+Malaf integrates several open-source projects and data sources:
+
+### Morpheus Morphological Analysis Engine
+
+[Morpheus](https://github.com/perseids-tools/morpheus) - Comprehensive morphological parsing for Ancient Greek and Latin
+
+- **License**: MPL-2.0 (Mozilla Public License 2.0)
+- **Repository**: [perseids-tools/morpheus](https://github.com/perseids-tools/morpheus)
+- **Original Project**: [Perseus Digital Library](http://www.perseus.tufts.edu/)
+- **Features**: All possible inflected forms, detailed grammatical analysis, disambiguation support
+
+### pycollatinus
+
+[pycollatinus](https://github.com/PonteIneptique/collatinus-python) - Latin morphological analyzer and lemmatizer
+
+- **License**: GPL-3.0
+- **Repository**: [PonteIneptique/collatinus-python](https://github.com/PonteIneptique/collatinus-python)
+- **Original**: [Collatinus](https://github.com/biblissima/collatinus)
+- **Features**: Latin declension, conjugation, comprehensive paradigm generation
+
+### LemmatizedAncientGreekXML
+
+[LemmatizedAncientGreekXML](https://github.com/gcelano/LemmatizedAncientGreekXML) - Ancient Greek corpus with morphological annotations
+
+- **License**: CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0)
+- **Repository**: [gcelano/LemmatizedAncientGreekXML](https://github.com/gcelano/LemmatizedAncientGreekXML)
+- **Author**: Giuseppe Celano
+- **Usage**: Provides attested forms database for Greek lemmas (42,771 lemmas, 252,503 forms)
+- **Integration**: Local copy of `uniqueTokens` in `greek_forms_project/`
+
+**📄 Full acknowledgments and licensing details:** See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)
 
 ## 🆘 Support
 

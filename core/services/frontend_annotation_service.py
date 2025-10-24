@@ -32,19 +32,6 @@ class FrontendAnnotationService:
             ps = PS.objects.get(id=ps_id)
             tag = Tag.objects.get(id=tag_id)
             
-            # Debug: Log the received offsets
-            print(f"DEBUG: Received offsets - start: {start_offset}, end: {end_offset}")
-            print(f"DEBUG: PS content length: {len(ps.content_text) if ps.content_text else 0}")
-            print(f"DEBUG: Snippet text: '{ps.content_text[start_offset:end_offset] if ps.content_text else ''}'")
-            
-            # Debug: Check for HTML entities in the stored text
-            if ps.content_text:
-                import re
-                html_entities = re.findall(r'&[a-zA-Z0-9#]+;', ps.content_text)
-                if html_entities:
-                    print(f"DEBUG: HTML entities found in stored text: {html_entities}")
-                    print(f"DEBUG: This may cause offset discrepancies with frontend")
-            
             # Create new annotation atomically and idempotently with retry logic
             snippet_text = ps.content_text[start_offset:end_offset] if ps.content_text else ''
             
@@ -83,7 +70,6 @@ class FrontendAnnotationService:
                     
                 except Exception as e:
                     if 'database is locked' in str(e).lower() and attempt < max_retries - 1:
-                        print(f"DEBUG: Database locked, retrying in {retry_delay}s (attempt {attempt + 1}/{max_retries})")
                         import time
                         time.sleep(retry_delay)
                         retry_delay *= 2  # Exponential backoff
@@ -193,6 +179,8 @@ class FrontendAnnotationService:
                     target_type='tag',
                     target_id=tag.id,
                     target_name=tag.name,
+                    snippet=snippet,
+                    language=ps.lang if ps.lang else None,
                     created_by=user
                 )
                 annotations_created += 1

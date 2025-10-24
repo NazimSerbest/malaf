@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from core.services.ps_service import PSService
-from core.signals import sync_all_ps_to_ps2
+# Legacy PS-PS2 sync functionality removed
 import json
 import logging
 

@@ -1833,8 +1833,8 @@ document.addEventListener('DOMContentLoaded', function() {
             csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
         }
         
-        // Send request to backend
-        fetch('{% url "admin:semi_tag_tokenize" %}', {
+        // Send request to backend (using new Morpheus endpoint)
+        fetch('{% url "admin:semi_tag_tokenize_greek" %}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -1868,8 +1868,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Remove duplicates (case-sensitive)
                 const uniqueSnippets = [...new Set(allSnippets)];
                 
+                // Sort alphabetically
+                const sortedSnippets = uniqueSnippets.sort();
+                
                 // Update textarea
-                snippetsTextarea.value = uniqueSnippets.join('\n');
+                snippetsTextarea.value = sortedSnippets.join('\n');
                 
                 // Trigger auto-expansion of textarea
                 const event = new Event('input', { bubbles: true });
@@ -1878,16 +1881,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 closeTokenizeModal();
                 
                 // Show success message
-                let message = `Successfully fetched ${data.tokens.length} tokens for lemma "${lemma}"`;
-                if (data.original_count && data.original_count > data.count) {
-                    const backendRemoved = data.original_count - data.count;
-                    message += ` (backend removed ${backendRemoved} case-insensitive duplicates)`;
+                let message = `Successfully tokenized Greek lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
                 }
-                const duplicatesRemoved = data.tokens.length - (uniqueSnippets.length - existingSnippets.length);
+                
+                const duplicatesRemoved = data.tokens.length - (sortedSnippets.length - existingSnippets.length);
                 if (duplicatesRemoved > 0) {
-                    message += ` (${duplicatesRemoved} duplicates already existed in textarea)`;
+                    message += `\n\n(${duplicatesRemoved} duplicates already existed in textarea)`;
                 }
-                message += `. Total unique snippets: ${uniqueSnippets.length}`;
+                message += `\nTotal unique snippets: ${sortedSnippets.length}`;
                 
                 alert(message);
             } else {
@@ -1905,7 +1911,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     };
     
-    // Latin tokenize function (placeholder for future backend implementation)
+    // Latin tokenize function using Morpheus
     window.tokenizeLatinLemma = function() {
         const lemma = document.getElementById('latin-lemma-input').value.trim();
         
@@ -1920,15 +1926,71 @@ document.addEventListener('DOMContentLoaded', function() {
         tokenizeButton.textContent = 'Loading...';
         tokenizeButton.disabled = true;
         
-        // For now, show a placeholder message
-        setTimeout(() => {
-            alert('Latin tokenization is not yet implemented. This feature will be available when the Latin forms backend is ready.');
-            closeLatinTokenizeModal();
-            
+        // Get CSRF token
+        let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        }
+        if (!csrfToken) {
+            csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        }
+        
+        // Send request to backend (using new Morpheus endpoint)
+        fetch('{% url "admin:semi_tag_tokenize_latin" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                lemma: lemma
+            })
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Add tokens to snippets textarea
+                const snippetsTextarea = document.getElementById('snippets');
+                if (snippetsTextarea) {
+                    const currentSnippets = snippetsTextarea.value.trim();
+                    const newSnippets = data.tokens.join('\n');
+                    
+                    if (currentSnippets) {
+                        snippetsTextarea.value = currentSnippets + '\n' + newSnippets;
+                    } else {
+                        snippetsTextarea.value = newSnippets;
+                    }
+                    
+                    // Show success message with count
+                    alert(`Successfully tokenized Latin lemma "${lemma}". Added ${data.count} forms to snippets.`);
+                    
+                    // Close the modal
+                    closeLatinTokenizeModal();
+                } else {
+                    alert('Error: Could not find snippets textarea.');
+                }
+            } else {
+                alert('Error: ' + (data.error || 'Failed to tokenize lemma'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error: ' + error.message);
+        })
+        .finally(() => {
             // Restore button state
             tokenizeButton.textContent = originalText;
             tokenizeButton.disabled = false;
-        }, 500);
+        });
     };
 });
 </script>

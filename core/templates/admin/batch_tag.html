@@ -7,6 +7,7 @@
     {{ block.super }}
     <meta name="csrf-token" content="{{ csrf_token }}">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="{% static 'admin/js/morpheus_tokenize.js' %}"></script>
     <style>
         /* Hide search bar in header for batch-tag page */
         .header-search-wrapper {
@@ -871,11 +872,17 @@ document.addEventListener('DOMContentLoaded', function() {
             }, 10000);
         }
 
-        // Use Server-Sent Events for real-time updates (per 100000-PS chunks)
-        if (typeof EventSource !== 'undefined') {
+        // Use AJAX polling for progress updates (more reliable with authentication)
+        if (false && typeof EventSource !== 'undefined') {
             const streamUrl = `{% url "admin:auto_tag_progress_stream" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId);
             progressEventSource = new EventSource(streamUrl);
 
+            // Handle connection established
+            progressEventSource.addEventListener('connected', function(evt) {
+                console.log('SSE connection established for operation:', operationId);
+            });
+
+            // Handle progress updates
             progressEventSource.addEventListener('progress', function(evt) {
                 try {
                     const data = JSON.parse(evt.data);
@@ -885,6 +892,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
 
+            // Handle completion events
             progressEventSource.addEventListener('completed', function(evt) {
                 try {
                     const data = JSON.parse(evt.data);
@@ -895,19 +903,44 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             progressEventSource.addEventListener('error', function(evt) {
-                // Keep UI alive with polling when SSE errors/blocks
-                startPolling();
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                stopProgressTracking();
+                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
             });
 
+            progressEventSource.addEventListener('cancelled', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                stopProgressTracking();
+                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
+            });
+
+            // Handle heartbeat to keep connection alive
+            progressEventSource.addEventListener('heartbeat', function(evt) {
+                // Connection is alive, no action needed
+            });
+
+            // Handle timeout - reconnect
             progressEventSource.addEventListener('timeout', function(evt) {
-                // Switch to polling on timeout
-                startPolling();
+                console.warn('SSE timeout, reconnecting...');
+                progressEventSource.close();
+                setTimeout(() => {
+                    startProgressTracking(operationId);
+                }, 2000);
             });
 
-            // Also set onerror for generic network issues
-            progressEventSource.onerror = function() {
+            // Handle connection errors - fallback to polling
+            progressEventSource.onerror = function(event) {
+                console.warn('SSE connection error, falling back to polling');
+                progressEventSource.close();
                 startPolling();
             };
+
             // Immediately fetch current progress once to avoid sitting at 0% until first SSE
             fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
                 .then(r => r.json())
@@ -1334,13 +1367,16 @@ document.addEventListener('DOMContentLoaded', function() {
         // Remove duplicates (case-sensitive)
         const uniqueSnippets = [...new Set(allSnippets)];
         
+        // Sort alphabetically
+        const sortedSnippets = uniqueSnippets.sort();
+        
         // Update textarea
-        textarea.value = uniqueSnippets.join('\n');
+        textarea.value = sortedSnippets.join('\n');
         
         return {
-            total: uniqueSnippets.length,
-            added: uniqueSnippets.length - existingSnippets.length,
-            duplicates: newSnippets.length - (uniqueSnippets.length - existingSnippets.length)
+            total: sortedSnippets.length,
+            added: sortedSnippets.length - existingSnippets.length,
+            duplicates: newSnippets.length - (sortedSnippets.length - existingSnippets.length)
         };
     };
     
@@ -1422,15 +1458,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 closeTokenizeModal();
                 
                 // Show success message with deduplication info
-                let message = `Successfully fetched ${data.tokens.length} tokens for lemma "${lemma}"`;
-                if (data.original_count && data.original_count > data.count) {
-                    const backendRemoved = data.original_count - data.count;
-                    message += ` (backend removed ${backendRemoved} case-insensitive duplicates)`;
+                let message = `Successfully tokenized Greek lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
                 }
+                
                 if (result.duplicates > 0) {
-                    message += ` (${result.duplicates} duplicates already existed in textarea)`;
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
                 }
-                message += `. Total unique snippets: ${result.total}`;
+                message += `\nTotal unique snippets: ${result.total}`;
                 alert(message);
             } else {
                 alert('Error: ' + (data.error || 'Unknown error occurred'));
@@ -1537,6 +1576,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const selectedCheckboxes = document.querySelectorAll('.action-checkbox:checked');
         const selectedActions = [];
         
+        // Get global Morpheus data if available
+        const globalMorpheusData = window.morpheusTokenize ? {
+            disambiguation: window.morpheusTokenize.disambiguationData,
+            analysis: window.morpheusTokenize.analysisData
+        } : null;
+        
         selectedCheckboxes.forEach(checkbox => {
             const action = {
                 ps_id: checkbox.dataset.psId,
@@ -1544,6 +1589,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 action: checkbox.dataset.action,
                 new_hyperlink: checkbox.dataset.newHyperlink
             };
+            
+            // Add Morpheus data if available
+            if (globalMorpheusData && Object.keys(globalMorpheusData.disambiguation).length > 0) {
+                action.morpheus_data = globalMorpheusData;
+            }
             
             if (checkbox.dataset.existingHyperlink) {
                 action.existing_hyperlink = checkbox.dataset.existingHyperlink;
@@ -1958,7 +2008,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <textarea id="snippets-${batchActionCounter}" class="form-control snippet-input" style="min-height: 100px;" placeholder="Enter snippets..."></textarea>
                         <div style="margin-top: 10px; display: flex; gap: 10px;">
                             <button type="button" class="btn btn-info btn-sm" onclick="openTokenizeModalForBatch(${batchActionCounter})">Tokenize (Greek)</button>
-                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Feature coming soon">Tokenize (Latin)</button>
+                            <button type="button" class="btn btn-info btn-sm" onclick="openLatinTokenizeModalForBatch(${batchActionCounter})">Tokenize (Latin)</button>
                             <button type="button" class="btn btn-warning btn-sm" onclick="cleanupDuplicateSnippets('snippets-${batchActionCounter}')" title="Remove duplicate snippets from this batch action">Clean Duplicates</button>
                         </div>
                     </div>
@@ -2080,15 +2130,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         // Fetch tokenized forms
-        fetch('{% url "admin:auto_tag_tokenize" %}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken
-            },
-            body: JSON.stringify({ lemma: lemma })
-        })
-        .then(response => response.json())
+        // Initialize Morpheus tokenize if not already done
+        if (!window.morpheusTokenize) {
+            window.morpheusTokenize = new MorpheusTokenize();
+        }
+        
+        // Use Morpheus tokenize for Greek
+        window.morpheusTokenize.tokenizeGreek(lemma)
         .then(data => {
             if (data.success && data.tokens && data.tokens.length > 0) {
                 // Add tokens to snippets textarea with duplicate control
@@ -2099,15 +2147,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 lemmaInput.value = '';
                 
                 // Show success message with deduplication info
-                let message = `Successfully fetched ${data.tokens.length} tokens for lemma "${lemma}"`;
-                if (data.original_count && data.original_count > data.count) {
-                    const backendRemoved = data.original_count - data.count;
-                    message += ` (backend removed ${backendRemoved} case-insensitive duplicates)`;
+                let message = `Successfully tokenized Greek lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
                 }
+                
                 if (result.duplicates > 0) {
-                    message += ` (${result.duplicates} duplicates already existed in textarea)`;
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
                 }
-                message += `. Total unique snippets: ${result.total}`;
+                message += `\nTotal unique snippets: ${result.total}`;
                 alert(message);
             } else {
                 alert('No tokens found for the given lemma.');
@@ -2116,6 +2167,117 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(error => {
             console.error('Error:', error);
             alert('Error fetching tokens. Please try again.');
+        });
+    };
+    
+    // Latin tokenization functions for batch actions
+    window.openLatinTokenizeModalForBatch = function(actionId) {
+        // Create a modal for this specific batch action
+        const modalId = `latin-tokenize-modal-batch-${actionId}`;
+        let modal = document.getElementById(modalId);
+        
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = modalId;
+            modal.className = 'modal';
+            modal.style.cssText = 'display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);';
+            
+            modal.innerHTML = `
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Tokenize Latin Forms</h2>
+                        <span class="close" onclick="closeLatinTokenizeModalForBatch(${actionId})" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="latin-lemma-input-batch-${actionId}">Enter Latin Lemma:</label>
+                        <input type="text" id="latin-lemma-input-batch-${actionId}" class="form-control" placeholder="Enter Latin lemma (e.g., mare)" required>
+                        <div class="help-text">Enter a Latin lemma to fetch all its attested forms using Morpheus.</div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeLatinTokenizeModalForBatch(${actionId})">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="tokenizeLatinLemmaForBatch(${actionId})">Tokenize Latin</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+        
+        modal.style.display = 'block';
+    };
+    
+    window.closeLatinTokenizeModalForBatch = function(actionId) {
+        const modal = document.getElementById(`latin-tokenize-modal-batch-${actionId}`);
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    };
+    
+    window.tokenizeLatinLemmaForBatch = function(actionId) {
+        const lemmaInput = document.getElementById(`latin-lemma-input-batch-${actionId}`);
+        const lemma = lemmaInput.value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a Latin lemma.');
+            return;
+        }
+        
+        // Get CSRF token robustly
+        let csrfToken = null;
+        try {
+            if (typeof getCSRFToken === 'function') {
+                csrfToken = getCSRFToken();
+            }
+        } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+        if (!csrfToken) {
+            alert('Unable to find CSRF token. Please refresh the page and try again.');
+            return;
+        }
+        
+        // Initialize Morpheus tokenize if not already done
+        if (!window.morpheusTokenize) {
+            window.morpheusTokenize = new MorpheusTokenize();
+        }
+        
+        // Use Morpheus tokenize for Latin
+        window.morpheusTokenize.tokenizeLatin(lemma)
+        .then(data => {
+            if (data.success && data.tokens && data.tokens.length > 0) {
+                // Add tokens to snippets textarea with duplicate control
+                const snippetsTextarea = document.getElementById(`snippets-${actionId}`);
+                const result = addSnippetsWithDuplicateControl(snippetsTextarea, data.tokens);
+                
+                closeLatinTokenizeModalForBatch(actionId);
+                lemmaInput.value = '';
+                
+                // Show success message with deduplication info
+                let message = `Successfully tokenized Latin lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
+                }
+                
+                if (result.duplicates > 0) {
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
+                }
+                message += `\nTotal unique snippets: ${result.total}`;
+                alert(message);
+            } else {
+                alert('No tokens found for the given Latin lemma.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error fetching Latin tokens. Please try again.');
         });
     };
     
@@ -2578,11 +2740,42 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             es.addEventListener('error', function(evt) {
-                window.isMultipleBatchOperationRunning = false;
+                console.warn('SSE connection error for multiple batch, switching to polling fallback');
                 try { es.close(); } catch (e) {}
                 window.multipleBatchEventSource = null;
-                const progressSection = document.getElementById('progress-section');
-                if (progressSection) { progressSection.style.display = 'none'; }
+                
+                // Don't hide the progress section or stop the operation
+                // Instead, fall back to polling
+                if (!window.multipleBatchProgressInterval) {
+                    const progressInterval = setInterval(() => {
+                        fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.success) {
+                                    updateProgressDisplay(data.progress);
+                                    if (data.progress.status === 'completed' || data.progress.status === 'error') {
+                                        clearInterval(progressInterval);
+                                        window.isMultipleBatchOperationRunning = false;
+                                        window.multipleBatchProgressInterval = null;
+                                        setTimeout(() => {
+                                            const progressSection = document.getElementById('progress-section');
+                                            if (progressSection) { progressSection.style.display = 'none'; }
+                                            alert(data.progress.message || 'Multiple-batch operation completed.');
+                                        }, 2000);
+                                    }
+                                } else {
+                                    clearInterval(progressInterval);
+                                    window.isMultipleBatchOperationRunning = false;
+                                    window.multipleBatchProgressInterval = null;
+                                }
+                            })
+                            .catch((error) => {
+                                console.warn('Polling error:', error);
+                                // Don't stop immediately on network errors, keep trying
+                            });
+                    }, 2000);
+                    window.multipleBatchProgressInterval = progressInterval;
+                }
             });
 
             es.addEventListener('timeout', function(evt) {
@@ -2673,22 +2866,68 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
-    // Also cleanup when the page is hidden (e.g., tab switch)
+    // Handle page visibility changes (tab switching)
     document.addEventListener('visibilitychange', function() {
         if (document.hidden) {
-            stopProgressTracking();
-            // Clear progress animation intervals
-            if (window.batchProgressInterval) {
-                clearInterval(window.batchProgressInterval);
-                window.batchProgressInterval = null;
-            }
-            if (window.multipleBatchProgressInterval) {
-                clearInterval(window.multipleBatchProgressInterval);
-                window.multipleBatchProgressInterval = null;
-            }
+            // Page is now hidden (user switched to another tab)
+            // Close EventSource to save resources, but DON'T stop the operation or hide UI
             if (window.multipleBatchEventSource) {
+                console.log('Tab hidden: closing SSE connection');
                 try { window.multipleBatchEventSource.close(); } catch (e) {}
                 window.multipleBatchEventSource = null;
+            }
+        } else {
+            // Page is now visible again (user returned to this tab)
+            // Reconnect if an operation is still running
+            if (window.isMultipleBatchOperationRunning && currentOperationId) {
+                console.log('Tab visible: reconnecting to operation:', currentOperationId);
+                // Re-establish the EventSource connection
+                if (typeof EventSource !== 'undefined' && !window.multipleBatchEventSource) {
+                    const streamUrl = `{% url "admin:auto_tag_progress_stream" "OPERATION_ID" %}`.replace('OPERATION_ID', currentOperationId);
+                    const es = new EventSource(streamUrl);
+                    window.multipleBatchEventSource = es;
+                    
+                    es.addEventListener('progress', function(evt) {
+                        try {
+                            const data = JSON.parse(evt.data);
+                            updateProgressDisplay(data);
+                        } catch (e) {
+                            console.warn('Invalid SSE progress payload', e);
+                        }
+                    });
+                    
+                    es.addEventListener('completed', function(evt) {
+                        try {
+                            const data = JSON.parse(evt.data);
+                            updateProgressDisplay(data);
+                        } catch (e) {}
+                        window.isMultipleBatchOperationRunning = false;
+                        try { es.close(); } catch (e) {}
+                        window.multipleBatchEventSource = null;
+                        setTimeout(() => {
+                            const progressSection = document.getElementById('progress-section');
+                            if (progressSection) { progressSection.style.display = 'none'; }
+                            alert(data.message || 'Multiple-batch operation completed.');
+                        }, 2000);
+                    });
+                    
+                    es.addEventListener('error', function(evt) {
+                        console.warn('SSE error after reconnect, using polling');
+                        try { es.close(); } catch (e) {}
+                        window.multipleBatchEventSource = null;
+                        // Fall back to polling (implemented in main error handler)
+                    });
+                }
+                
+                // Also fetch current progress immediately
+                fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', currentOperationId))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success && data.progress) {
+                            updateProgressDisplay(data.progress);
+                        }
+                    })
+                    .catch(() => {});
             }
         }
     });

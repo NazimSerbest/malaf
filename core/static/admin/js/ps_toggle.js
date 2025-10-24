@@ -643,6 +643,93 @@ function initializeHyperlinkHover() {
         link.addEventListener('mouseenter', link.hoverHandler);
         link.addEventListener('mouseleave', link.leaveHandler);
     });
+    
+    // Handle hover on annotation spans (for content_text_preview)
+    const annotationSpans = document.querySelectorAll('.annotation');
+    
+    annotationSpans.forEach(function(span) {
+        // Remove existing event listeners
+        if (span.hoverHandler) {
+            span.removeEventListener('mouseenter', span.hoverHandler);
+            span.removeEventListener('mouseleave', span.hoverHandler);
+        }
+        
+        // Create new event handlers
+        span.hoverHandler = function(e) {
+            e.stopPropagation(); // Prevent event bubbling
+            const tagCodes = span.getAttribute('data-tag-codes');
+            if (tagCodes) {
+                // Split comma-separated tag codes and highlight all of them
+                const codes = tagCodes.split(',').map(code => code.trim());
+                codes.forEach(code => {
+                    if (code) {
+                        applyHoverHighlight(code, span);
+                    }
+                });
+            }
+        };
+        
+        span.leaveHandler = function(e) {
+            clearHoverHighlight();
+        };
+        
+        // Add event listeners
+        span.addEventListener('mouseenter', span.hoverHandler);
+        span.addEventListener('mouseleave', span.leaveHandler);
+    });
+    
+    // Handle hover on hyperlinks to highlight corresponding annotation spans in same row
+    const hyperlinks = document.querySelectorAll('.content-hyperlink');
+    
+    hyperlinks.forEach(function(link) {
+        // Remove existing event listeners
+        if (link.hoverHandler) {
+            link.removeEventListener('mouseenter', link.hoverHandler);
+            link.removeEventListener('mouseleave', link.hoverHandler);
+        }
+        
+        // Create new event handlers
+        link.hoverHandler = function(e) {
+            const tagCode = link.getAttribute('data-code');
+            
+            if (tagCode) {
+                // Find the row containing this hyperlink
+                const row = link.closest('tr');
+                
+                if (row) {
+                    // Find annotation spans in the same row that have this tag code
+                    const annotationSpans = row.querySelectorAll('.annotation');
+                    
+                    annotationSpans.forEach(function(span) {
+                        const tagCodes = span.getAttribute('data-tag-codes');
+                        
+                        if (tagCodes) {
+                            const codes = tagCodes.split(',').map(code => code.trim());
+                            
+                            if (codes.includes(tagCode)) {
+                                span.classList.add('highlighted');
+                            }
+                        }
+                    });
+                }
+            }
+        };
+        
+        link.leaveHandler = function(e) {
+            // Remove highlighting from all annotation spans in the same row
+            const row = link.closest('tr');
+            if (row) {
+                const annotationSpans = row.querySelectorAll('.annotation.highlighted');
+                annotationSpans.forEach(function(span) {
+                    span.classList.remove('highlighted');
+                });
+            }
+        };
+        
+        // Add event listeners
+        link.addEventListener('mouseenter', link.hoverHandler);
+        link.addEventListener('mouseleave', link.leaveHandler);
+    });
 }
 
 // Function to highlight inline hyperlinks that match the object-id (all instances)
@@ -658,6 +745,18 @@ function highlightInlineHyperlinks(objectId, container) {
         linkedNameHyperlinks.forEach(function(link) {
             link.classList.add('highlighted');
         });
+        
+        // Also highlight annotation spans that contain this objectId in their data-tag-codes
+        const annotationSpans = container.querySelectorAll('.annotation');
+        annotationSpans.forEach(function(span) {
+            const tagCodes = span.getAttribute('data-tag-codes');
+            if (tagCodes) {
+                const codes = tagCodes.split(',').map(code => code.trim());
+                if (codes.includes(objectId)) {
+                    span.classList.add('highlighted');
+                }
+            }
+        });
 }
 
 // Function to unhighlight inline hyperlinks
@@ -672,6 +771,18 @@ function unhighlightInlineHyperlinks(objectId, container) {
         
         linkedNameHyperlinks.forEach(function(link) {
             link.classList.remove('highlighted');
+        });
+        
+        // Also unhighlight annotation spans that contain this objectId in their data-tag-codes
+        const annotationSpans = container.querySelectorAll('.annotation');
+        annotationSpans.forEach(function(span) {
+            const tagCodes = span.getAttribute('data-tag-codes');
+            if (tagCodes) {
+                const codes = tagCodes.split(',').map(code => code.trim());
+                if (codes.includes(objectId)) {
+                    span.classList.remove('highlighted');
+                }
+            }
         });
 }
 
@@ -719,6 +830,11 @@ function initializeHyperlinkHighlighting() {
 
 // Initialize hyperlink hover when script loads
 robustInitializeHyperlinkHover();
+
+// Also initialize after a longer delay to ensure all elements are loaded
+setTimeout(function() {
+    initializeHyperlinkHover();
+}, 3000);
 
 // HTMX event handling is now consolidated in tag_hierarchy_filter.js
 

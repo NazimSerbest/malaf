@@ -335,19 +335,21 @@ LOGGING = {
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
+# Password validation - DISABLED FOR DEVELOPMENT
+# TODO: Re-enable these validators before production deployment
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    # {
+    #     'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    # },
+    # {
+    #     'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    # },
+    # {
+    #     'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    # },
+    # {
+    #     'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    # },
 ]
 
 
@@ -367,6 +369,16 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Morpheus Configuration
+# Path to Morpheus installation directory (now configurable via environment)
+MORPHEUS_PATH = os.environ.get('MORPHEUS_PATH', str(Path(BASE_DIR) / 'morpheus'))
+
+# Morpheus binary (cruncher) - auto-constructed from MORPHEUS_PATH if not set
+MORPHEUS_BIN = os.environ.get('MORPHEUS_BIN', str(Path(MORPHEUS_PATH) / 'bin' / 'cruncher'))
+
+# Morpheus stemlib directory - auto-constructed from MORPHEUS_PATH if not set
+MORPHEUS_LIB = os.environ.get('MORPHEUS_LIB', str(Path(MORPHEUS_PATH) / 'stemlib'))
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
@@ -400,5 +412,9 @@ else:
     pass
 
 # Feature flags
+# Control synchronization signals between PS and PS2 name fields
+PS_PS2_SYNC_ENABLED = False
+# Control synchronization signals between PS and PS2 name fields
+PS_PS2_SYNC_ENABLED = False
 # Control synchronization signals between PS and PS2 name fields
 PS_PS2_SYNC_ENABLED = False

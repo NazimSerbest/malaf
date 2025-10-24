@@ -25,7 +25,8 @@ from core.views_package.health_views import (
     task_status, monitoring_dashboard, update_alert_thresholds, toggle_monitoring
 )
 from core.admin.views.favorites_views import (
-    get_user_favorites, save_user_favorites, add_user_favorite, remove_user_favorite
+    get_user_favorites, save_user_favorites, add_user_favorite, remove_user_favorite,
+    add_tag_favorite, remove_tag_favorite, search_authors, search_titles
 )
 
 urlpatterns = [
@@ -36,6 +37,10 @@ urlpatterns = [
     path('admin/favorites/save/', save_user_favorites, name='save_user_favorites'),
     path('admin/favorites/add/', add_user_favorite, name='add_user_favorite'),
     path('admin/favorites/remove/', remove_user_favorite, name='remove_user_favorite'),
+    path('admin/favorites/tag/add/', add_tag_favorite, name='add_tag_favorite'),
+    path('admin/favorites/tag/remove/', remove_tag_favorite, name='remove_tag_favorite'),
+    path('admin/favorites/search/authors/', search_authors, name='search_authors'),
+    path('admin/favorites/search/titles/', search_titles, name='search_titles'),
     
     path('admin/', custom_admin_site.urls),  # Use the custom admin site
     
