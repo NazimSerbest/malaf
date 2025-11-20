@@ -1,0 +1,483 @@
+AUTHORS WITHOUT DATE INFORMATION
+==================================================
+
+Total dateless authors: 475
+Total PS records affected: 291310
+
+AUTHORS SORTED BY RECORD COUNT (highest first):
+--------------------------------------------------
+2dScholia In Homerum: 39,216 records
+2dScholia In Aristophanem: 29,248 records
+2dScholia In Aeschylum: 24,945 records
+2dTitus Livius Livy: 20,488 records
+2dMarcus Tullius Cicero Cicero Tully: 14,462 records
+2dScholia In Sophoclem: 13,318 records
+2dScholia In Pindarum: 10,092 records
+2dIustinianus Justinian Digest: 9,623 records
+2dMaurus Servius Honoratus Servius: 9,587 records
+2dGaius Plinius Secundus Pliny: 7,207 records
+2dScholia In Euripidem: 6,412 records
+2dScholia In Nicandrum: 5,094 records
+2dScholia In Demosthenem: 4,848 records
+2dScriptores Historiae Augustae: 4,791 records
+2dScholia In Oppianum: 4,593 records
+2dScholia In Aelium Aristidem: 4,476 records
+2dAnthologia Graeca AG: 4,131 records
+2dScholia In Platonem: 3,713 records
+2dScholia In Hesiodum: 3,441 records
+2dPomponius Porphyrio: 3,245 records
+2dGaius Iulius Caesar Caesar: 3,197 records
+2dScholia In Euclidem: 2,978 records
+2dC. Plinius Caecilius Secundus Pliny: 2,944 records
+2dScholia In Thucydidem: 2,909 records
+2dMarcus Terentius Varro Varro: 2,454 records
+2dScholia In Theocritum: 2,436 records
+2dAnthologiae Graecae Appendix: 2,309 records
+2dPaulus Med.: 2,103 records
+2dMaximus Soph.: 1,979 records
+2dStrabo Geogr.: 1,620 records
+2dScholia In Lucianum: 1,424 records
+2dPetronius: 1,264 records
+2dHyginus, myth.: 1,235 records
+2dComica Adespota (CAF): 1,231 records
+2dTragica Adespota: 1,181 records
+2dHomerus Epic. Homer: 1,137 records
+2dScholia In Aristotelem: 1,126 records
+2dLucius Annaeus Seneca senior: 1,124 records
+2dGaius, iur. Gaius: 1,111 records
+2dValerius Maximus: 1,034 records
+2dScholia In Lycophronem: 1,007 records
+2dSoranus Med.: 960 records
+2dMarcus Cornelius Fronto: 931 records
+2dMarcus Porcius Cato Cato: 920 records
+2dLexica Segueriana: 799 records
+2dScholia In Callimachum: 773 records
+2dVitruvius: 742 records
+2dRufus Med.: 739 records
+2dScholia In Aratum: 706 records
+2dVelleius Paterculus: 646 records
+2dZeno of Verona: 623 records
+2dCaelius Apicius: 601 records
+2dCommentaria In Dionysii Thracis Artem Grammaticam: 596 records
+2dLongus Scr. Erot.: 535 records
+2dPublius Vergilius Maro Virgil Vergil: 533 records
+2dScholia In Aeschinem: 520 records
+2dSilius Italicus: 500 records
+2dPublius Papinius Statius: 487 records
+2dAnonymi Medici Med.: 475 records
+2dAppendix Proverbiorum: 445 records
+2dCelsus Phil.: 429 records
+2dFragmenta Alchemica: 428 records
+2dAnonymi In Aristotelis Ethica Nicomachea Phil.: 421 records
+2dBellum Africum [Anonymous]: 411 records
+2dZeno Phil.: 375 records
+2dAnonymi In Aristotelis Sophisticos Elenchos Phil.: 374 records
+2dQuintus Epic.: 360 records
+2dPublius Terentius Afer Terence: 355 records
+2dPomponius Mela: 354 records
+2dParthenius Myth.: 352 records
+2dRhetorica Anonyma: 346 records
+2dBellum Alexandrinum [Anonymous]: 342 records
+2dMarcus Annaeus Lucanus: 337 records
+2dScholia In Apollonium Rhodium: 333 records
+2dScholia In Dionysium Periegetam: 329 records
+2dOrphica: 324 records
+2dTitus Lucretius Carus: 324 records
+2dLucius Ampelius: 317 records
+2dParaphrases In Dionysium Periegetam: 309 records
+2dScribonius Largus: 288 records
+2dAnonymi In Aristotelis Artem Rhetoricam Rhet.: 274 records
+2dScholia In Xenophontem: 274 records
+2dPhilumenus Med.: 239 records
+2dBellum Hispaniense [Anonymous]: 236 records
+2dHyginus Astronomus: 236 records
+2dComica Adespota (FCG): 227 records
+2dAnonymi Epici et Lyrici: 211 records
+2dMarcus Valerius Probus: 211 records
+2dQuintus Horatius Flaccus Horace: 208 records
+2dScholia In Diophantum: 200 records
+2d[Longinus] Rhet. Pseudo-Longinus: 186 records
+2dLyrica Adespota (PMG): 184 records
+2dMarcus Manilius Manilius: 177 records
+2dLyrica Adespota (SLG): 170 records
+2dAnonymi Historici (FGrH): 164 records
+2dDecimus Iunius Iuvenalis Juvenal: 164 records
+2dFavorinus Phil. et Rhet.: 164 records
+2dLexica Synonymica: 164 records
+2dAlbinus Phil.: 159 records
+2dPseudo-Varro: 159 records
+2dMagica: 151 records
+2dSerenus Geom.: 150 records
+2dLucius Cornelius Sisenna: 149 records
+2dPhaedrus: 144 records
+2dComica Adespota (CGFPR): 143 records
+2dHyginus Gromaticus: 130 records
+2dAnonymi In Aristotelis Librum De Interpretatione Phil.: 124 records
+2dAppendix Vergiliana: 123 records
+2dSallustius Phil.: 122 records
+2dTerentianus Maurus: 120 records
+2dSextus Pompeius Festus: 118 records
+2dC. Iul. Caes. Augustus Octavianus: 115 records
+2dSextus Propertius: 111 records
+2dVitae Prophetarum: 108 records
+2dAnonyma De Musica Scripta Bellermanniana: 105 records
+2dPaulus Astrol.: 103 records
+2dVitae Arati Et Varia De Arato: 100 records
+2dQuintus Asconius Pedianus: 89 records
+2dPriapea: 87 records
+2dPriscus Hist. et Rhet.: 87 records
+2dScholia In Isocratem: 84 records
+2dLucius Volusius Maecianus: 83 records
+2dVitae Aristotelis: 82 records
+2dScholia In Dionysium Byzantium: 81 records
+2dQuintus Claudius Quadrigarius: 78 records
+2dQuintus Serenus (Sammonicus): 77 records
+2dLucius Annaeus Cornutus Phil.: 76 records
+2dAltercatio Hadr. et Epicteti: 74 records
+2dQuintus Ennius: 74 records
+2dAnonymi In Aristotelis Categorias Phil.: 72 records
+2dPythagoristae (D-K) Phil.: 70 records
+2dL. Aelius Praeconinus Stilo: 69 records
+2dAnonymi Geographiae Expositio Compendiaria: 68 records
+2dCassius Longinus Phil. et Rhet.: 68 records
+2dAntipater Phil.: 67 records
+2dComica Adespota (Suppl. Com.): 66 records
+2dAnonymi Grammatici Gramm.: 65 records
+2dScholia In Iamblichum Philosophum: 65 records
+2dLucius Accius: 62 records
+2dQuintus Tullius Cicero: 61 records
+2dElegiaca Adespota (IEG): 59 records
+2dAnonymi In Aristotelis Librum Alterum Analyticorum Posteriorum Commentarium: 57 records
+2dIambica Adespota (IEG): 55 records
+2dPompeius Trogus: 55 records
+2dAemilius Asper: 49 records
+2dLucius Livius Andronicus: 49 records
+2dPhilumenus medicus: 49 records
+2dScholia in Maximum Confessorem: 49 records
+2dAnonymi Paradoxographi: 48 records
+2dDidascaliae et Argum. in Plautum: 47 records
+2dIambica Adespota (ALG): 46 records
+2dMaximus Astrol.: 46 records
+2dScholia In Clementem Alexandrinum: 46 records
+2dClaudius Caesar Germanicus: 45 records
+2dPublius Nigidius Figulus: 45 records
+2dHomerus Latinus: 44 records
+2dPublius Rutilius Lupus: 44 records
+2dCarmen de Bello Aegyptiaco: 43 records
+2dPseudo-Auctores Hellenistae (PsVTGr): 43 records
+2dLucius Coelius Antipater: 42 records
+2dCarmina Popularia (PMG): 40 records
+2dMarcus Cornelius Fronto Rhet.: 40 records
+2dPublilius Syrus: 40 records
+2dGaius Suetonius Tranquillus Gramm. et Hist.: 38 records
+2dVelius Longus: 37 records
+2d[Musaeus] Phil.: 37 records
+2dCarmina Convivialia (PMG): 36 records
+2dLaevius: 35 records
+2dLucius Cincius: 35 records
+2dTitus Calpurnius Siculus: 35 records
+2dProlegomena De Comoedia: 34 records
+2dSiculus Flaccus: 33 records
+2dQuintus Terentius Scaurus: 32 records
+2dMarcus Verrius Flaccus: 31 records
+2dMenandri Et Philistionis Sententiae: 31 records
+2dScholia In Pausaniam: 28 records
+2dSeptimius Serenus: 26 records
+2dFragmenta Anonyma (PsVTGr): 25 records
+2dMarcus Antistius Labeo: 25 records
+2dQuintus Remmius Palaemon: 25 records
+2dAndron Hist.: 24 records
+2dAnonymi Fragmenta de Iure Fisci: 24 records
+2dFragmenta Bobiensia: 23 records
+2dAnonymi Comici et Tragici: 22 records
+2dGaius Asinius Pollio: 22 records
+2dLucius Afranius: 22 records
+2dMarcus Pacuvius: 22 records
+2dP. Terentius Varro Atacinus: 22 records
+2dMaximus Rhet.: 21 records
+2dMaximus Theol.: 21 records
+2dArgum. Aen. et Tetrast.: 20 records
+2dDidascaliae et Per. in Terentium: 19 records
+2dPublius Rutilius Rufus Hist.: 19 records
+2dSinnius Capito: 19 records
+2dAemilius Macer: 18 records
+2dBalbus, grom.: 18 records
+2dLexicon Rhetoricum Cantabrigiense: 18 records
+2dLucius Licinius Crassus: 18 records
+2dNicanor Gramm.: 18 records
+2dServius Sulpicius Rufus: 18 records
+2dAnonymi De Barbarismo Et Soloecismo Gramm.: 16 records
+2dMarcus Furius Bibaculus: 16 records
+2dSeverus Soph.: 16 records
+2dVitae Homeri: 16 records
+2dAnonymi de Differentiis [Fronto]: 15 records
+2dM. Valerius Messalla Corvinus: 15 records
+2dMarcus Iuventius Laterensis: 14 records
+2dParodica Anonyma: 14 records
+2dSempronius Asellio: 14 records
+2dVeranius: 14 records
+2dCapito Hist.: 13 records
+2dCornificius Longus: 13 records
+2dLucius Annaeus Cornutus: 13 records
+2dLucius Ateius Praetextatus: 13 records
+2dM. Valerius Messalla Rufus: 13 records
+2dP. Cornel. Scipio Aem. Afr.: 13 records
+2dGaius Cilnius Maecenas: 12 records
+2dLucius Calpurnius Piso Frugi: 12 records
+2dLucius Pomponius Bononiensis: 12 records
+2dMarcus Aemilius Scaurus: 12 records
+2dQ. Mucius Scaevola [pontifex]: 12 records
+2dAnonymi In Oppiani Opera: 11 records
+2dGaius Fannius: 11 records
+2dIulius Modestus: 11 records
+2dIulius Valerius: 11 records
+2dLaus Pisonis: 11 records
+2dSextus Turpilius: 11 records
+2dVitae Pindari Et Varia De Pindaro: 11 records
+2dDomitius Marsus: 10 records
+2dPublius Rutilius Rufus: 10 records
+2dValerius Antias: 10 records
+2dDecimus Laberius: 9 records
+2dGaius Licinius Macer: 9 records
+2dGavius Bassus: 9 records
+2dMarcus Caelius Rufus: 9 records
+2dSantra: 9 records
+2dTitinius: 9 records
+2dCaesellius Vindex: 8 records
+2dGaius Scr. Eccl.: 8 records
+2dHostius: 8 records
+2dLucius Arruntius: 8 records
+2dMarcus Antonius triumvir: 8 records
+2dQuintus Aelius Tubero: 8 records
+2dRufus Soph.: 8 records
+2dSueius: 8 records
+2dFenestella: 7 records
+2dGaius Erucius: 7 records
+2dGaius Memmius L. f.: 7 records
+2dGaius Trebatius Testa: 7 records
+2dGaius Valgius Rufus: 7 records
+2dHadrianus: 7 records
+2dMarcus Iunius Gracchanus: 7 records
+2dNovius, comoed.: 7 records
+2dServius Clodius: 7 records
+2d[Hippothoon] Trag.: 7 records
+2dBucolica Einsidlensia: 6 records
+2dEtymologia Alphabeti: 6 records
+2dGaius Calpurnius Piso: 6 records
+2dGaius Oppius: 6 records
+2dImperator Nero: 6 records
+2dLucius Varius Rufus: 6 records
+2dManius Manilius: 6 records
+2dMarcus Porcius Cato Uticensis: 6 records
+2dPorcius Licinus: 6 records
+2dSacra Argeorum: 6 records
+2dScholia In Theonem Rhetorem: 6 records
+2dGaius Iulius Caesar Strabo: 5 records
+2dGranius Flaccus: 5 records
+2dL. Aurel. Avianius Symmachus: 5 records
+2dLucius Cincius Alimentus Hist.: 5 records
+2dMarcus Tullius Tiro: 5 records
+2dPhilippus Hist.: 5 records
+2dQuintus Lutatius Catulus: 5 records
+2dQuintus Valerius Soranus: 5 records
+2dRabirius: 5 records
+2d[Homerus] Epic.: 5 records
+2dAlfius Avitus: 4 records
+2dAnnianus: 4 records
+2dDecimus Iunius Silanus: 4 records
+2dGaius Cornelius Gallus Gallus: 4 records
+2dGaius Laelius Sapiens: 4 records
+2dGeographica Adespota (GGM): 4 records
+2dGnaeus Marcius vates: 4 records
+2dLepidus Hist.: 4 records
+2dLucilius iunior: 4 records
+2dLucius Cornelius Sulla: 4 records
+2dQ. Caecilius Metellus Numid.: 4 records
+2dQuintus Hortensius Hortalus: 4 records
+2dSulpicia, Caleni uxor: 4 records
+2dTimagoras Hist.: 4 records
+2dVibius Crispus: 4 records
+2dVitae Oppiani: 4 records
+2dVolcacius Sedigitus: 4 records
+2dZeno Hist.: 4 records
+2dAndron Geogr.: 3 records
+2dAntonius Panurgus: 3 records
+2dAppius Claudius Caecus: 3 records
+2dAufidius Bassus: 3 records
+2dAulus Cremutius Cordus: 3 records
+2dBruttedius Niger: 3 records
+2dCommentarius Anquisit. Sergii: 3 records
+2dDemonax Trag.: 3 records
+2dDiophantus Comic.: 3 records
+2dEgnatius: 3 records
+2dGaius Clodius Licinus: 3 records
+2dGaius Servilius Glaucia: 3 records
+2dGannius: 3 records
+2dLaelius Felix: 3 records
+2dLucius Cassius Longinus: 3 records
+2dLucius Iulius Caesar: 3 records
+2dLucius Orbilius Pupillus: 3 records
+2dManilius, poet.: 3 records
+2dMarcus Iunius Brutus [iur.]: 3 records
+2dMarcus Iunius Brutus [tyr.]: 3 records
+2dModeratus Phil.: 3 records
+2dNaevius, iunior: 3 records
+2dNinnius Crassus: 3 records
+2dNumitorius: 3 records
+2dP. Cornel. Scipio Nasica Ser.: 3 records
+2dPaulus Quaestor: 3 records
+2dPhilippus Comic.: 3 records
+2dPublilius Optatianus Porfyrius: 3 records
+2dPublius Cominius: 3 records
+2dQ. Aurelius Memmius Symmachus: 3 records
+2dQ. Fabius Maximus Servilianus: 3 records
+2dQuintus Cornificius: 3 records
+2dQuintus Servilius Caepio: 3 records
+2dSaserna: 3 records
+2dSclerias Trag.: 3 records
+2dSeverus Phil.: 3 records
+2dTarquitius Priscus: 3 records
+2dTitius, gram.: 3 records
+2dTitus Labienus: 3 records
+2dTitus Quinctius Atta: 3 records
+2dValerius Aedituus: 3 records
+2dVitae Aeschinis: 3 records
+2dAemilius Sura: 2 records
+2dAlbinus, poet.: 2 records
+2dAlcimenes Comic.: 2 records
+2dAufustius: 2 records
+2dAugeas Comic.: 2 records
+2dAulus Cascellius: 2 records
+2dAutocharis Hist.: 2 records
+2dCallicrates Comic.: 2 records
+2dClaudius Casilon Gramm.: 2 records
+2dCn. Arulenus Caelius Sabinus: 2 records
+2dCn. Cornel. Lentulus Marcell.: 2 records
+2dCornelia, mater Gracchorum: 2 records
+2dCornelius Epicadus: 2 records
+2dGaius Aquilius Gallus: 2 records
+2dGaius Asinius Gallus: 2 records
+2dGaius Papirius Carbo: 2 records
+2dGaius Scribonius Curio pater: 2 records
+2dImp. Marcus Ulpius Traianus Trajan: 2 records
+2dIsidorus Trag.: 2 records
+2dIulius Montanus: 2 records
+2dLucius Cincius Alimentus: 2 records
+2dLucius Herennius Balbus: 2 records
+2dLucius Marcius Philippus: 2 records
+2dLucius Neratius Priscus: 2 records
+2dM. Aemilius Lepidus Porcina: 2 records
+2dMarcus Antonius: 2 records
+2dMarcus Calidius: 2 records
+2dMarcus Porcius Cato M.f.M.n.: 2 records
+2dMimi Poetarum Incertorum: 2 records
+2dParthenius Presbyter: 2 records
+2dPompilius: 2 records
+2dPrecatio Terrae: 2 records
+2dPublius Alfenus Varus: 2 records
+2dPublius Cannutius: 2 records
+2dPublius Pomponius Secundus: 2 records
+2dPublius Saturius: 2 records
+2dQ. Caecilius Metellus Maced.: 2 records
+2dQuintus Mucius Scaevola: 2 records
+2dSextus (vel Spurius) Ennius: 2 records
+2dTicidas: 2 records
+2dVagellius: 2 records
+2d[Menippus] Comic.: 2 records
+2dAblabius: 1 records
+2dAlbinovanus Pedo: 1 records
+2dAnaxion Trag.: 1 records
+2dAnonymi Grammatici: 1 records
+2dAprissius (?): 1 records
+2dAquilius, comoed.: 1 records
+2dArbonius Silo: 1 records
+2dAtilius: 1 records
+2dAttius Labeo: 1 records
+2dAulus Caecina: 1 records
+2dAulus Furius Antias: 1 records
+2dAulus Postumius Albinus: 1 records
+2dAurelius Augustinus: 1 records
+2dCaecilius Metellus: 1 records
+2dCaelius Aurelianus: 1 records
+2dCarmen Arvale: 1 records
+2dCarmen Devotionis: 1 records
+2dCarmen Evocationis: 1 records
+2dClodius Tuscus: 1 records
+2dCn. Cornel. Lentulus Gaetulicus: 1 records
+2dCommentarii Augurum: 1 records
+2dCommentarii Consulares: 1 records
+2dCornificius Gallus: 1 records
+2dDemetrii Phalerei Epistula: 1 records
+2dDorcatius: 1 records
+2dFabius Dossennus: 1 records
+2dFavorinus: 1 records
+2dGaius Aurelius Cotta: 1 records
+2dGaius Licinius Mucianus: 1 records
+2dGaius Memmius: 1 records
+2dGaius Papirius Carbo Arvina: 1 records
+2dGaius Scribonius Curio avus: 1 records
+2dGaius Titius: 1 records
+2dGaius vel Lucius Caepasius: 1 records
+2dGallus Antipater: 1 records
+2dGnaeus Domitius Ahenobarbus: 1 records
+2dGnaeus Tremelius Scrofa: 1 records
+2dGracchus, trag.: 1 records
+2dHelvius Mancia: 1 records
+2dHilarius Arelatensis: 1 records
+2dIdaeus Epic.: 1 records
+2dIulius Africanus: 1 records
+2dIulius Atherianus: 1 records
+2dIuventius, comoed.: 1 records
+2dJusjurandum Medicum: 1 records
+2dL. Aemilius L.f.M.n. Paulus: 1 records
+2dLatin Canon: 1 records
+2dLentulus, mimus: 1 records
+2dLicinius Imbrex: 1 records
+2dLucius Novius: 1 records
+2dLucius Quinctius: 1 records
+2dLucius Verginius Rufus: 1 records
+2dLuscius Lanuvinus: 1 records
+2dMarcus Aurelius: 1 records
+2dMarcus Duronius: 1 records
+2dMarianus: 1 records
+2dMarullus: 1 records
+2dMummius: 1 records
+2dP. Cornel. Scipio Afr. ma.: 1 records
+2dPapinius, epigram.: 1 records
+2dPassienus Crispus: 1 records
+2dPetron Phil.: 1 records
+2dPhrynichus II Trag.: 1 records
+2dPrecatio Omnium Herbarum: 1 records
+2dPriscus Epic.: 1 records
+2dPseudo-Agathon Epigr.: 1 records
+2dPublius Aufidius Namusa: 1 records
+2dPublius Clodius Pulcher: 1 records
+2dPublius Cornelius Dolabella: 1 records
+2dPublius Mucius Scaevola: 1 records
+2dPupius (?): 1 records
+2dQ. Lutatius Catulus iunior: 1 records
+2dQ. Pompeius Q.f.A.n. Rufus: 1 records
+2dQ. Pompeius Q.f.Q.n. Rufus: 1 records
+2dSabidius: 1 records
+2dScaevus Memor: 1 records
+2dSentius Augurinus: 1 records
+2dSevius Nicanor: 1 records
+2dSextilius Ena: 1 records
+2dSextus Paconianus: 1 records
+2dSextus Pomponius: 1 records
+2dStaberius Eros: 1 records
+2dTabulae Censoriae: 1 records
+2dTelauges Phil.: 1 records
+2dTimesitheus Trag.: 1 records
+2dTitus Annius Luscus: 1 records
+2dTrabea: 1 records
+2dTullius Laurea: 1 records
+2dTurnus: 1 records
+2dTurranius Niger: 1 records
+2dValerius, comoed.: 1 records
+2dVita Iuvenalis: 1 records
+2dVita Sophoclis: 1 records
+2dVitae Dionysii Periegetae: 1 records
+2dVitae Hesiodi Particula: 1 records
+2dVolumnius: 1 records
+2dZenodotus Trag.: 1 records

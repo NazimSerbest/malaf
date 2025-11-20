@@ -1,0 +1,11 @@
+author,date_earliest_iso,date_earliest_num,date_latest_iso,date_latest_num,status
+Gaius Iulius Caesar Caesar,0120-01-01T00:00:00Z,12001010000,0180-12-31T23:59:59Z,18012312359,found_dates
+C. Plinius Caecilius Secundus Pliny,,,,,no_wikidata_match
+Gaius Plinius Secundus Pliny,0120-01-01T00:00:00Z,12001010000,0180-12-31T23:59:59Z,18012312359,found_dates
+Homerus Epic. Homer,,,,,no_dates_in_wikidata
+Vitruvius,,,,,no_dates_in_wikidata
+Decimus Iunius Iuvenalis Juvenal,,,,,no_dates_in_wikidata
+Publius Vergilius Maro Virgil Vergil,,,,,no_dates_in_wikidata
+Quintus Horatius Flaccus Horace,,,,,no_dates_in_wikidata
+Publius Ovidius Naso Ovid,,,,,no_dates_in_wikidata
+Marcus Tullius Cicero Cicero Tully,,,,,no_dates_in_wikidata

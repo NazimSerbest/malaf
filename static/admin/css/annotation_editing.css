@@ -1,0 +1,221 @@
+/* Annotation editing styles */
+
+/* Annotation text cell styles - matching content_text styling */
+.annotated-text-cell {
+    position: relative;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    padding-top: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    margin: 0;
+    margin-top: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-left: 0;
+    background: transparent;
+}
+
+.annotated-content {
+    position: relative;
+    min-height: 60px;
+    padding: 8px;
+    padding-top: 0px; /* Make room for the top controls */
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    /* Match the font styling of content_text */
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.annotated-content.edit-mode {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    background: white;
+    border: 1px solid #007cba;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px #007cba;
+}
+
+/* Annotation spans */
+.annotation {
+    background-color: #e3f2fd;
+    border: 1px solid #2196f3;
+    border-radius: 2px;
+    padding: 1px 2px;
+    margin: 0 1px;
+    cursor: pointer;
+    position: relative;
+    display: inline-block;
+}
+
+.annotation:hover {
+    background-color: #bbdefb;
+    border-color: #1976d2;
+}
+
+/* Text selection highlight */
+.text-selection-highlight {
+    background-color: #ffff00 !important;
+    color: #000000 !important;
+    font-weight: bold;
+}
+
+/* Tag selection popup */
+.tag-selection-popup {
+    position: absolute;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    z-index: 1000;
+    max-width: 300px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.tag-search-input {
+    width: 100%;
+    padding: 4px;
+    margin-bottom: 8px;
+    border: 1px solid #ddd;
+    border-radius: 2px;
+    font-size: 12px;
+}
+
+.tag-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 4px 8px;
+    margin: 2px 0;
+    border: none;
+    background: #f5f5f5;
+    cursor: pointer;
+    border-radius: 2px;
+    font-size: 12px;
+}
+
+.tag-button:hover {
+    background: #e0e0e0;
+}
+
+/* Annotation controls - matching edit-controls styling */
+.annotation-controls {
+    margin-top: 8px;
+    text-align: right;
+}
+
+.annotation-edit-btn {
+    background: #007cba;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    /* Make button responsive */
+    transition: background-color 0.2s ease;
+}
+
+.annotation-edit-btn:hover {
+    background: #005a87;
+}
+
+.annotation-edit-btn:active {
+    background: #004a6b;
+}
+
+/* Annotation messages */
+.annotation-message {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 10px 15px;
+    border-radius: 4px;
+    color: white;
+    z-index: 1001;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.annotation-message.success {
+    background: #4caf50;
+}
+
+.annotation-message.error {
+    background: #f44336;
+}
+
+/* Annotation tooltip */
+.annotation-tooltip {
+    position: absolute;
+    background: #333;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    z-index: 1002;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+/* Chronometer and counter */
+.annotation-chronometer,
+.annotation-counter {
+    display: inline-block;
+    margin-left: 10px;
+    font-size: 12px;
+    color: #666;
+}
+
+/* Linked names below - matching content_text styling */
+.linked-names-below {
+    margin-top: 8px;
+    padding: 4px;
+    background: #f9f9f9;
+    border-radius: 3px;
+}
+
+.color-line {
+    margin-bottom: 4px;
+}
+
+.content-hyperlink.linked-name-below {
+    font-weight: bold;
+    text-decoration: underline;
+    margin-right: 8px;
+}
+
+.content-hyperlink.linked-name-below:hover {
+    text-decoration: none;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .annotated-text-cell {
+        padding: 0;
+    }
+    
+    .annotated-content {
+        font-size: 12px;
+        padding: 4px;
+        padding-top: 0px; /* Keep room for controls */
+    }
+    
+    .tag-selection-popup {
+        max-width: 250px;
+        max-height: 150px;
+    }
+}

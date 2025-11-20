@@ -1,0 +1,218 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .column-export-form {
+        max-width: 800px;
+        margin: 20px auto;
+        padding: 20px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .form-group {
+        margin-bottom: 20px;
+    }
+    
+    .form-group label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 5px;
+        color: #333;
+    }
+    
+    .form-group select,
+    .form-group input[type="text"] {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    
+    .form-group textarea {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        min-height: 80px;
+        resize: vertical;
+    }
+    
+    .checkbox-group {
+        margin-top: 10px;
+    }
+    
+    .checkbox-group label {
+        font-weight: normal;
+        display: inline-block;
+        margin-right: 15px;
+    }
+    
+    .help-text {
+        font-size: 12px;
+        color: #666;
+        margin-top: 5px;
+    }
+    
+    .model-columns {
+        background: #f9f9f9;
+        padding: 15px;
+        border-radius: 4px;
+        margin-top: 10px;
+    }
+    
+    .model-columns h4 {
+        margin-top: 0;
+        color: #333;
+    }
+    
+    .column-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    
+    .column-list li {
+        padding: 3px 0;
+        color: #555;
+    }
+    
+    .btn {
+        background: #417690;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        text-decoration: none;
+        display: inline-block;
+        margin-right: 10px;
+    }
+    
+    .btn:hover {
+        background: #295a6d;
+    }
+    
+    .btn-secondary {
+        background: #6c757d;
+    }
+    
+    .btn-secondary:hover {
+        background: #545b62;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="column-export-form">
+    <h2>Column-Based CSV Export</h2>
+    <p>Export specific columns from your data models to CSV files. This allows you to export only the data you need.</p>
+    
+    <form method="post">
+        {% csrf_token %}
+        
+        <div class="form-group">
+            <label for="model">Model to Export:</label>
+            <select name="model" id="model" onchange="updateColumnInfo()">
+                <option value="all">All Models (PS, Tag, QU)</option>
+                <option value="ps">PS Only</option>
+                <option value="tag">Tag Only</option>
+                <option value="qu">QU Only</option>
+            </select>
+            <div class="help-text">Select which model(s) to export data from.</div>
+        </div>
+        
+        <div class="form-group">
+            <label for="columns">Columns to Export:</label>
+            <textarea name="columns" id="columns" placeholder="Enter comma-separated column names (e.g., name,content_text,editions)&#10;Leave empty to export all columns"></textarea>
+            <div class="help-text">Specify which columns to export. If left empty, all columns will be exported.</div>
+        </div>
+        
+        <div class="form-group">
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" name="include_id" id="include_id">
+                    Include unique identifier column
+                </label>
+            </div>
+            <div class="help-text">When checked, the unique identifier column (name for PS, code for Tag, id for QU) will be included in the export.</div>
+        </div>
+        
+        <div id="column-info" class="model-columns">
+            <h4>Available Columns by Model:</h4>
+            <div id="ps-columns" class="model-section">
+                <h5>PS Model:</h5>
+                <ul class="column-list">
+                    <li><strong>name</strong> - Name (Unique Identifier)</li>
+                    <li><strong>name_sort</strong> - Name Sort Key</li>
+                    <li><strong>content_text</strong> - Tagged Text</li>
+                    <li><strong>editions</strong> - Editions</li>
+                    <li><strong>translations</strong> - Translations</li>
+                    <li><strong>commentaries</strong> - Commentaries</li>
+                </ul>
+            </div>
+            <div id="tag-columns" class="model-section">
+                <h5>Tag Model:</h5>
+                <ul class="column-list">
+                    <li><strong>code</strong> - Object ID (Unique Identifier)</li>
+                    <li><strong>name</strong> - Name</li>
+                    <li><strong>fileable_under</strong> - Fileable Under</li>
+                    <li><strong>rgb</strong> - RGB</li>
+                    <li><strong>url</strong> - URL</li>
+                </ul>
+            </div>
+            <div id="qu-columns" class="model-section">
+                <h5>QU Model:</h5>
+                <ul class="column-list">
+                    <li><strong>name</strong> - Name</li>
+                    <li><strong>answer</strong> - Answer</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <button type="submit" class="btn">Export Columns</button>
+            <a href="{% url 'admin:core_ps_changelist' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function updateColumnInfo() {
+    const model = document.getElementById('model').value;
+    const psSection = document.getElementById('ps-columns');
+    const tagSection = document.getElementById('tag-columns');
+    const quSection = document.getElementById('qu-columns');
+    
+    // Show/hide sections based on selection
+    if (model === 'all') {
+        psSection.style.display = 'block';
+        tagSection.style.display = 'block';
+        quSection.style.display = 'block';
+    } else if (model === 'ps') {
+        psSection.style.display = 'block';
+        tagSection.style.display = 'none';
+        quSection.style.display = 'none';
+    } else if (model === 'tag') {
+        psSection.style.display = 'none';
+        tagSection.style.display = 'block';
+        quSection.style.display = 'none';
+    } else if (model === 'qu') {
+        psSection.style.display = 'none';
+        tagSection.style.display = 'none';
+        quSection.style.display = 'block';
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateColumnInfo();
+});
+</script>
+{% endblock %} 

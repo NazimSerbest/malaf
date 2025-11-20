@@ -1,0 +1,427 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label='core' %}">Core</a>
+    &rsaquo; <a href="{% url 'admin:core_ps_changelist' %}">Ps</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module">
+        <h1>{{ title }}</h1>
+
+        {% if error %}
+            <div class="errornote">
+                <p>{{ error }}</p>
+            </div>
+        {% else %}
+            <div class="results" style="padding: 12px 16px;">
+                <p style="margin-bottom: 1em; color: #666;">
+                    This table shows unique combinations of Author and Date from uploaded records.
+                    Click on an author to see their titles and sources.
+                    Click column headers to sort.
+                </p>
+
+                <style>
+                /* Immediate CSS fixes for table visibility - applied before table renders */
+                #uploaded-corpora-table,
+                #uploaded-corpora-table thead,
+                #uploaded-corpora-table tbody,
+                #uploaded-corpora-table tr,
+                #uploaded-corpora-table th,
+                #uploaded-corpora-table td {
+                    display: table !important;
+                    visibility: visible !important;
+                    opacity: 1 !important;
+                    position: static !important;
+                    width: auto !important;
+                    height: auto !important;
+                    left: auto !important;
+                    top: auto !important;
+                    overflow: visible !important;
+                    z-index: auto !important;
+                }
+                #uploaded-corpora-table th:first-child,
+                #uploaded-corpora-table td:first-child {
+                    display: table-cell !important;
+                    visibility: visible !important;
+                    min-width: 150px !important;
+                }
+                #uploaded-corpora-table th:nth-child(2),
+                #uploaded-corpora-table td:nth-child(2) {
+                    display: table-cell !important;
+                    visibility: visible !important;
+                    min-width: 100px !important;
+                }
+                </style>
+                <table id="uploaded-corpora-table" class="minimal-list" style="width:100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                                {% if current_sort == 'author' %}
+                                    <a href="?sort=author&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                        Author {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                    </a>
+                                {% else %}
+                                    <a href="?sort=author&order=asc" style="text-decoration: none; color: #666;">
+                                        Author ↕
+                                    </a>
+                                {% endif %}
+                            </th>
+                            <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                                {% if current_sort == 'date' %}
+                                    <a href="?sort=date&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                        Date {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                    </a>
+                                {% else %}
+                                    <a href="?sort=date&order=asc" style="text-decoration: none; color: #666;">
+                                        Date ↕
+                                    </a>
+                                {% endif %}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in unique_rows %}
+                        <tr>
+                            <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">
+                                <a href="#" class="author-link" data-author="{{ row.author|escapejs }}" style="color: #007cba; text-decoration: none;">{{ row.author }}</a>
+                            </td>
+                            <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.date }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if not unique_rows %}
+                    <p style="text-align: center; color: #666; margin: 2em 0;">
+                        No uploaded corpora data found.
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Modal for author titles and sources -->
+    <div id="author-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Author Works</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Content will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('author-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    const closeBtn = document.querySelector('.modal-close');
+
+    // Simple table visibility check
+    function ensureTableVisibility() {
+
+        // Handle main table
+        const mainTable = document.getElementById('uploaded-corpora-table');
+        if (mainTable) {
+            console.log('Found main table, checking cells...');
+            const allCells = mainTable.querySelectorAll('th, td');
+            let hiddenCount = 0;
+            allCells.forEach(function(cell, index) {
+                const wasHidden = (cell.style.display === 'none' || cell.style.visibility === 'hidden');
+                if (wasHidden) {
+                    hiddenCount++;
+                    console.log(`Fixing hidden cell ${index} in main table`);
+                }
+                // Always reset these properties, regardless of current state
+                cell.style.display = 'table-cell';
+                cell.style.visibility = 'visible';
+                cell.style.opacity = '1';
+                cell.style.position = 'static';
+                cell.style.width = '';
+                cell.style.height = '';
+                cell.style.left = '';
+                cell.style.top = '';
+                cell.style.overflow = '';
+                cell.style.zIndex = '';
+            });
+            if (hiddenCount > 0) {
+                console.log(`Fixed ${hiddenCount} hidden cells in main table`);
+            }
+        }
+
+        // Handle modal table
+        const modalTable = document.querySelector('.author-titles-table');
+        if (modalTable) {
+            console.log('Found modal table, checking cells...');
+            const modalCells = modalTable.querySelectorAll('th, td');
+            let modalHiddenCount = 0;
+            modalCells.forEach(function(cell, index) {
+                const wasHidden = (cell.style.display === 'none' || cell.style.visibility === 'hidden');
+                if (wasHidden) {
+                    modalHiddenCount++;
+                    console.log(`Fixing hidden cell ${index} in modal table`);
+                }
+                cell.style.display = 'table-cell';
+                cell.style.visibility = 'visible';
+                cell.style.opacity = '1';
+                cell.style.position = 'static';
+                cell.style.width = '';
+                cell.style.height = '';
+                cell.style.left = '';
+                cell.style.top = '';
+                cell.style.overflow = '';
+                cell.style.zIndex = '';
+            });
+            if (modalHiddenCount > 0) {
+                console.log(`Fixed ${modalHiddenCount} hidden cells in modal table`);
+            }
+        }
+    }
+
+    // Run immediately and very frequently
+    forceTableVisibility('initial');
+    setTimeout(() => forceTableVisibility('100ms'), 100);
+    setTimeout(() => forceTableVisibility('500ms'), 500);
+    setTimeout(() => forceTableVisibility('1000ms'), 1000);
+    setTimeout(() => forceTableVisibility('2000ms'), 2000);
+
+    // Author titles data from Django context
+    const authorTitles = {{ author_titles|safe }};
+
+    // Handle author link clicks
+    function setupAuthorLinks() {
+        document.querySelectorAll('.author-link').forEach(link => {
+            link.style.cursor = 'pointer'; // Ensure cursor shows it's clickable
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const author = this.getAttribute('data-author');
+                console.log('Author link clicked:', author);
+                if (authorTitles && authorTitles[author]) {
+                    showAuthorModal(author);
+                } else {
+                    console.log('No titles found for author:', author);
+                }
+            });
+        });
+    }
+
+    setupAuthorLinks();
+
+    // Close modal when clicking close button
+    closeBtn.addEventListener('click', function() {
+        modal.style.display = 'none';
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            modal.style.display = 'none';
+        }
+    });
+
+    function showAuthorModal(author) {
+        modalTitle.textContent = `Works by ${author}`;
+
+        const titles = authorTitles[author] || [];
+        if (titles.length === 0) {
+            modalBody.innerHTML = '<p>No titles found for this author.</p>';
+        } else {
+            let html = '<table class="author-titles-table" style="width:100%; border-collapse: collapse; font-size: 12px;">';
+            html += '<thead><tr>';
+            html += '<th style="text-align:left; border-bottom: 1px solid #ddd; padding: 8px;">Title</th>';
+            html += '<th style="text-align:left; border-bottom: 1px solid #ddd; padding: 8px;">Source</th>';
+            html += '</tr></thead><tbody>';
+
+            titles.forEach(item => {
+                html += '<tr>';
+                html += `<td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">${item.title}</td>`;
+                html += `<td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">${item.source}</td>`;
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            modalBody.innerHTML = html;
+
+            // Ensure the newly created modal table is visible
+            setTimeout(function() {
+                const modalTable = document.querySelector('.author-titles-table');
+                if (modalTable) {
+                    const modalCells = modalTable.querySelectorAll('th, td');
+                    modalCells.forEach(function(cell) {
+                        cell.style.display = 'table-cell';
+                        cell.style.visibility = 'visible';
+                        cell.style.opacity = '1';
+                        cell.style.position = 'static';
+                    });
+                }
+            }, 10);
+        }
+
+        modal.style.display = 'block';
+
+    // Aggressively ensure visibility when modal opens
+    forceTableVisibility('modal opened');
+    setTimeout(() => forceTableVisibility('modal opened + 50ms'), 50);
+    setTimeout(() => forceTableVisibility('modal opened + 100ms'), 100);
+
+    // Watch for style changes on table cells and immediately fix them
+    const styleObserver = new MutationObserver(function(mutations) {
+        let needsFix = false;
+        mutations.forEach(function(mutation) {
+            if (mutation.type === 'attributes' &&
+                (mutation.attributeName === 'style' || mutation.attributeName === 'class')) {
+                const target = mutation.target;
+                if (target.matches('#uploaded-corpora-table th, #uploaded-corpora-table td, .author-titles-table th, .author-titles-table td')) {
+                    if (target.style.display === 'none' || target.style.visibility === 'hidden') {
+                        needsFix = true;
+                    }
+                }
+            }
+        });
+        if (needsFix) {
+            setTimeout(() => forceTableVisibility('style change detected'), 1);
+        }
+    });
+
+    // Observe both main table and future modal table
+    const mainTable = document.getElementById('uploaded-corpora-table');
+    if (mainTable) {
+        styleObserver.observe(mainTable, {
+            attributes: true,
+            subtree: true,
+            attributeFilter: ['style', 'class']
+        });
+    }
+
+    // Also observe the modal body for when modal table is created
+    const modalBody = document.getElementById('modal-body');
+    if (modalBody) {
+        styleObserver.observe(modalBody, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class']
+        });
+    }
+});
+</script>
+
+<style>
+/* Override aggressive CSS rules that hide table columns */
+#uploaded-corpora-table,
+#uploaded-corpora-table thead,
+#uploaded-corpora-table tbody,
+#uploaded-corpora-table tr,
+#uploaded-corpora-table th,
+#uploaded-corpora-table td {
+    display: table !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+}
+
+#uploaded-corpora-table th:first-child,
+#uploaded-corpora-table td:first-child {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 150px !important;
+}
+
+#uploaded-corpora-table th:nth-child(2),
+#uploaded-corpora-table td:nth-child(2) {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 100px !important;
+}
+
+.modal {
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 5% auto;
+    padding: 0;
+    border: 1px solid #888;
+    width: 80%;
+    max-width: 800px;
+    border-radius: 4px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+    padding: 15px 20px;
+    background-color: #f8f8f8;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #333;
+}
+
+.modal-close {
+    color: #aaa;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    color: #000;
+}
+
+.modal-body {
+    padding: 20px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.author-link {
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    text-decoration: none !important;
+    color: #007cba !important;
+}
+
+.author-link:hover {
+    text-decoration: underline !important;
+}
+</style>
+
+{% endblock %}

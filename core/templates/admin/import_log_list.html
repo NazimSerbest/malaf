@@ -1,0 +1,152 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:import_export_tools' %}">Import/Export Tools</a>
+&rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="module filtered" id="changelist">
+    <div class="results">
+        <h1>{{ title }}</h1>
+        
+        {% if page_obj %}
+            <table id="result_list">
+                <thead>
+                    <tr>
+                        <th scope="col">Import ID</th>
+                        <th scope="col">Model</th>
+                        <th scope="col">File Name</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Records</th>
+                        <th scope="col">Success Rate</th>
+                        <th scope="col">Started</th>
+                        <th scope="col">Duration</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for session in page_obj %}
+                    <tr class="{% cycle 'row1' 'row2' %}">
+                        <td><strong>{{ session.import_id }}</strong></td>
+                        <td>{{ session.get_model_name_display }}</td>
+                        <td>{{ session.file_name }}</td>
+                        <td>
+                            <span class="status-{{ session.status }}">
+                                {{ session.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <small>
+                                Total: {{ session.total_records }}<br>
+                                Created: {{ session.created_records }}<br>
+                                Updated: {{ session.updated_records }}<br>
+                                Skipped: {{ session.skipped_records }}<br>
+                                Errors: {{ session.error_count }}
+                            </small>
+                        </td>
+                        <td>
+                            <span class="success-rate-{{ session.success_rate|floatformat:0 }}">
+                                {{ session.success_rate }}%
+                            </span>
+                        </td>
+                        <td>{{ session.started_at|date:"M d, Y H:i" }}</td>
+                        <td>
+                            {% if session.duration %}
+                                {{ session.duration|floatformat:1 }}s
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'admin:import_log_detail' session.import_id %}" class="viewlink">
+                                View Log
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <div class="paginator">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}" class="paginator-previous">‹ Previous</a>
+                {% endif %}
+                
+                <span class="paginator-info">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    ({{ page_obj.paginator.count }} total)
+                </span>
+                
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" class="paginator-next">Next ›</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        {% else %}
+            <p>No import sessions found.</p>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.status-pending { color: #666; }
+.status-processing { color: #007cba; }
+.status-completed { color: #00a32a; }
+.status-failed { color: #d63638; }
+.status-cancelled { color: #666; }
+
+.success-rate-100 { color: #00a32a; font-weight: bold; }
+.success-rate-90 { color: #00a32a; }
+.success-rate-80 { color: #72aee6; }
+.success-rate-70 { color: #f0b849; }
+.success-rate-60 { color: #f0b849; }
+.success-rate-50 { color: #d63638; }
+.success-rate-40 { color: #d63638; }
+.success-rate-30 { color: #d63638; }
+.success-rate-20 { color: #d63638; }
+.success-rate-10 { color: #d63638; }
+.success-rate-0 { color: #d63638; }
+
+#result_list th, #result_list td {
+    padding: 8px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+}
+
+#result_list th {
+    background-color: #f1f1f1;
+    font-weight: bold;
+}
+
+.paginator {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.paginator a {
+    margin: 0 10px;
+    padding: 5px 10px;
+    text-decoration: none;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.paginator a:hover {
+    background-color: #f1f1f1;
+}
+
+.paginator-info {
+    margin: 0 20px;
+    color: #666;
+}
+</style>
+{% endblock %}

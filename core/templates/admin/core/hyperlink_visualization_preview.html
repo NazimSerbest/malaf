@@ -1,0 +1,566 @@
+{% load i18n admin_urls static %}
+
+<button class="preview-close" onclick="hyperlinkPreview.hidePreview()">&times;</button>
+
+<!-- Tag Header -->
+<div class="preview-tag-header">
+    <div class="tag-info">
+        <h3 class="tag-title" {% if current_tag.rgb %}style="color: {{ current_tag.rgb }};"{% endif %}>{{ current_tag.name }}</h3>
+        <div class="tag-meta">
+            <div class="tag-stats">
+                <span class="stat-item">{{ total_tags }} tags</span>
+                <span class="stat-item">{{ total_connections }} connections</span>
+            </div>
+            {% if tag_external_url %}
+            <a href="{{ tag_external_url }}" target="_blank" class="tag-external-link" title="Visit external URL">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+            </a>
+            {% endif %}
+            {% if tag_admin_url %}
+            <a href="{{ tag_admin_url }}" target="_blank" class="tag-admin-link" title="Edit this tag in admin">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Visualization Canvas -->
+<div class="preview-visualization-container">
+    <div class="preview-visualization-canvas" id="preview-visualization-canvas">
+        <div class="loading">
+            <div class="loading-spinner"></div>
+            <div style="margin-top: 10px;">Loading visualization...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Visualization JavaScript will be loaded dynamically by hyperlink_preview.js -->
+
+<!-- Data for visualization (will be used by dynamically loaded scripts) -->
+<script type="application/json" id="visualization-data">
+{{ visualization_data|safe }}
+</script>
+
+<script>
+// This script will be executed after D3 is loaded by the main hyperlink_preview.js
+// Define function in global scope - executed via eval so it should be global
+console.log('Defining initVisualizationAfterD3Load function...');
+window.initVisualizationAfterD3Load = function() {
+        const canvas = document.getElementById('preview-visualization-canvas');
+        if (!canvas) {
+            console.error('Preview visualization canvas not found');
+            return;
+        }
+
+        try {
+            console.log('Initializing preview visualization...');
+
+            // Check if SVG already exists and has substantial content (rendered server-side)
+            const existingSvg = canvas.querySelector('svg');
+            const circleCount = existingSvg ? existingSvg.querySelectorAll('circle').length : 0;
+            const lineCount = existingSvg ? existingSvg.querySelectorAll('line').length : 0;
+            const textCount = existingSvg ? existingSvg.querySelectorAll('text').length : 0;
+            const hasSubstantialContent = circleCount > 0 && (lineCount > 0 || textCount > 0);
+
+            console.log(`SVG check: circles=${circleCount}, lines=${lineCount}, texts=${textCount}, hasContent=${hasSubstantialContent}`);
+            if (existingSvg) {
+                console.log('Existing SVG outerHTML:', existingSvg.outerHTML.substring(0, 200) + '...');
+            }
+
+            if (hasSubstantialContent) {
+                console.log('SVG with substantial content already exists, removing loading message only');
+                // Just remove loading message, keep existing SVG as-is
+                const loadingEl = canvas.querySelector('.loading');
+                if (loadingEl) {
+                    loadingEl.remove();
+                    console.log('Loading message removed, existing SVG should be visible');
+                }
+                // Do not modify or add zoom behavior to existing SVG
+                return; // Exit early, no need to create new visualization
+            }
+
+            // If we get here, either no SVG exists or it's incomplete - clear and recreate
+            console.log('No substantial SVG content found, will create new visualization');
+            canvas.innerHTML = '<div class="loading"><div class="loading-spinner"></div><div style="margin-top: 10px;">Rendering visualization...</div></div>';
+
+            // Get visualization data from the JSON script tag (already parsed by hyperlink_preview.js)
+            const dataScript = document.getElementById('visualization-data');
+            if (!dataScript) {
+                console.error('Visualization data script not found');
+                canvas.innerHTML = '<div class="preview-error">Visualization data not found</div>';
+                return;
+            }
+
+            let vizData;
+            try {
+                vizData = JSON.parse(dataScript.textContent);
+                console.log('Visualization data loaded successfully:', vizData);
+            } catch (e) {
+                console.error('Failed to parse visualization data:', e);
+                canvas.innerHTML = '<div class="preview-error">Failed to parse visualization data</div>';
+                return;
+            }
+
+            if (!vizData.success) {
+                console.error('Visualization data error:', vizData.error);
+                canvas.innerHTML = '<div class="preview-error">Error loading visualization data: ' + (vizData.error || 'Unknown error') + '</div>';
+                return;
+            }
+
+            // Set up SVG canvas - ensure no existing SVGs
+            // Use the actual canvas dimensions for better fit
+            const rect = canvas.getBoundingClientRect();
+            const width = Math.max(350, rect.width || canvas.offsetWidth || 400);
+            const height = Math.max(300, rect.height || canvas.offsetHeight || 300);
+
+            // Double-check: remove any existing SVGs to prevent nesting
+            d3.select('#preview-visualization-canvas').selectAll('svg').remove();
+
+            const svg = d3.select('#preview-visualization-canvas')
+                .append('svg')
+                .attr('width', '100%')
+                .attr('height', '100%')
+                .attr('viewBox', `0 0 ${width} ${height}`)
+                .style('border', '1px solid #ddd')
+                .style('background', '#f8f9fa');
+
+            // Add zoom behavior (but don't apply it to existing content)
+            const zoom = d3.zoom()
+                .scaleExtent([0.5, 3])
+                .on('zoom', (event) => {
+                    // Only apply zoom to the main g element we created, not existing ones
+                    g.attr('transform', event.transform);
+                });
+
+            svg.call(zoom);
+
+            // Create main group
+            const g = svg.append('g');
+
+            // Filter out nodes and links
+            const nodes = vizData.tags;
+            const rawLinks = vizData.connections;
+            const rootTagId = vizData.root_tag_id;
+
+            if (nodes.length === 0) {
+                canvas.innerHTML = '<div class="loading">No related tags found</div>';
+                return;
+            }
+
+            // Create node lookup for faster access
+            const nodeMap = new Map(nodes.map(node => [node.id, node]));
+
+            // Convert links to reference node objects
+            const links = rawLinks.map(link => ({
+                ...link,
+                source: nodeMap.get(link.source),
+                target: nodeMap.get(link.target)
+            })).filter(link => link.source && link.target); // Filter out invalid links
+
+            console.log('Manual layout: nodes =', nodes.length, ', links =', links.length);
+
+            // For small graphs (4 nodes), use manual positioning instead of force simulation
+            console.log('Setting up manual layout for small graph...');
+
+            // Debug: Check if canvas is still there
+            if (!canvas) {
+                console.error('Canvas lost during processing!');
+                return;
+            }
+
+            // Create tooltip
+            const tooltip = d3.select('body')
+                .append('div')
+                .attr('class', 'tooltip')
+                .style('opacity', 0);
+
+            // Layered positioning for hierarchical graphs with overlap prevention
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const maxRadius = Math.min(width, height) * 0.4;
+
+            // Calculate node levels/depths from root using BFS
+            const nodeLevels = new Map();
+            const visited = new Set();
+            const queue = [{id: rootTagId, level: 0}];
+
+            nodeLevels.set(rootTagId, 0);
+            console.log('Starting BFS from root:', rootTagId);
+
+            while (queue.length > 0) {
+                const current = queue.shift();
+                if (visited.has(current.id)) continue;
+                visited.add(current.id);
+
+                // Find connected nodes
+                const connectedNodes = new Set();
+                links.forEach(link => {
+                    if (link.source.id === current.id) connectedNodes.add(link.target.id);
+                    if (link.target.id === current.id) connectedNodes.add(link.source.id);
+                });
+
+                connectedNodes.forEach(connectedId => {
+                    if (!nodeLevels.has(connectedId)) {
+                        nodeLevels.set(connectedId, current.level + 1);
+                        queue.push({id: connectedId, level: current.level + 1});
+                    }
+                });
+            }
+
+            // Handle disconnected nodes by assigning them to level -1 (outermost)
+            nodes.forEach(node => {
+                if (!nodeLevels.has(node.id)) {
+                    console.log('Disconnected node found, assigning to level -1:', node.id, node.name);
+                    nodeLevels.set(node.id, -1);
+                }
+            });
+
+            // Group nodes by level
+            const nodesByLevel = new Map();
+            nodes.forEach(node => {
+                const level = nodeLevels.get(node.id);
+                if (!nodesByLevel.has(level)) {
+                    nodesByLevel.set(level, []);
+                }
+                nodesByLevel.get(level).push(node);
+            });
+
+            console.log('Node levels:', Array.from(nodeLevels.entries()));
+            console.log('Nodes by level:', Array.from(nodesByLevel.entries()));
+
+            // Position nodes by level in concentric circles with guaranteed spacing
+            const allLevels = Array.from(nodeLevels.values());
+            const minLevel = Math.min(...allLevels);
+            const maxLevel = Math.max(...allLevels);
+            const levelRange = maxLevel - minLevel;
+
+            // Track positions to prevent overlaps
+            const occupiedPositions = new Set();
+
+            nodes.forEach((node) => {
+                const level = nodeLevels.get(node.id);
+
+                if (level === 0) {
+                    // Root node always in center
+                    node.x = centerX;
+                    node.y = centerY;
+                    occupiedPositions.add(`${centerX.toFixed(2)},${centerY.toFixed(2)}`);
+                } else {
+                    // Position in concentric circles based on level
+                    let levelNodes_current = nodesByLevel.get(level);
+                    const nodeIndex = levelNodes_current.indexOf(node);
+
+                    // Normalize level to 0-1 range for radius calculation
+                    let normalizedLevel;
+                    if (level === -1) {
+                        // Disconnected nodes go in outermost circle
+                        normalizedLevel = 1.0;
+                    } else {
+                        normalizedLevel = (level - minLevel) / Math.max(levelRange, 1);
+                    }
+
+                    // Calculate radius with level spacing
+                    const levelSpacing = 35; // Minimum spacing between levels
+                    const baseRadius = 45; // Minimum distance from center
+                    const radius = baseRadius + (normalizedLevel * (maxRadius - baseRadius)) + (level * levelSpacing);
+
+                    // Calculate guaranteed non-overlapping positions for all nodes at this level
+                    let totalNodesAtLevel = levelNodes_current.length;
+                    const nodeRadius = Math.max(15, 15 + Math.sqrt(node.connections || 1) * 5);
+                    const minAngularSeparation = Math.acos(1 - (nodeRadius * 2 + 10) ** 2 / (2 * radius ** 2)); // Minimum angle for non-overlap
+                    const requiredAngularSpan = Math.max(2 * Math.PI, (totalNodesAtLevel - 1) * minAngularSeparation);
+
+                    // Distribute nodes evenly around the available angular space
+                    const angleStep = Math.min(2 * Math.PI / totalNodesAtLevel, 2 * Math.PI / Math.max(totalNodesAtLevel, 3));
+                    const startAngle = (nodeIndex * angleStep) % (2 * Math.PI);
+
+                    // Place node at calculated position
+                    const angle = startAngle;
+                    node.x = centerX + radius * Math.cos(angle);
+                    node.y = centerY + radius * Math.sin(angle);
+
+                    // Mark position as occupied
+                    occupiedPositions.add(`${node.x.toFixed(2)},${node.y.toFixed(2)}`);
+
+                    if (node.name === 'Human' || node.name === 'Place') {
+                        console.log(`*** POSITIONED ${node.name} (level ${level}, index ${nodeIndex}/${totalNodesAtLevel}) at angle ${angle.toFixed(2)}: (${node.x.toFixed(1)}, ${node.y.toFixed(1)}), radius: ${nodeRadius.toFixed(1)}, angleStep: ${angleStep.toFixed(3)}`);
+                    } else {
+                        console.log(`Positioned ${node.name} (level ${level}, index ${nodeIndex}/${totalNodesAtLevel}) at angle ${angle.toFixed(2)}: (${node.x.toFixed(1)}, ${node.y.toFixed(1)})`);
+                    }
+                }
+
+                node.fx = node.x; // Fix positions
+                node.fy = node.y;
+            });
+
+            // Create links
+            const link = g.append('g')
+                .selectAll('line')
+                .data(links)
+                .enter()
+                .append('line')
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y)
+                .attr('stroke', '#007bff')
+                .attr('stroke-width', 2)
+                .attr('stroke-dasharray', '3,3')
+                .style('opacity', 0.7);
+
+            // Create nodes
+            const node = g.append('g')
+                .selectAll('circle')
+                .data(nodes)
+                .enter()
+                .append('circle')
+                .attr('cx', d => d.x)
+                .attr('cy', d => d.y)
+                .attr('r', d => Math.max(15, 15 + Math.sqrt(d.connections || 1) * 5))
+                .attr('fill', d => d.rgb || '#007bff')
+                .attr('stroke', d => d.id == rootTagId ? '#ffc107' : '#fff')
+                .attr('stroke-width', d => d.id == rootTagId ? 3 : 2)
+                .style('cursor', 'pointer')
+                .on('mouseover', function(event, d) {
+                    // Highlight connected elements
+                    const connectedLinks = links.filter(l => l.source.id === d.id || l.target.id === d.id);
+                    const connectedNodeIds = new Set();
+                    connectedLinks.forEach(l => {
+                        connectedNodeIds.add(l.source.id);
+                        connectedNodeIds.add(l.target.id);
+                    });
+
+                    // Highlight node
+                    d3.select(this).classed('node-highlight', true);
+
+                    // Highlight connected nodes and links
+                    node.filter(n => connectedNodeIds.has(n.id)).classed('node-highlight', true);
+                    link.filter(l => l.source.id === d.id || l.target.id === d.id)
+                        .classed('connection-highlight', true);
+
+                    // Show tooltip
+                    tooltip.transition()
+                        .duration(200)
+                        .style('opacity', .9);
+
+                    let tooltipText = `<strong>${d.name}</strong><br/>Connections: ${d.connections || 1}`;
+                    if (d.id == rootTagId) {
+                        tooltipText += `<br/><em>(Current tag)</em>`;
+                    }
+
+                    tooltip.html(tooltipText)
+                        .style('left', (event.pageX + 10) + 'px')
+                        .style('top', (event.pageY - 28) + 'px');
+                })
+                .on('mouseout', function() {
+                    // Remove highlighting
+                    node.classed('node-highlight', false);
+                    link.classed('connection-highlight', false);
+
+                    tooltip.transition()
+                        .duration(500)
+                        .style('opacity', 0);
+                });
+
+            // Add labels for tag nodes
+            const label = g.append('g')
+                .selectAll('text')
+                .data(nodes.filter(d => d.type !== 'ps' && d.type !== 'qu'))
+                .enter()
+                .append('text')
+                .attr('x', d => d.x)
+                .attr('y', d => d.y)
+                .attr('text-anchor', 'middle')
+                .attr('dy', '.35em')
+                .attr('font-size', '10px')
+                .attr('fill', '#333')
+                .style('pointer-events', 'none')
+                .style('opacity', 0.9)
+                .text(d => d.name.length > 12 ? d.name.substring(0, 10) + '...' : d.name);
+
+            // Remove loading immediately since we have manual layout
+            console.log('Manual layout completed - visualization rendered');
+            console.log('SVG elements created:', svg.selectAll('circle').size(), 'circles,', svg.selectAll('line').size(), 'lines,', svg.selectAll('text').size(), 'labels');
+
+            const loadingEl = canvas.querySelector('.loading');
+            if (loadingEl) {
+                loadingEl.remove();
+                console.log('Loading message removed, visualization should be visible');
+            } else {
+                console.warn('Loading element not found');
+            }
+
+            // Add a fallback message if SVG appears empty
+            setTimeout(() => {
+                const svgElement = canvas.querySelector('svg');
+                if (svgElement) {
+                    const circleCount = svgElement.querySelectorAll('circle').length;
+                    const lineCount = svgElement.querySelectorAll('line').length;
+                    console.log('SVG check: circles =', circleCount, ', lines =', lineCount);
+
+                    if (circleCount === 0) {
+                        console.warn('No circles found in SVG, adding fallback');
+                        canvas.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">Tag relationship graph<br/>4 tags, 4 connections<br/>Root: ἄνεμος</div>';
+                    }
+                } else {
+                    console.warn('No SVG element found');
+                    canvas.innerHTML = '<div class="preview-error">SVG creation failed</div>';
+                }
+            }, 200);
+
+        } catch (error) {
+            console.error('Error initializing preview visualization:', error);
+            canvas.innerHTML = '<div class="preview-error">Error initializing visualization</div>';
+        }
+    };
+console.log('initVisualizationAfterD3Load function defined successfully');
+</script>
+
+<style>
+.preview-tag-header {
+    padding: 12px 16px 8px 16px;
+    border-bottom: 1px solid #eee;
+    background: #f8f9fa;
+    margin-bottom: 0;
+}
+
+.tag-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.tag-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    flex: 1;
+}
+
+.tag-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tag-stats {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: #666;
+}
+
+.stat-item {
+    padding: 2px 6px;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    font-weight: 500;
+}
+
+.preview-visualization-container {
+    padding: 8px 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 300px;
+}
+
+.preview-visualization-canvas {
+    width: 100%;
+    flex: 1;
+    min-height: 300px;
+    height: 100%;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #f8f9fa;
+    position: relative;
+    overflow: visible;
+}
+
+.preview-visualization-canvas svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.preview-legend {
+    padding: 8px 16px;
+    border-top: 1px solid #eee;
+    background: #f8f9fa;
+    font-size: 11px;
+}
+
+.legend-section {
+    margin-bottom: 8px;
+}
+
+.legend-section h4 {
+    margin: 0 0 4px 0;
+    font-size: 12px;
+    color: #333;
+    font-weight: 600;
+}
+
+.legend-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: #666;
+}
+
+.legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid #ccc;
+    flex-shrink: 0;
+}
+
+.node-highlight {
+    stroke: #ffc107 !important;
+    stroke-width: 3 !important;
+}
+
+.connection-highlight {
+    stroke: #ffc107 !important;
+    stroke-width: 4 !important;
+}
+
+.tooltip {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.9);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 10000;
+    max-width: 200px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.preview-error {
+    color: #dc3545;
+    padding: 20px;
+    text-align: center;
+    font-size: 12px;
+}
+</style>

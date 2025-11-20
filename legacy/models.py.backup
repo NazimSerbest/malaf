@@ -1,0 +1,1217 @@
+from django.db import models
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from django.core.validators import RegexValidator, MinLengthValidator, MaxLengthValidator
+from django.db.models import Index, UniqueConstraint, CheckConstraint, Q
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+import re
+
+# Create your models here.
+
+class PS(models.Model):
+    name = models.CharField(
+        max_length=100, 
+        unique=True, 
+        verbose_name="Name",
+        validators=[
+            MinLengthValidator(1, message="Name cannot be empty"),
+            MaxLengthValidator(100, message="Name cannot exceed 100 characters"),
+        ],
+        db_index=True,  # Add database index for faster lookups
+        help_text="Unique identifier for the PS record"
+    )
+    name_sort = models.CharField(
+        max_length=50, 
+        blank=True, 
+        verbose_name="Name Sort Key",
+        db_index=True
+    )
+    clean_text = models.TextField(
+        verbose_name="Clean Text",
+        blank=True,
+        null=True,
+        help_text="Text content without any markup or tags"
+    )
+    
+    class Meta:
+        verbose_name = "PS"
+        verbose_name_plural = "PS"
+        ordering = ['name_sort', 'name']
+        constraints = [
+            CheckConstraint(
+                check=~Q(name=''),
+                name='ps_name_not_empty'
+            ),
+            CheckConstraint(
+                check=Q(name_sort='') | ~Q(name_sort=''),
+                name='ps_name_sort_valid'
+            ),
+            UniqueConstraint(
+                fields=['name'],
+                name='ps_name_unique'
+            ),
+        ]
+        indexes = [
+            Index(fields=['name'], name='ps_name_idx'),
+            Index(fields=['name_sort'], name='ps_name_sort_idx'),
+            Index(fields=['name_sort', 'name'], name='ps_name_sort_name_idx'),
+        ]
+    
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        # Generate sort key for natural ordering
+        parts = re.split(r'(\d+)', self.name)
+        sort_parts = []
+        for part in parts:
+            if part.isdigit():
+                # Pad numbers with zeros for proper sorting
+                sort_parts.append(part.zfill(10))
+            else:
+                sort_parts.append(part)
+        self.name_sort = ''.join(sort_parts)
+        super().save(*args, **kwargs)
+
+    def name_natural_key(self):
+        # Split the name into parts: strings and integers
+        return tuple(int(part) if part.isdigit() else part for part in re.split(r'(\d+)', self.name))
+    
+    def get_translations_text(self):
+        """Get translations text via related PS2 record for backward compatibility"""
+        try:
+            from .models import PS2  # local import to avoid circular at import time
+        except Exception:
+            PS2 = None
+        if PS2:
+            ps2 = PS2.objects.filter(name=self.name).first()
+            if ps2 and getattr(ps2, 'translations', None):
+                return ps2.get_translations_text()
+        return ""
+    
+    def set_translations_text(self, text):
+        """Set translations on PS2 record for backward compatibility"""
+        try:
+            from .models import PS2
+        except Exception:
+            PS2 = None
+        if PS2:
+            ps2, _ = PS2.objects.get_or_create(name=self.name)
+            ps2.set_translations_text(text)
+            ps2.save(update_fields=['translations'])
+    
+    def append_translations(self, text):
+        """Append translations on PS2 record for backward compatibility"""
+        current = self.get_translations_text()
+        new_content = current + "\n\n" + text if current else text
+        self.set_translations_text(new_content)
+
+
+class PS2(models.Model):
+    """PS2 model for storing large content (editions and commentaries)"""
+    name = models.CharField(
+        max_length=100, 
+        unique=True, 
+        verbose_name="Name",
+        validators=[
+            MinLengthValidator(1, message="Name cannot be empty"),
+            MaxLengthValidator(100, message="Name cannot exceed 100 characters"),
+        ],
+        db_index=True,
+        help_text="Unique identifier corresponding to PS record"
+    )
+    editions = models.BinaryField(
+        verbose_name="Editions", 
+        blank=True, 
+        null=True,
+        help_text="Information about editions (stored as binary data)"
+    )
+    commentaries = models.BinaryField(
+        verbose_name="Commentaries", 
+        blank=True, 
+        null=True,
+        help_text="Information about commentaries (stored as binary data)"
+    )
+    translations = models.BinaryField(
+        verbose_name="Translations",
+        blank=True,
+        null=True,
+        help_text="Information about translations (stored as binary data)"
+    )
+    
+    class Meta:
+        verbose_name = "PS Details"
+        verbose_name_plural = "PS Details"
+        db_table = 'core_ps2'
+        # Add database-level constraints
+        constraints = [
+            # Ensure name is not empty
+            CheckConstraint(
+                check=~Q(name=''),
+                name='ps2_name_not_empty'
+            ),
+            # Add unique constraint on name
+            UniqueConstraint(
+                fields=['name'],
+                name='ps2_name_unique'
+            ),
+        ]
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['name'], name='ps2_name_idx'),
+        ]
+    
+    def __str__(self):
+        return f"Details for {self.name}"
+    
+    def clean(self):
+        """Enhanced validation for PS2 model"""
+        from django.core.exceptions import ValidationError
+        
+        super().clean()
+        
+        # Ensure corresponding PS record exists
+        if self.name and not PS.objects.filter(name=self.name).exists():
+            raise ValidationError({
+                'name': f'PS2 record cannot exist without corresponding PS record: {self.name}'
+            })
+    
+    def save(self, *args, **kwargs):
+        """Override save to ensure data integrity"""
+        # Validate before saving
+        self.full_clean()
+        
+        # Check for duplicates before saving
+        if self.pk is None:  # New record
+            if PS2.objects.filter(name=self.name).exists():
+                raise ValidationError(f'PS2 record with name "{self.name}" already exists')
+        
+        super().save(*args, **kwargs)
+    
+    @property
+    def ps_record(self):
+        """Get the corresponding PS record"""
+        try:
+            return PS.objects.get(name=self.name)
+        except PS.DoesNotExist:
+            return None
+    
+    def get_editions_text(self):
+        """Get editions as text"""
+        if self.editions:
+            return self.editions.decode('utf-8')
+        return ""
+    
+    def set_editions_text(self, text):
+        """Set editions from text"""
+        self.editions = text.encode('utf-8') if text else None
+    
+    def append_editions(self, text):
+        """Append to editions"""
+        current = self.get_editions_text()
+        new_content = current + "\n\n" + text if current else text
+        self.set_editions_text(new_content)
+    
+    def get_commentaries_text(self):
+        """Get commentaries as text"""
+        if self.commentaries:
+            return self.commentaries.decode('utf-8')
+        return ""
+    
+    def set_commentaries_text(self, text):
+        """Set commentaries from text"""
+        self.commentaries = text.encode('utf-8') if text else None
+    
+    def append_commentaries(self, text):
+        """Append to commentaries"""
+        current = self.get_commentaries_text()
+        new_content = current + "\n\n" + text if current else text
+        self.set_commentaries_text(new_content)
+
+    def get_translations_text(self):
+        """Get translations as text"""
+        if self.translations:
+            return self.translations.decode('utf-8')
+        return ""
+    
+    def set_translations_text(self, text):
+        """Set translations from text"""
+        self.translations = text.encode('utf-8') if text else None
+    
+    def append_translations(self, text):
+        """Append to translations"""
+        current = self.get_translations_text()
+        new_content = current + "\n\n" + text if current else text
+        self.set_translations_text(new_content)
+
+class Tag(models.Model):
+    code = models.CharField(
+        max_length=100, 
+        unique=True, 
+        verbose_name="Code",
+        validators=[
+            MinLengthValidator(1, message="Code cannot be empty"),
+            MaxLengthValidator(100, message="Code cannot exceed 100 characters"),
+            RegexValidator(
+                regex=r'^[a-zA-Z0-9_-]+$',
+                message="Code can only contain letters, numbers, hyphens, and underscores"
+            )
+        ],
+        db_index=True,  # Add database index for faster lookups
+        help_text="Unique identifier for the tag"
+    )
+    name = models.CharField(
+        max_length=255, 
+        verbose_name="Name",
+        validators=[
+            MinLengthValidator(1, message="Name cannot be empty"),
+            MaxLengthValidator(255, message="Name cannot exceed 255 characters")
+        ],
+        db_index=True,  # Add database index for faster lookups
+        help_text="Human-readable name for the tag"
+    )
+    fileable_under = models.CharField(
+        max_length=255, 
+        verbose_name="Fileable Under", 
+        blank=True, 
+        null=True,
+        help_text="Parent tag or category for filing"
+    )
+    rgb = models.CharField(
+        max_length=255, 
+        verbose_name="RGB", 
+        blank=True, 
+        null=True,
+        validators=[
+            RegexValidator(
+                regex=r'^#?([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$',
+                message="RGB must be a valid hex color code (e.g., #FF0000 or #F00)"
+            )
+        ],
+        help_text="RGB color code for the tag"
+    )
+    url = models.URLField(
+        verbose_name="URL", 
+        blank=True, 
+        null=True,
+        help_text="URL associated with the tag"
+    )
+    
+    class Meta:
+        verbose_name = "Tag"
+        verbose_name_plural = "Tags"
+        ordering = ['name']
+        # Add database-level constraints
+        constraints = [
+            # Ensure code is not empty
+            CheckConstraint(
+                check=~Q(code=''),
+                name='tag_code_not_empty'
+            ),
+            # Ensure name is not empty
+            CheckConstraint(
+                check=~Q(name=''),
+                name='tag_name_not_empty'
+            ),
+            # Ensure RGB is valid hex color when provided
+            CheckConstraint(
+                check=Q(rgb='') | Q(rgb__regex=r'^#?([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$'),
+                name='tag_rgb_valid'
+            ),
+            # Add unique constraint on code (redundant with unique=True but explicit)
+            UniqueConstraint(
+                fields=['code'],
+                name='tag_code_unique'
+            ),
+        ]
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['code'], name='tag_code_idx'),
+            Index(fields=['name'], name='tag_name_idx'),
+            Index(fields=['fileable_under'], name='tag_fileable_under_idx'),
+            Index(fields=['code', 'name'], name='tag_code_name_idx'),
+        ]
+    
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+    
+    def generate_code_from_name(self, name):
+        """Generate a unique code from the given name"""
+        # Remove special characters and spaces, keep only alphanumeric
+        clean_name = re.sub(r'[^a-zA-Z0-9]', '', name)
+        
+        # Start with 00 prefix
+        base_code = f"00{clean_name}"
+        
+        # Check if this code already exists
+        existing_codes = Tag.objects.filter(code__startswith=f"00{clean_name}").values_list('code', flat=True)
+        
+        if base_code not in existing_codes:
+            return base_code
+        
+        # Find the next available number
+        used_numbers = []
+        for code in existing_codes:
+            # Extract the number part after the base name
+            match = re.match(rf'00{clean_name}(\d+)', code)
+            if match:
+                used_numbers.append(int(match.group(1)))
+        
+        if not used_numbers:
+            # If no numbered codes exist, start with 01
+            next_number = 1
+        else:
+            # Find the next available number
+            next_number = max(used_numbers) + 1
+        
+        return f"{next_number:02d}{clean_name}"
+    
+    def update_hyperlinks_across_all_tables(self, old_code, new_code):
+        """Update all hyperlinks that reference the old code to use the new code"""
+        from django.db import transaction
+        
+        updated_records = {
+            'ps': 0,
+            'qu': 0,
+            'tags': 0
+        }
+        
+        with transaction.atomic():
+            # Update PS.clean_text - handle both code and name parts
+            ps_updated = self._update_ps_hyperlinks(old_code, new_code)
+            updated_records['ps'] = ps_updated
+            
+            # Update QU.answer - handle both code and name parts
+            qu_updated = self._update_qu_hyperlinks(old_code, new_code)
+            updated_records['qu'] = qu_updated
+            
+            # Update Tag.fileable_under - handle both code and name parts
+            tags_updated = self._update_tag_hyperlinks(old_code, new_code)
+            updated_records['tags'] = tags_updated
+        
+        return updated_records
+    
+    def _update_ps_hyperlinks(self, old_code, new_code):
+        """Update hyperlinks in PS.clean_text - handle both single and multi-tag references"""
+        # Pattern to match hyperlinks with the old code (including multi-tag references)
+        # This pattern captures the entire object specification, including pipe-separated tags
+        old_pattern = rf'\[object=([^\]]*Tag_{re.escape(old_code)}_[^\]]*)\]([^[]*?)\[/object\]'
+        
+        updated_count = 0
+        
+        # Process each PS record individually to handle complex replacements
+        for ps in PS.objects.filter(clean_text__iregex=old_pattern):
+            original_text = ps.clean_text
+            updated_text = original_text
+            
+            # Find all matches and replace them
+            matches = re.finditer(old_pattern, original_text, re.IGNORECASE)
+            
+            for match in reversed(list(matches)):  # Process in reverse to maintain positions
+                full_match = match.group(0)
+                object_spec = match.group(1)  # The full object specification
+                hyperlink_text = match.group(2)  # This is the Greek snippet - PRESERVE IT
+                
+                # Update the object specification to replace the old code with new code
+                # Handle both single tag and multi-tag cases
+                updated_object_spec = re.sub(
+                    rf'Tag_{re.escape(old_code)}_(\d+)',
+                    rf'Tag_{new_code}_\1',
+                    object_spec,
+                    flags=re.IGNORECASE
+                )
+                
+                # Create new hyperlink with updated object specification but SAME snippet text
+                new_hyperlink = f'[object={updated_object_spec}]{hyperlink_text}[/object]'
+                
+                # Replace the old hyperlink
+                updated_text = updated_text[:match.start()] + new_hyperlink + updated_text[match.end():]
+            
+            if updated_text != original_text:
+                ps.clean_text = updated_text
+                ps.save()
+                updated_count += 1
+        
+        return updated_count
+    
+    def _update_qu_hyperlinks(self, old_code, new_code):
+        """Update hyperlinks in QU.answer with proper name handling"""
+        # Get the tag name for this code
+        tag_name = self.name
+        
+        # Pattern to match hyperlinks with the old code (including multi-tag references)
+        # This pattern captures the entire object specification, including pipe-separated tags
+        old_pattern = rf'\[object=([^\]]*Tag_{re.escape(old_code)}_[^\]]*)\]([^[]*?)\[/object\]'
+        
+        updated_count = 0
+        
+        # Process each QU record individually to handle complex replacements
+        for qu in QU.objects.filter(answer__iregex=old_pattern):
+            original_text = qu.answer
+            updated_text = original_text
+            
+            # Find all matches and replace them
+            matches = re.finditer(old_pattern, original_text, re.IGNORECASE)
+            
+            for match in reversed(list(matches)):  # Process in reverse to maintain positions
+                full_match = match.group(0)
+                object_spec = match.group(1)  # The full object specification
+                hyperlink_text = match.group(2)
+                
+                # Update the object specification to replace the old code with new code
+                # Handle both single tag and multi-tag cases
+                updated_object_spec = re.sub(
+                    rf'Tag_{re.escape(old_code)}_(\d+)',
+                    rf'Tag_{new_code}_\1',
+                    object_spec,
+                    flags=re.IGNORECASE
+                )
+                
+                # Create new hyperlink with cleaned name
+                new_hyperlink = f'[object={updated_object_spec}]{tag_name}[/object]'
+                
+                # Replace the old hyperlink
+                updated_text = updated_text[:match.start()] + new_hyperlink + updated_text[match.end():]
+            
+            if updated_text != original_text:
+                qu.answer = updated_text
+                qu.save()
+                updated_count += 1
+        
+        return updated_count
+    
+    def _update_tag_hyperlinks(self, old_code, new_code):
+        """Update hyperlinks in Tag.fileable_under with proper name handling"""
+        # Get the tag name for this code
+        tag_name = self.name
+        
+        # Pattern to match hyperlinks with the old code (lowercase 'tag') including multi-tag references
+        # This pattern captures the entire object specification, including pipe-separated tags
+        old_pattern = rf'\[object=([^\]]*tag_{re.escape(old_code)}_[^\]]*)\]([^[]*?)\[/object\]'
+        
+        updated_count = 0
+        
+        # Process each Tag record individually to handle complex replacements
+        for tag in Tag.objects.filter(fileable_under__iregex=old_pattern):
+            original_text = tag.fileable_under
+            updated_text = original_text
+            
+            # Find all matches and replace them
+            matches = re.finditer(old_pattern, original_text, re.IGNORECASE)
+            
+            for match in reversed(list(matches)):  # Process in reverse to maintain positions
+                full_match = match.group(0)
+                object_spec = match.group(1)  # The full object specification
+                hyperlink_text = match.group(2)
+                
+                # Update the object specification to replace the old code with new code
+                # Handle both single tag and multi-tag cases
+                updated_object_spec = re.sub(
+                    rf'tag_{re.escape(old_code)}_(\d+)',
+                    rf'tag_{new_code}_\1',
+                    object_spec,
+                    flags=re.IGNORECASE
+                )
+                
+                # Create new hyperlink with cleaned name
+                new_hyperlink = f'[object={updated_object_spec}]{tag_name}[/object]'
+                
+                # Replace the old hyperlink
+                updated_text = updated_text[:match.start()] + new_hyperlink + updated_text[match.end():]
+            
+            if updated_text != original_text:
+                tag.fileable_under = updated_text
+                tag.save()
+                updated_count += 1
+        
+        return updated_count
+    
+    def save(self, *args, **kwargs):
+        """Override save to handle automatic code updates when name changes"""
+        # Check if this is a new tag or if the name has changed
+        if self.pk:  # Existing tag
+            try:
+                old_tag = Tag.objects.get(pk=self.pk)
+                old_name = old_tag.name
+                old_code = old_tag.code
+                
+                # If name has changed, update the code and hyperlinks
+                if old_name != self.name:
+                    # Generate new code based on new name
+                    new_code = self.generate_code_from_name(self.name)
+                    
+                    # Only update if the code is actually changing
+                    if new_code != old_code:
+                        # Update hyperlinks across all tables
+                        updated_records = self.update_hyperlinks_across_all_tables(old_code, new_code)
+                        
+                        # Update the code
+                        self.code = new_code
+                        
+                
+            except Tag.DoesNotExist:
+                # This shouldn't happen, but handle it gracefully
+                pass
+        else:  # New tag
+            # Generate code if not provided
+            if not self.code:
+                self.code = self.generate_code_from_name(self.name)
+        
+        super().save(*args, **kwargs)
+
+class QU(models.Model):
+    name = models.CharField(
+        max_length=400, 
+        verbose_name="Name",
+        validators=[
+            MinLengthValidator(1, message="Name cannot be empty"),
+            MaxLengthValidator(400, message="Name cannot exceed 400 characters")
+        ],
+        db_index=True,  # Add database index for faster lookups
+        help_text="Question or query name"
+    )
+    answer = models.TextField(
+        verbose_name="Answer",
+        validators=[
+            MinLengthValidator(1, message="Answer cannot be empty")
+        ],
+        help_text="Answer text with embedded tags"
+    )
+    
+    class Meta:
+        verbose_name = "QU"
+        verbose_name_plural = "QU"
+        ordering = ['name']
+        # Add database-level constraints
+        constraints = [
+            # Ensure name is not empty
+            CheckConstraint(
+                check=~Q(name=''),
+                name='qu_name_not_empty'
+            ),
+            # Ensure answer is not empty
+            CheckConstraint(
+                check=~Q(answer=''),
+                name='qu_answer_not_empty'
+            ),
+        ]
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['name'], name='qu_name_idx'),
+            Index(fields=['name', 'answer'], name='qu_name_answer_idx'),
+        ]
+    
+    def __str__(self):
+        return self.name
+
+class ImportExportLog(models.Model):
+    ACTION_CHOICES = [
+        ('import', 'Import'),
+        ('export', 'Export'),
+    ]
+    STATUS_CHOICES = [
+        ('success', 'Success'),
+        ('error', 'Error'),
+    ]
+    timestamp = models.DateTimeField(
+        default=timezone.now,
+        db_index=True
+    )
+    user = models.ForeignKey(
+        get_user_model(), 
+        null=True, 
+        blank=True, 
+        on_delete=models.SET_NULL,
+        db_index=True
+    )
+    action = models.CharField(
+        max_length=10, 
+        choices=ACTION_CHOICES,
+        validators=[
+            RegexValidator(
+                regex=r'^(import|export)$',
+                message="Action must be either 'import' or 'export'"
+            )
+        ],
+        db_index=True
+    )
+    status = models.CharField(
+        max_length=10, 
+        choices=STATUS_CHOICES,
+        validators=[
+            RegexValidator(
+                regex=r'^(success|error)$',
+                message="Status must be either 'success' or 'error'"
+            )
+        ],
+        db_index=True
+    )
+    message = models.CharField(
+        max_length=255,
+        validators=[
+            MinLengthValidator(1, message="Message cannot be empty"),
+            MaxLengthValidator(255, message="Message cannot exceed 255 characters")
+        ],
+        help_text="Log message describing the operation"
+    )
+    details = models.TextField(
+        blank=True, 
+        null=True,
+        help_text="Additional details about the operation"
+    )
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Import/Export Log'
+        verbose_name_plural = 'Import/Export Logs'
+        # Add database-level constraints
+        constraints = [
+            # Ensure message is not empty
+            CheckConstraint(
+                check=~Q(message=''),
+                name='importexportlog_message_not_empty'
+            ),
+        ]
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['timestamp'], name='ie_log_timestamp_idx'),
+            Index(fields=['user'], name='ie_log_user_idx'),
+            Index(fields=['action'], name='ie_log_action_idx'),
+            Index(fields=['status'], name='ie_log_status_idx'),
+            Index(fields=['timestamp', 'action'], name='ie_log_time_action_idx'),
+            Index(fields=['timestamp', 'status'], name='ie_log_time_status_idx'),
+        ]
+
+    def __str__(self):
+        return f"[{self.timestamp:%Y-%m-%d %H:%M:%S}] {self.get_action_display()} {self.get_status_display()} - {self.message}"
+
+class BatchTagLog(models.Model):
+    ACTION_CHOICES = [
+        ('add', 'Add'),
+        ('remove', 'Remove'),
+        ('skip', 'Skip'),
+    ]
+    timestamp = models.DateTimeField(
+        default=timezone.now,
+        db_index=True
+    )
+    user = models.ForeignKey(
+        get_user_model(), 
+        null=True, 
+        blank=True, 
+        on_delete=models.SET_NULL,
+        db_index=True
+    )
+    action = models.CharField(
+        max_length=10, 
+        choices=ACTION_CHOICES,
+        validators=[
+            RegexValidator(
+                regex=r'^(add|remove|skip)$',
+                message="Action must be 'add', 'remove', or 'skip'"
+            )
+        ],
+        db_index=True
+    )
+    tag_name = models.CharField(
+        max_length=255, 
+        blank=True, 
+        null=True, 
+        verbose_name='Tag Name',
+        help_text="Name of the tag being processed"
+    )
+    snippet = models.TextField(
+        blank=True, 
+        null=True, 
+        verbose_name='Snippet',
+        help_text="Text snippet being tagged"
+    )
+    ps_name = models.CharField(
+        max_length=20, 
+        blank=True, 
+        null=True, 
+        verbose_name='PS Name',
+        db_index=True,  # Add database index for faster lookups
+        help_text="Name of the PS record being processed"
+    )
+    details = models.TextField(
+        blank=True, 
+        null=True,
+        help_text="Additional details about the operation"
+    )
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Batch Tag Log'
+        verbose_name_plural = 'Batch Tag Logs'
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['timestamp'], name='bt_log_timestamp_idx'),
+            Index(fields=['user'], name='bt_log_user_idx'),
+            Index(fields=['action'], name='bt_log_action_idx'),
+            Index(fields=['ps_name'], name='bt_log_ps_name_idx'),
+            Index(fields=['timestamp', 'action'], name='bt_log_time_action_idx'),
+            Index(fields=['timestamp', 'user'], name='bt_log_time_user_idx'),
+        ]
+
+    def __str__(self):
+        return f"[{self.timestamp:%Y-%m-%d %H:%M:%S}] {self.get_action_display()} - {self.tag_name or 'N/A'}"
+
+
+class BatchTagUndoLog(models.Model):
+    """Log for tracking batch operations that can be undone"""
+    timestamp = models.DateTimeField(
+        default=timezone.now,
+        db_index=True
+    )
+    user = models.ForeignKey(
+        get_user_model(), 
+        null=True, 
+        blank=True, 
+        on_delete=models.SET_NULL,
+        db_index=True
+    )
+    operation_type = models.CharField(
+        max_length=10,
+        choices=[
+            ('add', 'Add Tags'),
+            ('remove', 'Remove Tags'),
+        ],
+        db_index=True
+    )
+    original_command_log = models.ForeignKey(
+        'BatchTagCommandLog',
+        on_delete=models.CASCADE,
+        related_name='undo_logs',
+        null=True,
+        blank=True
+    )
+    undo_data = models.JSONField(
+        help_text='Data needed to undo the operation'
+    )
+    is_undone = models.BooleanField(
+        default=False,
+        db_index=True
+    )
+    undone_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+    undone_by = models.ForeignKey(
+        get_user_model(),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='undone_operations'
+    )
+    
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Batch Tag Undo Log'
+        verbose_name_plural = 'Batch Tag Undo Logs'
+        indexes = [
+            Index(fields=['timestamp'], name='bt_undo_timestamp_idx'),
+            Index(fields=['user'], name='bt_undo_user_idx'),
+            Index(fields=['operation_type'], name='bt_undo_type_idx'),
+            Index(fields=['is_undone'], name='bt_undo_status_idx'),
+        ]
+    
+    def __str__(self):
+        return f"[{self.timestamp:%Y-%m-%d %H:%M:%S}] {self.get_operation_type_display()} - {'Undone' if self.is_undone else 'Available'}"
+    
+    def can_undo(self):
+        """Check if this operation can be undone"""
+        return not self.is_undone and self.undo_data is not None
+
+
+class BatchTagCommandLog(models.Model):
+    """Log for tracking batch tagging commands that can be re-executed"""
+    COMMAND_TYPE_CHOICES = [
+        ('add', 'Add Tags'),
+        ('remove', 'Remove Tags'),
+    ]
+    
+    timestamp = models.DateTimeField(
+        default=timezone.now,
+        db_index=True
+    )
+    user = models.ForeignKey(
+        get_user_model(), 
+        null=True, 
+        blank=True, 
+        on_delete=models.SET_NULL,
+        db_index=True
+    )
+    command_type = models.CharField(
+        max_length=10, 
+        choices=COMMAND_TYPE_CHOICES,
+        validators=[
+            RegexValidator(
+                regex=r'^(add|remove)$',
+                message="Command type must be 'add' or 'remove'"
+            )
+        ],
+        db_index=True
+    )
+    
+    # Command details
+    tag_codes = models.JSONField(
+        default=list,
+        help_text='List of tag codes used in the command'
+    )
+    tag_names = models.JSONField(
+        default=list,
+        help_text='List of tag names used in the command'
+    )
+    snippets = models.JSONField(
+        default=list,
+        help_text='List of text snippets to tag (legacy)'
+    )
+    text_filters = models.JSONField(
+        default=list,
+        help_text='List of PS text filters used in the batch operation'
+    )
+    
+    # Results
+    total_ps_processed = models.IntegerField(
+        default=0, 
+        help_text='Total PS records processed'
+    )
+    total_tags_added = models.IntegerField(
+        default=0, 
+        help_text='Total tags added'
+    )
+    total_tags_removed = models.IntegerField(
+        default=0, 
+        help_text='Total tags removed'
+    )
+    total_skipped = models.IntegerField(
+        default=0, 
+        help_text='Total operations skipped'
+    )
+    
+    # Additional context
+    details = models.TextField(
+        blank=True, 
+        null=True, 
+        help_text='Additional command details'
+    )
+    execution_time_ms = models.IntegerField(
+        default=0, 
+        help_text='Command execution time in milliseconds'
+    )
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Batch Tag Command Log'
+        verbose_name_plural = 'Batch Tag Command Logs'
+        # Add database-level constraints
+        constraints = [
+            # Ensure non-negative counts
+            CheckConstraint(
+                check=Q(total_ps_processed__gte=0),
+                name='batchtagcommandlog_total_ps_processed_non_negative'
+            ),
+            CheckConstraint(
+                check=Q(total_tags_added__gte=0),
+                name='batchtagcommandlog_total_tags_added_non_negative'
+            ),
+            CheckConstraint(
+                check=Q(total_tags_removed__gte=0),
+                name='batchtagcommandlog_total_tags_removed_non_negative'
+            ),
+            CheckConstraint(
+                check=Q(total_skipped__gte=0),
+                name='batchtagcommandlog_total_skipped_non_negative'
+            ),
+            CheckConstraint(
+                check=Q(execution_time_ms__gte=0),
+                name='batchtagcommandlog_execution_time_non_negative'
+            ),
+        ]
+        # Add database indexes for better performance
+        indexes = [
+            Index(fields=['timestamp'], name='btc_log_timestamp_idx'),
+            Index(fields=['user'], name='btc_log_user_idx'),
+            Index(fields=['command_type'], name='btc_log_cmd_type_idx'),
+            Index(fields=['timestamp', 'command_type'], name='btc_log_time_cmd_idx'),
+            Index(fields=['timestamp', 'user'], name='btc_log_time_user_idx'),
+        ]
+
+    def __str__(self):
+        tag_names_str = ', '.join(self.tag_names[:3])  # Show first 3 tag names
+        if len(self.tag_names) > 3:
+            tag_names_str += f' (+{len(self.tag_names) - 3} more)'
+        return f"[{self.timestamp:%Y-%m-%d %H:%M:%S}] {self.get_command_type_display()} - {tag_names_str}"
+
+    def get_snippets_preview(self):
+        """Get a preview of the snippets"""
+        if not self.snippets:
+            return "No snippets"
+        return ', '.join(self.snippets)
+
+    def can_re_execute(self):
+        """Check if this command can be re-executed"""
+        # Check if all tags still exist
+        from core.models import Tag
+        unique_tag_codes = set(self.tag_codes)
+        existing_tags = Tag.objects.filter(code__in=unique_tag_codes)
+        return existing_tags.count() == len(unique_tag_codes)
+
+    def get_missing_tags(self):
+        """Get list of tags that no longer exist"""
+        from core.models import Tag
+        unique_tag_codes = set(self.tag_codes)
+        existing_codes = set(Tag.objects.filter(code__in=unique_tag_codes).values_list('code', flat=True))
+        return [code for code in unique_tag_codes if code not in existing_codes]
+
+
+class TagAnnotation(models.Model):
+    """Standoff annotation system for Tag-to-Tag relationships (fileable_under)"""
+    source_tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="source_annotations")
+    target_tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="target_annotations")
+    start_offset = models.IntegerField(help_text="Character position where annotation starts in fileable_under text")
+    end_offset = models.IntegerField(help_text="Character position where annotation ends in fileable_under text")
+    snippet = models.CharField(max_length=255, help_text="The text snippet that represents this annotation")
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, related_name="updated_tag_annotations")
+    
+    class Meta:
+        verbose_name = "Tag Annotation"
+        verbose_name_plural = "Tag Annotations"
+        ordering = ["source_tag", "start_offset"]
+        indexes = [
+            Index(fields=["source_tag", "start_offset"], name="tag_ann_source_start_idx"),
+            Index(fields=["target_tag"], name="tag_ann_target_idx"),
+            Index(fields=["created_at"], name="tag_ann_created_idx"),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(start_offset__gte=0) & Q(end_offset__gt=models.F("start_offset")),
+                name="valid_tag_annotation_offsets"
+            )
+        ]
+    
+    def __str__(self):
+        return f"{self.source_tag.name} -> {self.target_tag.name} ({self.start_offset}-{self.end_offset})"
+    
+    @property
+    def snippet_text(self):
+        """Get the text snippet for this annotation"""
+        return self.snippet
+
+
+class TextAnnotation(models.Model):
+    """Standoff annotation system for bracketless tagging"""
+    text_record = models.ForeignKey("PS", on_delete=models.CASCADE, related_name="annotations")
+    start_offset = models.IntegerField(help_text="Character position where annotation starts")
+    end_offset = models.IntegerField(help_text="Character position where annotation ends")
+    tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="annotations")
+    annotation_type = models.CharField(max_length=50, default="tag")
+    confidence = models.FloatField(default=1.0, help_text="Annotation confidence score")
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, related_name="updated_annotations")
+    
+    class Meta:
+        verbose_name = "Text Annotation"
+        verbose_name_plural = "Text Annotations"
+        ordering = ["text_record", "start_offset"]
+        indexes = [
+            Index(fields=["text_record", "start_offset"], name="annotation_text_start_idx"),
+            Index(fields=["tag", "annotation_type"], name="annotation_tag_type_idx"),
+            Index(fields=["created_at"], name="annotation_created_idx"),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(start_offset__gte=0) & Q(end_offset__gt=models.F("start_offset")),
+                name="valid_annotation_offsets"
+            )
+        ]
+    
+    def __str__(self):
+        return f"{self.text_record.name}: {self.tag.name} ({self.start_offset}-{self.end_offset})"
+    
+    @property
+    def snippet_text(self):
+        """Get the text snippet for this annotation"""
+        if self.text_record.clean_text:
+            return self.text_record.clean_text[self.start_offset:self.end_offset]
+        return ""
+
+
+class QUAnnotation(models.Model):
+    """Standoff annotation system for QU records"""
+    text_record = models.ForeignKey("QU", on_delete=models.CASCADE, related_name="annotations")
+    start_offset = models.IntegerField(help_text="Character position where annotation starts")
+    end_offset = models.IntegerField(help_text="Character position where annotation ends")
+    tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="qu_annotations", null=True, blank=True)
+    ps_record = models.ForeignKey("PS", on_delete=models.CASCADE, related_name="qu_annotations", null=True, blank=True)
+    annotation_type = models.CharField(max_length=50, default="tag")
+    confidence = models.FloatField(default=1.0, help_text="Annotation confidence score")
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, related_name="updated_qu_annotations")
+    
+    class Meta:
+        verbose_name = "QU Annotation"
+        verbose_name_plural = "QU Annotations"
+        ordering = ["text_record", "start_offset"]
+        indexes = [
+            Index(fields=["text_record", "start_offset"], name="qu_annotation_text_start_idx"),
+            Index(fields=["tag", "annotation_type"], name="qu_annotation_tag_type_idx"),
+            Index(fields=["created_at"], name="qu_annotation_created_idx"),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(start_offset__gte=0) & Q(end_offset__gt=models.F("start_offset")),
+                name="valid_qu_annotation_offsets"
+            ),
+            CheckConstraint(
+                check=Q(tag__isnull=False) | Q(ps_record__isnull=False),
+                name="qu_annotation_has_reference"
+            )
+        ]
+    
+    def __str__(self):
+        if self.tag:
+            return f"{self.text_record.name}: {self.tag.name} ({self.start_offset}-{self.end_offset})"
+        elif self.ps_record:
+            return f"{self.text_record.name}: {self.ps_record.name} ({self.start_offset}-{self.end_offset})"
+        else:
+            return f"{self.text_record.name}: Unknown reference ({self.start_offset}-{self.end_offset})"
+    
+    @property
+    def snippet_text(self):
+        """Get the text snippet for this annotation"""
+        if self.text_record.answer:
+            return self.text_record.answer[self.start_offset:self.end_offset]
+        return ""
+
+
+class ImportTemplate(models.Model):
+    """Save and reuse import configurations"""
+    name = models.CharField(max_length=100, help_text="Template name")
+    description = models.TextField(blank=True, help_text="Template description")
+    model_name = models.CharField(max_length=50, choices=[
+        ('ps', 'PS (Primary Source)'),
+        ('tag', 'Tag'),
+        ('qu', 'QU (Questions)')
+    ])
+    field_mappings = models.JSONField(default=dict, help_text="Field mapping configuration")
+    duplicate_strategy = models.CharField(max_length=20, choices=[
+        ('skip', 'Skip duplicates'),
+        ('update', 'Update duplicates'),
+        ('append', 'Append to duplicates')
+    ], default='skip')
+    validation_rules = models.JSONField(default=dict, help_text="Custom validation rules")
+    transformations = models.JSONField(default=list, help_text="Data transformations to apply")
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, related_name="updated_import_templates")
+    
+    class Meta:
+        verbose_name = "Import Template"
+        verbose_name_plural = "Import Templates"
+        ordering = ['name']
+        indexes = [
+            Index(fields=['model_name'], name='import_template_model_idx'),
+            Index(fields=['created_by'], name='import_template_created_by_idx'),
+        ]
+    
+    def __str__(self):
+        return f"{self.name} ({self.get_model_name_display()})"
+
+
+class ImportSession(models.Model):
+    """Track import sessions for analytics and recovery"""
+    import_id = models.CharField(max_length=100, unique=True, db_index=True)
+    template = models.ForeignKey(ImportTemplate, on_delete=models.SET_NULL, null=True, blank=True)
+    model_name = models.CharField(max_length=50)
+    file_name = models.CharField(max_length=255)
+    file_size = models.BigIntegerField()
+    total_records = models.IntegerField()
+    processed_records = models.IntegerField(default=0)
+    created_records = models.IntegerField(default=0)
+    updated_records = models.IntegerField(default=0)
+    skipped_records = models.IntegerField(default=0)
+    error_count = models.IntegerField(default=0)
+    status = models.CharField(max_length=20, choices=[
+        ('pending', 'Pending'),
+        ('processing', 'Processing'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed'),
+        ('cancelled', 'Cancelled')
+    ], default='pending')
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    error_details = models.JSONField(default=list, help_text="Detailed error information")
+    
+    class Meta:
+        verbose_name = "Import Session"
+        verbose_name_plural = "Import Sessions"
+        ordering = ['-started_at']
+        indexes = [
+            Index(fields=['import_id'], name='import_session_id_idx'),
+            Index(fields=['status'], name='import_session_status_idx'),
+            Index(fields=['created_by'], name='import_session_created_by_idx'),
+            Index(fields=['started_at'], name='import_session_started_idx'),
+        ]
+    
+    def __str__(self):
+        return f"Import {self.import_id} - {self.get_status_display()}"
+    
+    @property
+    def duration(self):
+        """Calculate import duration"""
+        if self.completed_at and self.started_at:
+            return self.completed_at - self.started_at
+        return None
+    
+    @property
+    def success_rate(self):
+        """Calculate success rate percentage"""
+        if self.total_records > 0:
+            successful = self.created_records + self.updated_records
+            return round((successful / self.total_records) * 100, 2)
+        return 0
+
+
+class ImportLog(models.Model):
+    """Store detailed import log entries for each row processed"""
+    import_session = models.ForeignKey(ImportSession, on_delete=models.CASCADE, related_name='log_entries')
+    row_number = models.IntegerField()
+    row_name = models.CharField(max_length=255)
+    action_type = models.CharField(max_length=20, choices=[
+        ('skipped', 'Skipped'),
+        ('processing', 'Processing'),
+        ('created', 'Created'),
+        ('updated', 'Updated'),
+        ('error', 'Error'),
+        ('exception', 'Exception')
+    ])
+    action_details = models.TextField(blank=True, help_text="Detailed action information")
+    field_actions = models.JSONField(default=list, help_text="Field-level actions performed")
+    error_message = models.TextField(blank=True, help_text="Error message if applicable")
+    timestamp = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = "Import Log Entry"
+        verbose_name_plural = "Import Log Entries"
+        ordering = ['import_session', 'row_number']
+        indexes = [
+            Index(fields=['import_session', 'row_number'], name='import_log_session_row_idx'),
+            Index(fields=['action_type'], name='import_log_action_type_idx'),
+            Index(fields=['timestamp'], name='import_log_timestamp_idx'),
+        ]
+    
+    def __str__(self):
+        return f"{self.import_session.import_id} - Row {self.row_number}: {self.get_action_type_display()}"
+

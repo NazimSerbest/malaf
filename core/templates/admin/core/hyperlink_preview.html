@@ -1,0 +1,440 @@
+{% load i18n admin_urls static %}
+{% load admin_display %}
+
+<button class="preview-close" onclick="hyperlinkPreview.hidePreview()">&times;</button>
+
+<!-- Horizontal Layout: Fileable-Under → Tag Name → Fileable-Above -->
+        <div class="horizontal-layout">
+            <!-- Fileable-Under Section -->
+            <div class="preview-group fileable-under">
+                <div class="group-content">
+                    {% if fileable_under_content %}
+                        {{ fileable_under_content|safe }}
+                    {% else %}
+                        <span class="empty-content">No content</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Arrow -->
+            <div class="arrow-container">
+                <div class="arrow">→</div>
+            </div>
+            
+            <!-- Tag Name Section -->
+            <div class="preview-group tag-name">
+                <div class="group-content">
+                    <h3 class="tag-title" {% if current_tag.rgb %}style="color: {{ current_tag.rgb }};"{% endif %}>{{ current_tag.name }}</h3>
+                    <div class="tag-url-section">
+                        {% if tag_external_url %}
+                        <a href="{{ tag_external_url }}" target="_blank" class="tag-external-link" title="Visit external URL">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <line x1="10" y1="14" x2="21" y2="3"></line>
+                            </svg>
+                            {{ tag_external_url|truncatechars:40 }}
+                        </a>
+                        {% else %}
+                        <div class="tag-url-empty">No URL</div>
+                        {% endif %}
+                        {% if tag_admin_url %}
+                        <a href="{{ tag_admin_url }}" target="_blank" class="tag-admin-link" title="Edit this tag in admin">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                            Edit
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Arrow -->
+            <div class="arrow-container">
+                <div class="arrow">→</div>
+            </div>
+            
+            <!-- Fileable-Above Section -->
+            <div class="preview-group fileable-above">
+                <div class="group-content">
+                    {% if fileable_above_tags %}
+                        {% for tag in fileable_above_tags %}
+                            <span class="tag-item">
+                                <a href="{% url 'admin:core_ps_search_by_hyperlink' %}?table=Tag&code={{ tag.id }}" target="_blank" {% if tag.rgb %}style="color: {{ tag.rgb }};"{% endif %}>
+                                    {{ tag.name }}
+                                </a>
+                            </span>
+                        {% endfor %}
+                    {% else %}
+                        <span class="empty-content">No tags found</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- QU Results Section (only if there are questions) -->
+        {% if qu_results %}
+        <div class="questions-section">
+            <div class="section-label">Questions:</div>
+            <div class="qu-preview-list">
+                {% for qu in qu_results|slice:":5" %}
+                    <div class="qu-item">
+                        <div class="qu-name">{{ qu.name }}</div>
+                        <div class="qu-answer-preview" data-qu-id="{{ qu.id }}">
+                            {% admin_display qu_admin 'answer_toggle' qu %}
+                        </div>
+                    </div>
+                {% endfor %}
+                {% if qu_count > 5 %}
+                    <div class="more-results">... and {{ qu_count|add:"-5" }} more</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+<style>
+.hyperlink-preview-container {
+    max-width: 700px;
+    min-width: 400px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding: 0;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    position: relative;
+}
+
+.preview-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #666;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+    z-index: 10;
+}
+
+.preview-close:hover {
+    background-color: #e9ecef;
+    color: #333;
+}
+
+.preview-content {
+    padding: 16px;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+/* Horizontal Layout */
+.horizontal-layout {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+    min-height: 60px;
+}
+
+.preview-group {
+    flex: 1;
+    min-width: 100px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.group-content {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 4px;
+}
+
+/* Multi-column layout for groups with many elements */
+.fileable-under .group-content,
+.fileable-above .group-content {
+    display: grid;
+    grid-template-rows: repeat(4, 1fr);
+    grid-auto-flow: column;
+    gap: 3px;
+    align-items: start;
+    justify-items: center;
+    max-height: 80px;
+    overflow-y: auto;
+    max-width: 100%;
+}
+
+/* Responsive column sizing based on content */
+.fileable-under .group-content:has(.tag-item:nth-child(5)),
+.fileable-above .group-content:has(.tag-item:nth-child(5)) {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.fileable-under .group-content:has(.tag-item:nth-child(9)),
+.fileable-above .group-content:has(.tag-item:nth-child(9)) {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+/* Fallback for browsers without :has() support */
+@supports not selector(:has(*)) {
+    .fileable-under .group-content,
+    .fileable-above .group-content {
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+        grid-auto-flow: row;
+    }
+}
+
+/* Tag Name Section */
+.tag-name .tag-title {
+    margin: 0;
+    color: #333;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.tag-admin-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    font-size: 9px;
+    color: #666;
+    text-decoration: none;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+}
+
+.tag-admin-link:hover {
+    color: #007bff;
+    background: #e7f3ff;
+    border-color: #007bff;
+    text-decoration: none;
+}
+
+.tag-admin-link svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+}
+
+.tag-url-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.tag-external-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 10px;
+    color: #007bff;
+    text-decoration: none;
+    background: #e7f3ff;
+    border: 1px solid #007bff;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tag-external-link:hover {
+    color: #0056b3;
+    background: #cce5ff;
+    border-color: #0056b3;
+    text-decoration: none;
+}
+
+.tag-external-link svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+}
+
+.tag-url-empty {
+    font-size: 9px;
+    color: #999;
+    font-style: italic;
+    padding: 2px 4px;
+}
+
+
+/* Arrow Styling */
+.arrow-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 20px;
+}
+
+.arrow {
+    font-size: 14px;
+    color: #666;
+    font-weight: bold;
+    padding: 2px 4px;
+    background: #f8f9fa;
+    border-radius: 3px;
+    border: 1px solid #dee2e6;
+}
+
+/* Fileable-Under and Fileable-Above Styling */
+.fileable-under .group-content,
+.fileable-above .group-content {
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.tag-item {
+    display: block;
+    margin: 1px 0;
+    padding: 2px 6px;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    font-size: 10px;
+    white-space: nowrap;
+    text-align: center;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tag-item a {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.tag-item a:hover {
+    text-decoration: underline;
+}
+
+.empty-content {
+    color: #999;
+    font-style: italic;
+    font-size: 10px;
+    text-align: center;
+    padding: 8px;
+}
+
+/* Questions Section */
+.questions-section {
+    border-top: 1px solid #eee;
+    padding-top: 12px;
+    margin-top: 12px;
+}
+
+.section-label {
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.qu-preview-list {
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+.qu-item {
+    margin-bottom: 6px;
+    padding: 6px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    font-size: 11px;
+}
+
+.qu-name {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+.qu-answer-preview {
+    color: #666;
+    font-size: 10px;
+    line-height: 1.3;
+}
+
+.more-results {
+    font-style: italic;
+    color: #999;
+    font-size: 10px;
+    text-align: center;
+    margin-top: 4px;
+}
+
+.preview-error {
+    color: #dc3545;
+    padding: 10px;
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    border-radius: 4px;
+    margin: 10px 0;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+    .horizontal-layout {
+        flex-direction: column;
+        gap: 6px;
+        min-height: auto;
+    }
+    
+    .arrow {
+        transform: rotate(90deg);
+    }
+    
+    .preview-group {
+        min-width: 100%;
+    }
+    
+    .fileable-under .group-content,
+    .fileable-above .group-content {
+        grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+    }
+}
+
+@media (max-width: 400px) {
+    .fileable-under .group-content,
+    .fileable-above .group-content {
+        grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+        gap: 1px;
+    }
+    
+    .tag-item {
+        font-size: 9px;
+        padding: 1px 4px;
+    }
+}
+</style>

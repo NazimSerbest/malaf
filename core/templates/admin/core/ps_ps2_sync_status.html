@@ -1,0 +1,328 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .sync-status {
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 20px;
+        margin: 20px 0;
+    }
+    
+    .sync-status.success {
+        background: #d4edda;
+        border-color: #c3e6cb;
+        color: #155724;
+    }
+    
+    .sync-status.warning {
+        background: #fff3cd;
+        border-color: #ffeaa7;
+        color: #856404;
+    }
+    
+    .sync-status.error {
+        background: #f8d7da;
+        border-color: #f5c6cb;
+        color: #721c24;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin: 20px 0;
+    }
+    
+    .stat-card {
+        background: white;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 15px;
+        text-align: center;
+    }
+    
+    .stat-number {
+        font-size: 2em;
+        font-weight: bold;
+        color: #007bff;
+    }
+    
+    .stat-label {
+        color: #6c757d;
+        margin-top: 5px;
+    }
+    
+    .action-buttons {
+        margin: 20px 0;
+    }
+    
+    .btn {
+        display: inline-block;
+        padding: 10px 20px;
+        margin: 5px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        font-size: 14px;
+    }
+    
+    .btn-primary {
+        background: #007bff;
+        color: white;
+    }
+    
+    .btn-warning {
+        background: #ffc107;
+        color: #212529;
+    }
+    
+    .btn-danger {
+        background: #dc3545;
+        color: white;
+    }
+    
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    
+    .issues-list {
+        background: white;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 15px;
+        margin: 20px 0;
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    
+    .issues-list h3 {
+        margin-top: 0;
+        color: #495057;
+    }
+    
+    .issue-item {
+        padding: 5px 0;
+        border-bottom: 1px solid #f1f3f4;
+    }
+    
+    .issue-item:last-child {
+        border-bottom: none;
+    }
+    
+    .loading {
+        display: none;
+        text-align: center;
+        padding: 20px;
+    }
+    
+    .message {
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 4px;
+    }
+    
+    .message.success {
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+    }
+    
+    .message.error {
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1>{{ title }}</h1>
+    
+    <div id="messages"></div>
+    
+    <div class="sync-status {% if is_synchronized %}success{% elif sync_percentage > 80 %}warning{% else %}error{% endif %}">
+        <h2>
+            {% if is_synchronized %}
+                ✅ Synchronization Status: Complete
+            {% elif sync_percentage > 80 %}
+                ⚠️ Synchronization Status: Mostly Complete
+            {% else %}
+                ❌ Synchronization Status: Needs Attention
+            {% endif %}
+        </h2>
+        <p>
+            {% if is_synchronized %}
+                All PS records have corresponding PS2 records. The synchronization is complete.
+            {% else %}
+                {{ synced_ps }} out of {{ total_ps }} PS records have corresponding PS2 records ({{ sync_percentage }}%).
+            {% endif %}
+        </p>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number">{{ total_ps }}</div>
+            <div class="stat-label">Total PS Records</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ total_ps2 }}</div>
+            <div class="stat-label">Total PS2 Records</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ synced_ps }}</div>
+            <div class="stat-label">Synchronized PS Records</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ sync_percentage }}%</div>
+            <div class="stat-label">Sync Percentage</div>
+        </div>
+    </div>
+    
+    <div class="action-buttons">
+        <button class="btn btn-primary" onclick="syncPS2PS2()">Sync PS to PS2</button>
+        <button class="btn btn-warning" onclick="syncPS2PS2Force()">Force Sync PS to PS2</button>
+        <button class="btn btn-danger" onclick="cleanupOrphanedPS2()">Cleanup Orphaned PS2</button>
+        <button class="btn btn-primary" onclick="refreshStatus()">Refresh Status</button>
+    </div>
+    
+    {% if ps_without_ps2 %}
+    <div class="issues-list">
+        <h3>PS Records Missing PS2 Counterparts ({{ ps_without_ps2|length }})</h3>
+        {% for ps_name in ps_without_ps2 %}
+        <div class="issue-item">{{ ps_name }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    {% if ps2_without_ps %}
+    <div class="issues-list">
+        <h3>Orphaned PS2 Records ({{ ps2_without_ps|length }})</h3>
+        {% for ps2_name in ps2_without_ps %}
+        <div class="issue-item">{{ ps2_name }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <div class="loading" id="loading">
+        <p>Processing...</p>
+    </div>
+</div>
+
+<script>
+function showMessage(message, type = 'success') {
+    const messagesDiv = document.getElementById('messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message ${type}`;
+    messageDiv.textContent = message;
+    messagesDiv.appendChild(messageDiv);
+    
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        messageDiv.remove();
+    }, 5000);
+}
+
+function showLoading() {
+    document.getElementById('loading').style.display = 'block';
+}
+
+function hideLoading() {
+    document.getElementById('loading').style.display = 'none';
+}
+
+function syncPS2PS2() {
+    if (confirm('Are you sure you want to synchronize PS records to PS2?')) {
+        showLoading();
+        fetch('{% url "admin:ps_ps2_sync" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ force: false })
+        })
+        .then(response => response.json())
+        .then(data => {
+            hideLoading();
+            if (data.success) {
+                showMessage(data.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showMessage(data.error, 'error');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            showMessage('An error occurred: ' + error.message, 'error');
+        });
+    }
+}
+
+function syncPS2PS2Force() {
+    if (confirm('Are you sure you want to force synchronize all PS records to PS2? This will create PS2 records for all PS records.')) {
+        showLoading();
+        fetch('{% url "admin:ps_ps2_sync" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ force: true })
+        })
+        .then(response => response.json())
+        .then(data => {
+            hideLoading();
+            if (data.success) {
+                showMessage(data.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showMessage(data.error, 'error');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            showMessage('An error occurred: ' + error.message, 'error');
+        });
+    }
+}
+
+function cleanupOrphanedPS2() {
+    if (confirm('Are you sure you want to remove orphaned PS2 records? This will delete PS2 records that don\'t have corresponding PS records.')) {
+        showLoading();
+        fetch('{% url "admin:ps_ps2_cleanup" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            hideLoading();
+            if (data.success) {
+                showMessage(data.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showMessage(data.error, 'error');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            showMessage('An error occurred: ' + error.message, 'error');
+        });
+    }
+}
+
+function refreshStatus() {
+    location.reload();
+}
+</script>
+{% endblock %}

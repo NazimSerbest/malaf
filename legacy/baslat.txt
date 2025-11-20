@@ -1,0 +1,5 @@
+# Activate and Start server
+cd /Users/nazim/malaf_0.4 && source venv/bin/activate && python manage.py runserver 0.0.0.0:8003
+
+# Kill all Python/Django processes
+pkill -f "python.*manage.py runserver"

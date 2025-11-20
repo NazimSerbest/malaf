@@ -1,0 +1,563 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    body {
+      /* Remove default admin background */
+      background: none !important;
+    }
+    /* Hide sidebar and breadcrumbs */
+    #nav-sidebar, .breadcrumbs, .module .breadcrumbs, .nav-sidebar, .nav-sidebar + .content, .nav-sidebar + #content, .nav-sidebar + main, .nav-sidebar + .container, .nav-sidebar + .container-fluid, #toggle-nav-sidebar {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      height: 0 !important;
+      width: 0 !important;
+      pointer-events: none !important;
+    }
+    
+    /* Hide header search container on admin index page only */
+    .header-search-container, .header-search-wrapper {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      height: 0 !important;
+      width: 0 !important;
+      pointer-events: none !important;
+    }
+    
+    /* Override flex properties on all container elements */
+    #container, body, html {
+      display: block !important;
+      flex-direction: unset !important;
+      align-items: unset !important;
+      justify-content: unset !important;
+      width: 100% !important;
+    }
+    
+    /* Override any flex properties on the admin index panel */
+    .admin-index-bg-wrapper {
+      display: block !important;
+      flex-direction: unset !important;
+      align-items: unset !important;
+      justify-content: unset !important;
+    }
+    
+    /* Hide the main shifted container and make content full width */
+    .main.shifted {
+      margin-left: 0 !important;
+      padding-left: 0 !important;
+      padding-top: 40px !important; /* Add 40px top padding for this page only */
+      width: 100% !important;
+      display: block !important; /* Override any flex properties */
+      flex-direction: unset !important;
+      align-items: unset !important;
+      justify-content: unset !important;
+    }
+    
+    /* Make content full width */
+    #content-start.content {
+      margin-left: 0 !important;
+      padding-left: 0 !important;
+      padding-top: 40px !important; /* Add 40px top padding for this page only */
+      width: 100% !important;
+      max-width: none !important;
+    }
+    
+    /* Make content container full width */
+    #content.colM {
+      margin-left: 0 !important;
+      padding-left: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+    }
+    
+    /* Hide any remaining "Database Management" headers */
+    .breadcrumbs,
+    .module h1,
+    .content h1,
+    .main h1,
+    .app-list h1,
+    .dashboard h1 {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      height: 0 !important;
+      width: 0 !important;
+      pointer-events: none !important;
+    }
+    .admin-index-bg-wrapper {
+      position: relative;
+      display: block;
+      width: 100%; /* Inherit width from parent container chain */
+      min-height: 80vh;
+      background: none;
+      z-index: 1;
+      text-align: center;
+    }
+    .background-images {
+      display: block;
+      text-align: center;
+      margin-top: 32px;
+    }
+    
+    .background-image {
+      max-width: 400px;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: transform 0.3s ease;
+      opacity: 0.7;
+    }
+    
+    .background-image:hover {
+      transform: scale(1.02);
+      opacity: 1;
+    }
+    .admin-index-panel {
+      position: relative;
+      z-index: 2;
+      background: rgba(255,255,255,0.0); /* fully transparent */
+      box-shadow: none;
+      border-radius: 24px;
+      padding: 32px 32px 24px 32px;
+      margin: 0 auto; /* Center the panel */
+      width: 1200px; /* Fixed width */
+      max-width: 90vw; /* Ensure it doesn't exceed viewport width */
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr; /* Three columns: left image, center text, right image */
+      gap: 40px; /* Space between columns */
+      align-items: start; /* Align items to top */
+    }
+    
+    .description-images {
+      display: contents; /* Allow grid items to be direct children */
+    }
+    
+    .description-image {
+      width: auto !important; /* Let content determine width */
+      height: auto !important; /* Let content determine height */
+      max-width: 300px !important; /* Set reasonable max width */
+      max-height: 400px !important; /* Set reasonable max height */
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: transform 0.3s ease;
+    }
+    
+    .description-image:hover {
+      /* Removed hover scaling effect */
+    }
+    
+    .image-with-caption {
+      grid-column: 1; /* Will be overridden for right column */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-self: center;
+      align-self: center;
+    }
+    
+    .image-with-caption.right-column {
+      grid-column: 3;
+    }
+    
+    .description-image {
+      display: block;
+      margin-bottom: 8px;
+    }
+    
+
+    /* Wiki excerpt image styling */
+    .wiki-excerpt-container {
+      display: block;
+      text-align: center;
+      margin-top: 40px; /* Add more space above */
+      clear: both; /* Clear floats */
+    }
+
+    .wiki-excerpt-image {
+      max-width: 800px;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: transform 0.3s ease;
+    }
+
+    .wiki-excerpt-image:hover {
+      transform: scale(1.02);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    
+    @media (max-width: 900px) {
+      .description-images {
+        display: block;
+        text-align: center;
+      }
+      
+      .description-image {
+        max-width: 100%;
+        width: 100%;
+      }
+      
+      .wiki-excerpt-image {
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+    .description-text {
+      text-align: left; /* Change to left alignment */
+      max-width: none; /* Remove max-width constraint */
+      font-size: 18px;
+      line-height: 1.7; /* Improved line height for better readability */
+      color: #2c3e50; /* Modern dark blue-gray color */
+      margin-bottom: 16px;
+      font-weight: 400;
+      padding: 10px 10px; /* Reduced padding */
+      grid-column: 2; /* Center column */
+      grid-row: 1; /* First row */
+      display: block !important; /* Ensure block display */
+      flex: none !important; /* Remove any flex properties */
+      position: relative; /* Ensure proper stacking context */
+      z-index: 1; /* Above the images */
+      
+      /* Modern styling */
+      background: rgba(255, 255, 255, 0.95); /* Subtle white background */
+      border-radius: 16px; /* Rounded corners */
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); /* Soft shadow */
+      backdrop-filter: blur(10px); /* Glass effect */
+      border: 1px solid rgba(255, 255, 255, 0.2); /* Subtle border */
+      
+      /* Typography improvements */
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      letter-spacing: 0.01em; /* Slight letter spacing for better readability */
+    }
+    .description-text a {
+      color: #3498db; /* Modern blue color */
+      text-decoration: none;
+      font-weight: 500;
+      transition: color 0.3s ease; /* Smooth color transition */
+    }
+    .description-text a:hover {
+      color: #2980b9; /* Darker blue on hover */
+      text-decoration: underline;
+    }
+    
+    /* Modern styling for description intro paragraphs */
+    .description-text .description-intro {
+      color: #2c3e50; /* Dark blue-gray */
+      font-weight: 600; /* Slightly bolder */
+      margin-bottom: 16px; /* Increased spacing */
+      position: relative;
+      padding-left: 20px; /* Space for the bullet point */
+    }
+    
+    /* Add modern bullet points for the intro items (but not the conclusion) */
+    .description-text .description-intro:not(.description-conclusion)::before {
+      content: "●";
+      color: #3498db;
+      font-size: 16px;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    
+    /* Modern styling for description main paragraphs */
+    .description-text .description-main {
+      background: rgba(52, 152, 219, 0.05); /* Very light blue background */
+      border-left: 3px solid #3498db; /* Blue left border */
+      padding: 16px 20px; /* Increased padding */
+      margin: 12px 0; /* Better spacing */
+      border-radius: 0 8px 8px 0; /* Rounded right corners */
+      font-style: italic; /* Italic for examples */
+      color: #34495e; /* Slightly lighter text color */
+      position: relative;
+    }
+    
+    /* Add a subtle quote mark for examples */
+    .description-text .description-main::before {
+      content: """;
+      color: #3498db;
+      font-size: 24px;
+      font-weight: bold;
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      opacity: 0.3;
+    }
+    
+    /* Image caption styling */
+    .image-caption {
+      font-size: 11px;
+      line-height: 1.3;
+      color: #666;
+      font-style: italic;
+      text-align: center;
+      padding: 4px;
+      max-width: 280px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+    
+    /* Second three-column layout */
+    .admin-index-panel-second {
+      position: relative;
+      z-index: 2;
+      background: rgba(255,255,255,0.0); /* fully transparent */
+      box-shadow: none;
+      border-radius: 24px;
+      padding: 32px 32px 24px 32px;
+      margin: 0 auto 0; /* No top margin - panels touching */
+      width: 1200px; /* Same fixed width */
+      max-width: 90vw; /* Same responsive constraint */
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr; /* Same three columns: left text, center image, right text */
+      gap: 40px; /* Same gap */
+      align-items: start; /* Same alignment */
+    }
+    
+    /* Left and right text columns for second panel */
+    .second-panel-text {
+      text-align: left;
+      font-size: 18px; /* Match description-intro */
+      line-height: 1.6;
+      color: #2c3e50;
+      font-weight: bold; /* Match description-intro */
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+    
+    .second-panel-text p {
+      font-size: 18px; /* Match description-intro */
+      font-weight: bold; /* Match description-intro */
+      margin-bottom: 12px; /* Match description-intro */
+    }
+    
+    .second-panel-text li {
+      font-size: 18px; /* Match description-intro */
+      font-weight: bold; /* Match description-intro */
+      margin-bottom: 12px; /* Match description-intro */
+    }
+    
+    /* Blue bullet points for left column */
+    .second-panel-left-text ul {
+      list-style: none !important;
+      padding-left: 0 !important;
+      margin-left: 0 !important;
+    }
+    
+    .second-panel-left-text li {
+      position: relative;
+      padding-left: 20px;
+      margin-bottom: 16px; /* Increased spacing for line breaks */
+      list-style: none !important;
+      font-size: 18px; /* Match description-intro */
+      font-weight: bold; /* Match description-intro */
+    }
+    
+    .second-panel-left-text li::before {
+      content: "●";
+      color: #3498db;
+      font-size: 16px;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    
+    /* Remove black bullets from right column */
+    .second-panel-right-text ul {
+      list-style: none !important;
+      margin-top: 10px;
+      padding-left: 20px;
+      margin-left: 0 !important;
+    }
+    
+    .second-panel-right-text li {
+      margin-bottom: 16px; /* Increased spacing for line breaks */
+      list-style: none !important;
+      position: relative;
+      padding-left: 20px; /* Add padding for blue bullets */
+      font-size: 18px; /* Match description-intro */
+      font-weight: bold; /* Match description-intro */
+    }
+    
+    .second-panel-right-text li::before {
+      content: "●";
+      color: #3498db;
+      font-size: 16px;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    
+    .second-panel-left-text {
+      grid-column: 1;
+    }
+    
+    .second-panel-right-text {
+      grid-column: 3;
+    }
+    
+    /* Center image with caption for second panel */
+    .second-panel-center-image-container {
+      grid-column: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-self: center;
+      align-self: center;
+    }
+    
+    .second-panel-center-image {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      margin-bottom: 8px;
+    }
+    
+    .second-panel-image-caption {
+      font-size: 11px;
+      line-height: 1.3;
+      color: #666;
+      font-style: italic;
+      text-align: center;
+      padding: 4px;
+      max-width: 280px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .admin-index-row {
+      display: block;
+      text-align: center;
+      margin-bottom: 0;
+    }
+    .admin-index-row:last-child {
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 1200px) {
+      .admin-index-panel {
+        width: 100%; /* Full width on smaller screens */
+        padding: 18px 8px 12px 8px;
+      }
+      
+      .description-text {
+        margin: 0; /* Remove margins on mobile */
+        padding: 0; /* Remove padding on mobile */
+      }
+      
+      .description-image:first-child,
+      .description-image:last-child {
+        position: static; /* Remove absolute positioning on mobile */
+        width: auto !important; /* Let content determine width */
+        height: auto !important; /* Let content determine height */
+        max-width: 100% !important; /* Responsive on mobile */
+        max-height: 300px !important;
+        margin: 10px auto; /* Center the images */
+        display: block;
+      }
+      
+      .description-images {
+        display: block;
+        text-align: center;
+      }
+    }
+    @media (max-width: 900px) {
+      .description-images {
+        display: block;
+        text-align: center;
+      }
+      
+      .description-image {
+        width: auto !important; /* Let content determine width */
+        height: auto !important; /* Let content determine height */
+        max-width: 100% !important; /* Responsive on mobile */
+        max-height: 300px !important;
+      }
+      
+      .admin-index-panel {
+        background: rgba(255,255,255,0.85);
+        box-shadow: 0 2px 16px rgba(0,0,0,0.10);
+      }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-index-bg-wrapper">
+      <div class="admin-index-panel">
+    
+      <div class="description-text">
+        <p style="font-size: 18px; font-weight: bold; margin-bottom: 12px; text-align: center;">
+        MALAF offers close and distant reading capabilities</p>
+        <p class="description-intro" style="font-size: 18px; font-weight: bold; margin-bottom: 12px;">
+          Manual annotation
+        </p>
+          <p class="description-main" style="font-size: 14px; padding-left: 1em; margin-bottom: 10px;">
+            E.g. access surrounding passages and references to annotate the Greek word "ἱερόν" with its inflected and dialect variants like "ἱρόν" as "Temple of Apollo", "Temple of Athena", etc.
+          </p>
+          <p class="description-intro" style="font-size: 18px; font-weight: bold; margin-bottom: 12px;">
+            Semi-automatic annotation
+            </p>
+          <p class="description-main" style="font-size: 14px; padding-left: 1em; margin-bottom: 10px;">
+            E.g. by previewing and eliminating misidentifications, annotate only the appropriate instances of the plural forms of ἱερά and its variants as "Sacrifice" and/or "Omen".
+          </p>
+          <p class="description-intro" style="font-size: 18px; font-weight: bold; margin-bottom: 12px;">
+            Automatic annotation
+            </p>
+          <p class="description-main" style="font-size: 14px; padding-left: 1em; margin-bottom: 10px;">
+            E.g. annotate as "Nature" every form of "φύσις" in Greek corpora, of "natura" in Latin corpora and of "طَبِيعَة" in Arabic and Persian corpora; as "Tree" every form of "δένδρον" in Greek corpora and of "arbor" in Latin corpora,<b> all in one go.</b></p>
+          </p>
+      </div>
+
+
+
+
+        <div class="description-images">
+          <div class="image-with-caption">
+            <img src="{% static 'malaf/charles.jpg' %}?v=3" alt="Jean de Salisbury Policratique traduction" class="description-image" />
+            <div class="image-caption">Charles V le Sage posé sur une roue à livres (1372) BnF, Manuscrit Français 24287, <a href="https://commons.wikimedia.org/wiki/File:Kaja5-mini400.jpg" target="_blank">folio 2, recto</a></div>
+          </div>
+          <div class="image-with-caption right-column">
+            <img src="{% static 'malaf/Ramelli_1588_317.jpeg' %}?v=3" alt="Ramelli 1588 317" class="description-image" />
+            <div class="image-caption">Agostino Ramelli, Le Diverse et Artificiose Machine (Paris, 1588), p. 317, fig. <a href="https://en.wikipedia.org/wiki/File:Le_diverse_et_artificiose_machine_del_Capitano_Agostino_Ramelli_Figure_CLXXXVIII.jpg" target="_blank">CLXXXVIII</a></div>
+          </div>
+        </div>
+
+      
+
+    </div>
+    
+    <!-- Second three-column layout -->
+    <div class="admin-index-panel-second">
+      <div class="second-panel-text second-panel-left-text">
+        <ul>
+          <li>Fast reference access</li>
+          <li>Linked notes</li>
+          <li>Nested hierarchical tags</li>
+        </ul>
+      </div>
+      
+      <div class="second-panel-center-image-container">
+        <img src="{% static 'malaf/placcius.jpg' %}" alt="Vincent Placcius De arte excerpendi" class="second-panel-center-image" />
+        <div class="second-panel-image-caption">Vincent Placcius, De arte excerpendi vom gelahrten Buchhalten liber singularis (Stockholm & Hamburg 1689), <a href="https://commons.wikimedia.org/wiki/File:Houghton_GC6.P6904.689d_-_Placcius,_154.jpg" target="_blank">Tab.IV, plate for p.152, facing p.154</a></div>
+      </div>
+      
+      <div class="second-panel-text second-panel-right-text">
+        <p>Versatile and future-proof export formats:</p>
+        <ul>
+          <li>csv</li>
+          <li>TEI xml</li>
+          <li>standoff annotation</li>
+          <li>semantic triples</li>
+        </ul>
+      </div>
+    </div>
+    
+
+</div>
+{% endblock %} 

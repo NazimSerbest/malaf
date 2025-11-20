@@ -1,0 +1,337 @@
+.hyperlink-textarea-container {
+    position: relative;
+    margin-bottom: 10px;
+    width: 100%;
+}
+
+/* Ensure textarea takes full width */
+.hyperlink-textarea-container textarea {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.hyperlink-controls {
+    margin-top: 8px;
+    margin-bottom: 10px;
+}
+
+.hyperlink-btn, .remove-hyperlink-btn {
+    display: inline-block;
+    padding: 4px 8px;
+    margin-right: 8px;
+    background-color: #417690;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.hyperlink-btn:hover, .remove-hyperlink-btn:hover {
+    background-color: #295a6d;
+}
+
+.remove-hyperlink-btn {
+    background-color: #ba2121;
+}
+
+.remove-hyperlink-btn:hover {
+    background-color: #a41515;
+}
+
+.hyperlink-dropdown {
+    position: absolute;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    z-index: 1000;
+    min-width: 300px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.hyperlink-table-filter {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.table-filter-select {
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 12px;
+    background: white;
+}
+
+.hyperlink-search {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.hyperlink-search-input {
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.hyperlink-options {
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.hyperlink-option {
+    padding: 8px;
+    cursor: pointer;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 12px;
+}
+
+.hyperlink-option:hover {
+    background: #f0f0f0;
+}
+
+.hyperlink-option.selected {
+    background: #e1f5fe;
+}
+
+.hyperlink-new-option {
+    padding: 8px;
+    border-top: 1px solid #eee;
+    background: #f9f9f9;
+}
+
+.create-new-btn {
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    width: 100%;
+}
+
+.create-new-btn:hover {
+    background: #218838;
+}
+
+/* Highlight selected text */
+.selected-text {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    border-radius: 2px;
+}
+
+/* Hyperlink display in text */
+.content-hyperlink {
+    color: grey;
+    text-decoration: underline;
+    cursor: pointer;
+    font-weight: 500;
+    text-decoration: underline;
+}
+
+.content-hyperlink:hover {
+    color: #007bff;
+}
+
+/* Improve form layout for PS change form */
+.flex-container {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+.flex-container label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+.flex-container textarea,
+.flex-container input[type="text"] {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+}
+
+/* Ensure form fields have proper spacing */
+.form-row {
+    margin-bottom: 15px;
+    width: 100%;
+}
+
+.form-row .field-box {
+    width: 100%;
+}
+
+/* Override any narrow width constraints */
+.vLargeTextField {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: none !important;
+}
+
+/* Target the specific Django admin form structure */
+html body.app-core.model-ps.change-form div#container div#main.main.shifted main#content-start.content div#content.colM div#content-main.content-main-without-slider form#ps_form div fieldset.module.aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all form fields within the PS change form */
+html body.app-core.model-ps.change-form .form-row,
+html body.app-core.model-ps.change-form .field-box,
+html body.app-core.model-ps.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all textareas and inputs in the PS form */
+html body.app-core.model-ps.change-form textarea,
+html body.app-core.model-ps.change-form input[type="text"],
+html body.app-core.model-ps.change-form input[type="number"],
+html body.app-core.model-ps.change-form input[type="url"] {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Override Django admin's default form constraints */
+html body.app-core.model-ps.change-form .aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-ps.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+    margin-bottom: 15px !important;
+}
+
+/* Ensure the form container itself is not constrained */
+html body.app-core.model-ps.change-form form#ps_form {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-ps.change-form form#ps_form div {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* ===== QU FORM STYLING ===== */
+/* Target the specific Django admin form structure for QU */
+html body.app-core.model-qu.change-form div#container div#main.main.shifted main#content-start.content div#content.colM div#content-main.content-main-without-slider form#qu_form div fieldset.module.aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all form fields within the QU change form */
+html body.app-core.model-qu.change-form .form-row,
+html body.app-core.model-qu.change-form .field-box,
+html body.app-core.model-qu.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all textareas and inputs in the QU form */
+html body.app-core.model-qu.change-form textarea,
+html body.app-core.model-qu.change-form input[type="text"],
+html body.app-core.model-qu.change-form input[type="number"],
+html body.app-core.model-qu.change-form input[type="url"] {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Override Django admin's default form constraints for QU */
+html body.app-core.model-qu.change-form .aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-qu.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+    margin-bottom: 15px !important;
+}
+
+/* Ensure the QU form container itself is not constrained */
+html body.app-core.model-qu.change-form form#qu_form {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-qu.change-form form#qu_form div {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* ===== TAG FORM STYLING ===== */
+/* Target the specific Django admin form structure for Tag */
+html body.app-core.model-tag.change-form div#container div#main.main.shifted main#content-start.content div#content.colM div#content-main.content-main-without-slider form#tag_form div fieldset.module.aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all form fields within the Tag change form */
+html body.app-core.model-tag.change-form .form-row,
+html body.app-core.model-tag.change-form .field-box,
+html body.app-core.model-tag.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Target all textareas and inputs in the Tag form */
+html body.app-core.model-tag.change-form textarea,
+html body.app-core.model-tag.change-form input[type="text"],
+html body.app-core.model-tag.change-form input[type="number"],
+html body.app-core.model-tag.change-form input[type="url"] {
+    width: 100% !important;
+    min-width: 600px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Override Django admin's default form constraints for Tag */
+html body.app-core.model-tag.change-form .aligned {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-tag.change-form .aligned .form-row {
+    width: 100% !important;
+    max-width: none !important;
+    margin-bottom: 15px !important;
+}
+
+/* Ensure the Tag form container itself is not constrained */
+html body.app-core.model-tag.change-form form#tag_form {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+html body.app-core.model-tag.change-form form#tag_form div {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* ===== HIDE HISTORY BUTTON ===== */
+/* Hide the History button from Object Tools in all change forms */
+.historylink {
+    display: none !important;
+}
+
+/* Alternative: Hide the entire history list item if needed */
+.object-tools li:has(.historylink) {
+    display: none !important;
+} 

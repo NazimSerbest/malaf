@@ -1,0 +1,699 @@
+/* PS Admin specific styling - Enhanced Column Layout */
+
+/* ===== FIXED WIDTH COLUMNS ===== */
+/* Checkbox column - fixed width to match checkbox size (reduced by half) */
+#result_list th:first-child,
+#result_list td:first-child {
+    width: 20px !important;
+    min-width: 20px !important;
+    max-width: 20px !important;
+    padding: 8px 4px !important;
+    text-align: center !important;
+    position: sticky !important;
+    left: 0 !important;
+    background: #f8f9fa !important;
+    z-index: 10 !important;
+}
+
+/* Name column - fixed width */
+#result_list th:nth-child(2),
+#result_list td:nth-child(2) {
+    width: 400px !important;
+    min-width: 400px !important;
+    max-width: 400px !important;
+    padding: 0px 8px 8px 12px !important;
+    position: sticky !important;
+    left: 20px !important;
+    background: #f8f9fa !important;
+    z-index: 10 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    border-right: 1px solid #e1e5e9 !important;
+}
+
+/* Override line break settings for content columns only */
+#result_list td:nth-child(3),
+#result_list td:nth-child(4),
+#result_list td:nth-child(5),
+#result_list td:nth-child(6) {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    overflow: visible !important;
+}
+
+/* ===== RESIZABLE COLUMNS ===== */
+/* Tagged Text column - fixed width */
+#result_list th:nth-child(3),
+#result_list td:nth-child(3) {
+    min-width: 900px !important;
+    width: 900px !important;
+    max-width: 900px !important;
+    padding: 0px 12px 8px 20px !important;
+    overflow: hidden !important;
+    border-left: 1px solid #e1e5e9 !important;
+}
+
+/* Editions Toggle column */
+#result_list th:nth-child(4),
+#result_list td:nth-child(4) {
+    min-width: 200px !important;
+    width: 20% !important;
+    max-width: 400px !important;
+    padding: 8px 12px !important;
+    resize: horizontal !important;
+    overflow: hidden !important;
+}
+
+/* Translations Toggle column */
+#result_list th:nth-child(5),
+#result_list td:nth-child(5) {
+    min-width: 200px !important;
+    width: 20% !important;
+    max-width: 400px !important;
+    padding: 8px 12px !important;
+    resize: horizontal !important;
+    overflow: hidden !important;
+}
+
+/* Commentaries Toggle column */
+#result_list th:nth-child(6),
+#result_list td:nth-child(6) {
+    min-width: 200px !important;
+    width: 20% !important;
+    max-width: 400px !important;
+    padding: 8px 12px !important;
+    resize: horizontal !important;
+    overflow: hidden !important;
+}
+
+/* ===== ENHANCED TOGGLE BUTTONS ===== */
+/* Make toggle buttons 50% larger */
+.ps-toggle-btn,
+.toggle-btn,
+.toggle-header-btn {
+    padding: 6px 12px !important; /* Reduced from 9px 18px */
+    font-size: 13.5px !important; /* Keep font size */
+    border-radius: 6px !important; /* Keep rounded corners */
+    min-height: auto !important; /* Remove min-height constraint */
+    line-height: 1.2 !important;
+    font-weight: 500 !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important; /* Reduced shadow */
+}
+
+.ps-toggle-btn:hover,
+.toggle-btn:hover,
+.toggle-header-btn:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15) !important;
+}
+
+/* ===== AGGRESSIVE OVERRIDE STYLES ===== */
+/* Override Django admin default table styles */
+#result_list {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+#result_list thead {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    background: #f8f9fa !important;
+}
+
+#result_list th {
+    background: #f8f9fa !important;
+    border: 1px solid #dee2e6 !important;
+    padding: 12px 8px !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+    vertical-align: top !important;
+    position: relative !important;
+    user-select: none !important;
+}
+
+#result_list td {
+    border: 1px solid #dee2e6 !important;
+    padding: 4px !important; /* Reduced from 8px */
+    vertical-align: top !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    min-height: auto !important; /* Ensure no min-height constraint */
+}
+
+/* ===== RESIZE HANDLES ===== */
+/* Resize handles are now created by JavaScript for better control */
+.column-resize-handle {
+    position: absolute !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 6px !important;
+    background: #007cba !important;
+    cursor: col-resize !important;
+    opacity: 0 !important;
+    transition: opacity 0.2s ease !important;
+    z-index: 1000 !important;
+    border-radius: 2px !important;
+}
+
+.column-resize-handle:hover {
+    opacity: 1 !important;
+    background: #005a87 !important;
+}
+
+/* ===== FILTER RESISTANT STYLES ===== */
+/* Ensure styles persist when filters are applied */
+#result_list.results,
+#result_list.results th,
+#result_list.results td,
+.changelist #result_list,
+.changelist #result_list th,
+.changelist #result_list td {
+    /* Inherit all the above styles */
+}
+
+/* Override any Django admin responsive styles */
+@media (max-width: 1200px) {
+    #result_list th:first-child,
+    #result_list td:first-child {
+        width: 20px !important;
+        min-width: 20px !important;
+        max-width: 20px !important;
+    }
+    
+    #result_list th:nth-child(2),
+    #result_list td:nth-child(2) {
+        width: 400px !important;
+        min-width: 400px !important;
+        max-width: 400px !important;
+    }
+    #result_list th:nth-child(3),
+    #result_list td:nth-child(3) {
+        width: 900px !important;
+        min-width: 900px !important;
+        max-width: 900px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    #result_list th:first-child,
+    #result_list td:first-child {
+        width: 20px !important;
+        min-width: 20px !important;
+        max-width: 20px !important;
+    }
+    
+    #result_list th:nth-child(2),
+    #result_list td:nth-child(2) {
+        width: 400px !important;
+        min-width: 400px !important;
+        max-width: 400px !important;
+    }
+    #result_list th:nth-child(3),
+    #result_list td:nth-child(3) {
+        width: 900px !important;
+        min-width: 900px !important;
+        max-width: 900px !important;
+    }
+}
+
+/* ===== CONTENT STYLING ===== */
+/* Ensure text content is properly displayed with line breaks */
+.field-content_text_preview,
+.field-content_text_editable,
+.field-editions_toggle,
+.field-translations_toggle,
+.field-commentaries_toggle {
+    max-height: none !important;
+    overflow: visible !important;
+    word-wrap: break-word !important;
+    line-height: 1.4 !important;
+    white-space: pre-wrap !important;
+    white-space: -moz-pre-wrap !important;
+    white-space: -pre-wrap !important;
+    white-space: -o-pre-wrap !important;
+    word-wrap: break-word !important;
+    /* Enable text selection for content_text content */
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    /* Remove top and bottom padding */
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Ensure all table cells preserve whitespace and line breaks */
+#result_list td {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+}
+
+/* Ensure toggle content preserves line breaks */
+.toggle-content,
+.toggle-always,
+.toggle-full,
+.toggle-preview-box .preview-content {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+}
+
+/* Ensure field content preserves line breaks */
+.field-content_text_preview,
+.field-content_text_editable,
+.field-editions_toggle,
+.field-translations_toggle,
+.field-commentaries_toggle {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    /* Enable text selection for content_text content */
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+}
+
+/* Enable text selection for content_text editable content */
+.editable-cell[data-field="content_text"] .editable-content,
+.editable-cell[data-field="content_text"] .toggle-group,
+.editable-cell[data-field="content_text"] .annotated-content,
+.annotated-text-cell[data-field="content_text"] .annotated-content,
+.editable-cell[data-field="content_text"] * {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+}
+
+/* Remove whitespace around annotated-text-cell */
+.annotated-text-cell {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    font-size: inherit !important;
+}
+
+/* Remove whitespace around annotated-content */
+.annotated-text-cell .annotated-content {
+    margin: 0 !important;
+    padding: 0px !important; /* Restore padding for visibility */
+    line-height: 1.4 !important;
+    min-height: 60px !important; /* Ensure minimum height */
+    background: transparent !important;
+    border: none !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+/* Specific fix for annotated-content in field-content_text_editable */
+#result_list td.field-content_text_editable .annotated-content {
+    font-size: 12px !important; /* Restore font size */
+    line-height: 1.4 !important; /* Restore line height */
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    padding: 8px !important;
+    min-height: 60px !important;
+    background: transparent !important;
+    border: none !important;
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+}
+
+/* Specific fix for annotated-content in field-content_text_preview */
+#result_list td.field-content_text_preview .annotated-content {
+    font-size: 12px !important; /* Restore font size */
+    line-height: 1.4 !important; /* Restore line height */
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    padding: 0px 8px 8px 8px !important;
+    min-height: 60px !important;
+    background: transparent !important;
+    border: none !important;
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+}
+
+/* Override any conflicting user-select rules for content_text content */
+#result_list td .editable-cell[data-field="content_text"] .editable-content,
+#result_list td .editable-cell[data-field="content_text"] .toggle-group,
+#result_list td .editable-cell[data-field="content_text"] .annotated-content,
+#result_list td .editable-cell[data-field="content_text"] * {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+}
+
+/* Force text selection for all content_text content - highest specificity */
+body #result_list td .editable-cell[data-field="content_text"] .editable-content,
+body #result_list td .editable-cell[data-field="content_text"] .toggle-group,
+body #result_list td .editable-cell[data-field="content_text"] .annotated-content,
+body #result_list td .editable-cell[data-field="content_text"] *,
+body #result_list td .editable-cell[data-field="content_text"] {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    pointer-events: auto !important;
+}
+
+/* Additional rule to ensure text selection works */
+.editable-cell[data-field="content_text"] {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+}
+
+/* Name field styling */
+.field-name_display {
+    font-weight: 600 !important;
+    color: #007cba !important;
+    text-decoration: none !important;
+}
+
+.field-name_display:hover {
+    color: #005a87 !important;
+    text-decoration: underline !important;
+}
+
+/* ===== PAGINATION STYLING ===== */
+/* Make filter-paginator identical to main-paginator-top */
+.filter-paginator {
+    margin: 60px 0 20px 0 !important; /* Same top margin as main-paginator-top */
+    text-align: left !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+}
+
+.filter-paginator .button,
+.filter-paginator a {
+    padding: 2px 6px !important;
+    background: #417690 !important;
+    text-decoration: none !important;
+    color: #fff !important;
+    font-size: 0.8125rem !important;
+    line-height: 22px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    transition: none !important;
+}
+
+.filter-paginator .button:hover,
+.filter-paginator a:hover {
+    color: white !important;
+    background: #036 !important;
+}
+
+.filter-paginator .this-page {
+    padding: 2px 6px !important;
+    font-weight: bold !important;
+    font-size: 0.8125rem !important;
+    line-height: 22px !important;
+    background: white !important;
+    color: #333 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    display: inline-block !important;
+    text-decoration: none !important;
+}
+
+.filter-paginator .ellipsis {
+    display: inline-block !important;
+    padding: 8px 8px !important;
+    margin: 0 2px !important;
+    color: #6c757d !important;
+    font-weight: bold !important;
+}
+
+.filter-paginator .page-size-select {
+    margin-left: 4px !important;
+    font-size: 0.8125rem !important;
+    padding: 2px 4px !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 2px !important;
+    background: var(--body-bg) !important;
+    color: var(--body-fg) !important;
+}
+
+/* Ensure main-paginator-top has the same styling */
+.main-paginator {
+    margin: inherit !important;
+    text-align: inherit !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    overflow: visible !important;
+    z-index: 100 !important;
+}
+
+/* Specific styling for main paginator top to prevent header overlap */
+#main-paginator-top {
+    margin-top: 60px !important; /* Restore top margin to prevent header overlap */
+    margin-bottom: 20px !important;
+}
+
+/* ===== LAYOUT SHIFT PREVENTION ===== */
+/* Ensure changelist maintains consistent positioning regardless of filter state */
+#changelist {
+    margin-top: 0 !important; /* Let paginators handle spacing */
+    padding-top: 0 !important;
+}
+
+/* When filters are active, ensure the changelist doesn't shift */
+body.filters-active #changelist {
+    margin-top: 0 !important; /* Let filter paginator handle spacing */
+    padding-top: 0 !important;
+}
+
+/* Ensure the changelist-form-container also maintains consistent positioning */
+.changelist-form-container {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Ensure the result-list container maintains consistent positioning */
+#result-list {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Ensure HTMX container doesn't cause layout shift */
+#htmx-results-container {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Ensure main results container doesn't cause layout shift */
+#main-results-container {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+
+/* HTMX container visibility management */
+#htmx-results-container:empty {
+    display: none !important;
+}
+
+#htmx-results-container:not(:empty) {
+    display: block !important;
+}
+
+/* Hide main results when HTMX container has content - managed by JavaScript */
+#htmx-results-container.htmx-active ~ #main-results-container {
+    display: none !important;
+}
+
+/* Ensure filter pagination is visible when HTMX content is present */
+#htmx-results-container .filter-paginator {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    margin: 60px 0 20px 0 !important; /* Same top margin as main-paginator-top */
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    text-align: left !important;
+}
+
+/* Hide filter paginator when no filters are active */
+body:not(.filters-active) .filter-paginator {
+    display: none !important;
+}
+
+/* Ensure consistent positioning for both paginators when filters are active */
+body.filters-active .filter-paginator {
+    margin-top: 60px !important; /* Same top margin as main-paginator-top */
+}
+
+/* Ensure main paginator maintains consistent positioning */
+body.filters-active #main-paginator-top {
+    margin-top: 60px !important; /* Maintain same top margin */
+}
+
+/* Make main-paginator identical to Django's default paginator */
+.main-paginator {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-size: 0.8125rem !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    line-height: 22px !important;
+    margin: 0 !important;
+    border-top: 1px solid var(--hairline-color) !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    color: var(--body-quiet-color) !important;
+    background: var(--body-bg) !important;
+    overflow: hidden !important;
+}
+
+#main-paginator-top a:link,
+#main-paginator-top a:visited,
+#main-paginator-bottom a:link,
+#main-paginator-bottom a:visited,
+.main-paginator a:link,
+.main-paginator a:visited {
+    padding: 2px 6px !important;
+    background: #417690 !important;
+    text-decoration: none !important;
+    color: #fff !important;
+    font-size: 0.8125rem !important;
+    line-height: 22px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    transition: none !important;
+}
+
+#main-paginator-top a:focus,
+#main-paginator-top a:hover,
+#main-paginator-bottom a:focus,
+#main-paginator-bottom a:hover,
+.main-paginator a:focus,
+.main-paginator a:hover {
+    color: white !important;
+    background: #036 !important;
+}
+
+#main-paginator-top .this-page,
+#main-paginator-top span.this-page,
+#main-paginator-bottom .this-page,
+#main-paginator-bottom span.this-page,
+.main-paginator .this-page,
+.main-paginator span.this-page {
+    padding: 2px 6px !important;
+    font-weight: bold !important;
+    font-size: 0.8125rem !important;
+    line-height: 22px !important;
+    background: #417690 !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    display: inline-block !important;
+}
+
+.main-paginator .ellipsis {
+    display: inline-block !important;
+    padding: inherit !important;
+    margin: inherit !important;
+    color: inherit !important;
+    font-weight: inherit !important;
+}
+
+.main-paginator .page-size-select {
+    margin-left: 4px !important;
+    font-size: 0.8125rem !important;
+    padding: 2px 4px !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 2px !important;
+    background: var(--body-bg) !important;
+    color: var(--body-fg) !important;
+}
+
+/* ===== FORM STYLING (keeping existing) ===== */
+.form-row textarea {
+    width: 100% !important;
+    min-width: 112px;
+    height: auto !important;
+}
+
+.hyperlink-textarea-container {
+    width: 100%;
+}
+
+.hyperlink-textarea-container textarea {
+    width: 100% !important;
+    min-width: 112px;
+    height: auto !important;
+}
+
+.form-row .hyperlink-textarea-container textarea,
+.form-row textarea {
+    width: 100% !important;
+    min-width: 112px;
+    height: auto !important;
+}
+
+.hyperlink-controls {
+    display: block !important;
+    margin-top: 8px;
+    margin-bottom: 10px;
+}
+
+.hyperlink-btn, .remove-hyperlink-btn {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    margin-right: 8px;
+}
+
+.form-row {
+    max-width: none;
+}
+
+.form-row .field-box {
+    width: 100%;
+    max-width: none;
+} 
+
+/* ===== FIXED HEADER COMPENSATION ===== */
+/* Ensure content-main has proper top margin to account for fixed header */
+#content-main {
+    margin-top: 60px !important; /* Account for fixed header height */
+    padding-top: 0 !important;
+} 

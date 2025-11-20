@@ -1,0 +1,1885 @@
+{% extends "admin/base.html" %}
+{% load static i18n user_profile_tags %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block header %}
+<header id="header">
+    <div id="branding">
+        {% block branding %}
+        <h1 id="site-name">
+            <a href="{% url 'admin:index' %}">
+                <div class="malaf-logo-wrapper">
+                    <img src="{% static 'admin/img/malaf.svg' %}?v=9" alt="Malaf Logo" style="height: 64px !important; width: auto !important; margin-right: 10px !important; display: block; position: relative; z-index: 1;">
+                </div>
+                Malaf
+            </a>
+        </h1>
+        <div class="header-nav">
+            <a href="/admin/core/ps/" class="nav-btn">Texts</a>
+            <a href="/admin/core/tag/" class="nav-btn">Tags</a>
+            <a href="/admin/core/qu/" class="nav-btn">Questions</a>
+            {% if user|can_access_disambiguator %}
+            <a href="{% url 'admin:disambiguator' %}" class="nav-btn" style="color: #e74c3c; font-weight: bold;">Disambiguator</a>
+            {% endif %}
+            <div class="nav-dropdown">
+                <button class="nav-btn dropdown-toggle" onclick="toggleToolsDropdown()">Tools ▼</button>
+                <div class="dropdown-menu" id="tools-dropdown">
+                    <a href="#" onclick="openExportModalFromHeader()" class="dropdown-item">Import/Export</a>
+                    <a href="{% url 'admin:auto_tag' %}" class="dropdown-item">Batch Annotate</a>
+                    {% if user.is_superuser %}
+                    <a href="{% url 'admin:auth_user_changelist' %}" class="dropdown-item" style="color: #3498db; font-weight: bold;">Manage Users</a>
+                    <a href="{% url 'admin:core_userfavorite_changelist' %}" class="dropdown-item" style="color: #27ae60; font-weight: bold;">User Favorites</a>
+                    {% endif %}
+                    <a href="{% url 'admin:user_profile' %}" class="dropdown-item" style="color: #9b59b6; font-weight: bold;">My Profile</a>
+                    <a href="{% url 'admin:core_ps_uploaded_corpora' %}" class="dropdown-item" style="color: #f39c12; font-weight: bold;">Uploaded Corpora</a>
+                    <a href="{% url 'admin:core_ss_changelist' %}" class="dropdown-item" style="color: #16a085; font-weight: bold;">Uploaded Publications</a>
+                </div>
+            </div>
+            <div class="header-search-wrapper" id="header-search-wrapper">
+                <!-- Search form will be dynamically inserted here -->
+            </div>
+        </div>
+        {% endblock %}
+    </div>
+    {% block usertools %}
+    {% if has_permission %}
+    <div id="user-tools">
+        {% block welcome-msg %}
+            {% translate 'Welcome,' %}
+            <strong>{% firstof user.get_short_name user.get_username %}</strong>.
+        {% endblock %}
+        {% block userlinks %}
+            {% if site_url %}
+                <a href="{{ site_url }}">{% translate 'View site' %}</a> /
+            {% endif %}
+            {% if user.is_active and user.is_staff %}
+                {% url 'django-admindocs-docroot' as docsroot %}
+                {% if docsroot %}
+                    <a href="{{ docsroot }}">{% translate 'Documentation' %}</a> /
+                {% endif %}
+            {% endif %}
+            {% if user.has_usable_password %}
+                <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a> /
+            {% endif %}
+            <a href="{% url 'admin:logout' %}">{% translate 'Log out' %}</a>
+        {% endblock %}
+    </div>
+    {% endif %}
+    {% endblock %}
+</header>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/custom_admin.css' %}?v=9">
+{{ extra_css|safe }}
+<style>
+    /* Hide navigation sidebar on all pages */
+    #nav-sidebar,
+    #toggle-nav-sidebar {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+        position: absolute !important;
+        left: -9999px !important;
+    }
+    
+    /* HIDE ANY DUPLICATE NAVIGATION ELEMENTS FROM DJANGO DEFAULT TEMPLATES */
+    /* Hide any additional navigation containers that might be rendered by Django */
+    #header > div:not(#branding):not(#user-tools) {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+    
+    /* Hide any duplicate navigation buttons beyond the first 7 */
+    .header-nav a:nth-child(n+8) {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+    
+    /* Ensure only one set of navigation buttons is visible */
+    .header-nav {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+    }
+    
+    /* Hide any navigation elements that might be outside the branding block */
+    #header nav:not(.header-nav),
+    #header .nav:not(.header-nav),
+    #header .navigation:not(.header-nav) {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+    
+    /* Hide any duplicate navigation buttons beyond the first 7 */
+    .header-nav a:nth-child(n+8) {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+    
+    /* Hide any navigation elements that might be outside the branding block */
+    #header nav:not(.header-nav),
+    #header .nav:not(.header-nav),
+    #header .navigation:not(.header-nav) {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+    }
+    
+    /* Standardize main content layout with sticky header */
+    .main > .content {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin-left: 0 !important;
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+        margin-top: 10px !important; /* Reduced to 10px for minimal spacing */
+        padding-top: 0 !important;
+    }
+    
+    .main.shifted > .content {
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+        margin-top: 10px !important; /* Reduced to 10px for minimal spacing */
+        padding-top: 0 !important;
+    }
+    
+    /* QU and Tag admin specific main content spacing */
+    html body.app-core.model-qu.change-list .main > .content,
+    html body.app-core.model-tag.change-list .main > .content,
+    body.app-core.model-qu.change-list .main > .content,
+    body.app-core.model-tag.change-list .main > .content {
+        margin-top: 40px !important; /* Increased margin for QU and Tags */
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure body has proper spacing for fixed header */
+    body {
+        padding-top: 0 !important;
+    }
+    
+            /* Adjust breadcrumbs if they exist */
+        .breadcrumbs {
+            margin-top: 10px !important;
+            padding-top: 10px !important;
+        }
+    
+    /* STICKY HEADER LAYOUT */
+    #header {
+        background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%) !important;
+        color: white !important;
+        padding: 0 20px !important;
+        height: 60px !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 9999 !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+        min-height: 60px !important;
+        max-height: 60px !important;
+    }
+    
+    /* Header search styles */
+    .header-search-wrapper {
+        display: flex !important;
+        align-items: center !important;
+        margin-left: 15px !important;
+    }
+    
+    .header-search-container {
+        display: flex !important;
+        align-items: center !important;
+        background: rgba(255, 255, 255, 0.1) !important;
+        border-radius: 20px !important;
+        padding: 5px 15px !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        position: relative !important;
+    }
+    
+    .header-search-input {
+        background: transparent !important;
+        border: none !important;
+        color: white !important;
+        font-size: 14px !important;
+        padding: 8px 10px !important;
+        width: 200px !important;
+        outline: none !important;
+        flex: 1 !important;
+    }
+    
+    .header-search-input::placeholder {
+        color: rgba(255, 255, 255, 0.7) !important;
+    }
+    
+    .header-search-btn {
+        background: transparent !important;
+        border: none !important;
+        color: rgba(255, 255, 255, 0.8) !important;
+        cursor: pointer !important;
+        padding: 5px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        position: absolute !important;
+        right: 5px !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+        height: 26px !important;
+        width: 26px !important;
+        min-width: 26px !important;
+        max-width: 26px !important;
+    }
+    
+    .header-search-btn:hover {
+        color: white !important;
+    }
+    
+
+    
+    /* Hide original search forms in content area but keep them accessible for JavaScript */
+    .search-form,
+    #content .search-form,
+    #content-main .search-form,
+    .module .search-form,
+    .object-tools + .search-form {
+        position: absolute !important;
+        left: -9999px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    
+    /* Ensure object-tools are properly positioned and don't overlap with header */
+    .object-tools,
+    #content-main .object-tools,
+    .main .object-tools,
+    #content .object-tools {
+        position: relative !important;
+        margin-top: 0 !important;
+        margin-bottom: 10px !important;
+        margin-right: 10px !important;
+        padding-right: 10px !important;
+        padding-bottom: 10px !important;
+        z-index: 1 !important;
+        display: block !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure object-tools list is properly styled */
+    .object-tools ul,
+    #content-main .object-tools ul,
+    .main .object-tools ul,
+    #content .object-tools ul {
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+        gap: 10px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        list-style: none !important;
+    }
+    
+    /* Style object-tools links */
+    .object-tools a,
+    #content-main .object-tools a,
+    .main .object-tools a,
+    #content .object-tools a {
+        display: inline-block !important;
+        padding: 8px 16px !important;
+        background: #007cba !important;
+        color: white !important;
+        text-decoration: none !important;
+        border-radius: 4px !important;
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        transition: background-color 0.3s ease !important;
+    }
+    
+    .object-tools a:hover,
+    #content-main .object-tools a:hover,
+    .main .object-tools a:hover,
+    #content .object-tools a:hover {
+        background: #005a8b !important;
+        color: white !important;
+    }
+    
+
+    
+    /* FIXED HEADER LAYOUT */
+    #header {
+        display: flex !important;
+        align-items: center !important;
+        position: relative !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+    }
+    
+    #header a:link, #header a:visited {
+        color: white !important;
+    }
+    
+    /* FIXED BRANDING LAYOUT */
+    #branding {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        height: 100% !important;
+        position: relative !important;
+        box-sizing: border-box !important;
+        flex: 1 !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+    }
+    
+    /* FIXED USER TOOLS LAYOUT - ALWAYS VISIBLE */
+    #user-tools,
+    html body #user-tools,
+    body #user-tools,
+    html body #header #user-tools,
+    body #header #user-tools,
+    #header #user-tools {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        margin-left: auto !important;
+        font-size: 13px !important;
+        color: white !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
+        height: 100% !important;
+        box-sizing: border-box !important;
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 1000 !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+
+    }
+    
+    #user-tools a,
+    html body #user-tools a,
+    body #user-tools a,
+    html body #header #user-tools a,
+    body #header #user-tools a,
+    #header #user-tools a {
+        color: rgba(255, 255, 255, 0.8) !important;
+        text-decoration: none !important;
+        transition: color 0.3s ease !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        display: inline !important;
+    }
+    
+    #user-tools a:hover,
+    html body #user-tools a:hover,
+    body #user-tools a:hover,
+    html body #header #user-tools a:hover,
+    body #header #user-tools a:hover,
+    #header #user-tools a:hover {
+        color: white !important;
+    }
+    
+    #user-tools strong,
+    html body #user-tools strong,
+    body #user-tools strong,
+    html body #header #user-tools strong,
+    body #header #user-tools strong,
+    #header #user-tools strong {
+        color: white !important;
+        font-weight: 600 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        display: inline !important;
+    }
+    
+    #site-name {
+        display: flex !important;
+        align-items: center !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex-shrink: 0 !important;
+        min-width: 200px !important;
+    }
+    
+    #site-name a {
+        display: flex !important;
+        align-items: center !important;
+        text-decoration: none !important;
+        color: white !important;
+        font-size: 24px !important;
+        font-weight: bold !important;
+        white-space: nowrap !important;
+    }
+    
+    #site-name img {
+        height: 32px !important;
+        width: auto !important;
+        border-radius: 4px !important;
+        margin-right: 10px !important;
+        display: block !important;
+        flex-shrink: 0 !important;
+    }
+    
+    /* FIXED NAVIGATION BUTTONS - NO FLOATING */
+    .header-nav {
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        margin-left: 20px !important;
+        margin-right: 0 !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
+        height: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* FIXED BUTTON SIZES AND POSITIONS */
+    .header-nav a,
+    .header-nav .nav-btn,
+    html body #header .header-nav a,
+    body #header .header-nav a,
+    #header .header-nav a,
+    .header-nav a,
+    html body .header-nav a,
+    body .header-nav a,
+    html body #header .header-nav .btn,
+    body #header .header-nav .btn,
+    #header .header-nav .btn,
+    .header-nav .btn {
+        background: rgba(255, 255, 255, 0.1) !important;
+        color: white !important;
+        padding: 8px 16px !important;
+        border-radius: 4px !important;
+        text-decoration: none !important;
+        transition: all 0.3s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        white-space: nowrap !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1.2 !important;
+        height: 36px !important;
+        min-height: 36px !important;
+        max-height: 36px !important;
+        min-width: 80px !important;
+        box-sizing: border-box !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
+    }
+    
+    /* FIXED HOVER EFFECTS */
+    .header-nav a:hover,
+    .header-nav .nav-btn:hover,
+    html body #header .header-nav a:hover,
+    body #header .header-nav a:hover,
+    #header .header-nav a:hover,
+    .header-nav a:hover,
+    html body .header-nav a:hover,
+    body .header-nav a:hover,
+    html body #header .header-nav .btn:hover,
+    body #header .header-nav .btn:hover,
+    #header .header-nav .btn:hover,
+    .header-nav .btn:hover {
+        background: rgba(255, 255, 255, 0.2) !important;
+        color: white !important;
+        border-color: rgba(255, 255, 255, 0.4) !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+    }
+    
+    /* FIXED ACTIVE STATE */
+    .header-nav a.active,
+    .header-nav .nav-btn.active {
+        background: rgba(255, 255, 255, 0.25) !important;
+        border-color: rgba(255, 255, 255, 0.5) !important;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+    }
+    
+    /* DROPDOWN MENU STYLES */
+    .nav-dropdown {
+        position: relative !important;
+        display: inline-block !important;
+        z-index: 999999 !important;
+    }
+    
+    .dropdown-toggle {
+        background: rgba(255, 255, 255, 0.1) !important;
+        color: white !important;
+        padding: 8px 16px !important;
+        border-radius: 4px !important;
+        text-decoration: none !important;
+        transition: all 0.3s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        white-space: nowrap !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1.2 !important;
+        height: 36px !important;
+        min-height: 36px !important;
+        max-height: 36px !important;
+        min-width: 80px !important;
+        box-sizing: border-box !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
+        cursor: pointer !important;
+    }
+    
+    .dropdown-toggle:hover {
+        background: rgba(255, 255, 255, 0.2) !important;
+        color: white !important;
+        border-color: rgba(255, 255, 255, 0.4) !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+    }
+    
+    .dropdown-menu {
+        display: none !important;
+        position: fixed !important;
+        top: 60px !important;
+        left: auto !important;
+        background: rgba(255, 255, 255, 0.98) !important;
+        border: 1px solid rgba(0, 0, 0, 0.1) !important;
+        border-radius: 4px !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+        z-index: 999999 !important;
+        min-width: 250px !important;
+        max-width: 350px !important;
+        max-height: 500px !important;
+        overflow-y: visible !important;
+        backdrop-filter: blur(10px) !important;
+        transform: translateX(0) !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        padding: 5px 0 !important;
+    }
+    
+    .dropdown-menu.show {
+        display: block !important;
+        z-index: 999999 !important;
+    }
+    
+    .dropdown-item {
+        display: block !important;
+        padding: 8px 16px !important;
+        color: #333 !important;
+        text-decoration: none !important;
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        transition: background-color 0.2s ease !important;
+        border: none !important;
+        background: transparent !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 100% !important;
+        text-align: left !important;
+        box-sizing: border-box !important;
+        cursor: pointer !important;
+        text-shadow: none !important;
+        height: auto !important;
+        line-height: 1.4 !important;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        -webkit-text-fill-color: #333 !important;
+    }
+    
+    .dropdown-item:hover {
+        background: rgba(0, 123, 255, 0.1) !important;
+    }
+
+    /* OVERRIDE the header nav hiding rule for dropdown items */
+    .dropdown-menu .dropdown-item,
+    .dropdown-menu .dropdown-item:nth-child(n+8),
+    .dropdown-menu .dropdown-item:nth-child(n+9),
+    .dropdown-menu .dropdown-item:nth-child(n+10),
+    .dropdown-menu .dropdown-item:nth-child(n+11) {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+        color: #007bff !important;
+        -webkit-text-fill-color: #007bff !important;
+    }
+    
+    .dropdown-item:active {
+        background: rgba(0, 123, 255, 0.2) !important;
+        color: #0056b3 !important;
+        -webkit-text-fill-color: #0056b3 !important;
+    }
+    
+    /* Force dropdown text color with maximum specificity */
+    .dropdown-menu .dropdown-item,
+    .dropdown-menu a.dropdown-item,
+    .nav-dropdown .dropdown-menu .dropdown-item,
+    .nav-dropdown .dropdown-menu a.dropdown-item {
+        color: #333 !important;
+        -webkit-text-fill-color: #333 !important;
+        text-shadow: none !important;
+        background: transparent !important;
+    }
+    
+    .dropdown-menu .dropdown-item:hover,
+    .dropdown-menu a.dropdown-item:hover,
+    .nav-dropdown .dropdown-menu .dropdown-item:hover,
+    .nav-dropdown .dropdown-menu a.dropdown-item:hover {
+        color: #007bff !important;
+        -webkit-text-fill-color: #007bff !important;
+        background: rgba(0, 123, 255, 0.1) !important;
+    }
+    
+    .dropdown-item:first-child {
+        border-radius: 4px 4px 0 0 !important;
+    }
+    
+    .dropdown-item:last-child {
+        border-radius: 0 0 4px 4px !important;
+    }
+    
+    /* Ensure dropdown appears above all content */
+    .nav-dropdown,
+    .nav-dropdown *,
+    .dropdown-menu,
+    .dropdown-menu * {
+        z-index: 999999 !important;
+        position: relative !important;
+    }
+    
+    /* Override any content-start z-index issues */
+    .content-start,
+    .content-start * {
+        z-index: auto !important;
+    }
+    
+    /* Additional dropdown positioning fixes */
+    .dropdown-menu.show {
+        display: block !important;
+        z-index: 999999 !important;
+        position: fixed !important;
+    }
+    
+    /* Ensure dropdown has proper contrast and visibility */
+    .dropdown-menu {
+        background: rgba(255, 255, 255, 0.98) !important;
+        border: 1px solid rgba(0, 0, 0, 0.1) !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+        color: #333 !important;
+    }
+    
+    /* Override any conflicting styles that might make text white */
+    .dropdown-menu *,
+    .nav-dropdown .dropdown-menu *,
+    .dropdown-menu a,
+    .nav-dropdown .dropdown-menu a {
+        color: inherit !important;
+        text-shadow: none !important;
+        -webkit-text-fill-color: inherit !important;
+    }
+    
+    /* Force dark text on dropdown items */
+    .dropdown-menu .dropdown-item,
+    .nav-dropdown .dropdown-menu .dropdown-item {
+        color: #333 !important;
+        -webkit-text-fill-color: #333 !important;
+        text-shadow: none !important;
+        background: transparent !important;
+    }
+    
+    /* Nuclear option - maximum specificity for dropdown text */
+    html body .dropdown-menu .dropdown-item,
+    html body .nav-dropdown .dropdown-menu .dropdown-item,
+    body .dropdown-menu .dropdown-item,
+    body .nav-dropdown .dropdown-menu .dropdown-item,
+    #header .dropdown-menu .dropdown-item,
+    #header .nav-dropdown .dropdown-menu .dropdown-item {
+        color: #333 !important;
+        -webkit-text-fill-color: #333 !important;
+        text-shadow: none !important;
+        background: transparent !important;
+        font-weight: 500 !important;
+    }
+    
+    /* Override any potential white text inheritance */
+    .dropdown-menu,
+    .dropdown-menu *,
+    .dropdown-menu a,
+    .dropdown-menu a * {
+        color: #333 !important;
+        -webkit-text-fill-color: #333 !important;
+        text-shadow: none !important;
+    }
+    
+    /* RESPONSIVE DESIGN - FIXED POSITIONS */
+    @media (max-width: 1400px) {
+        #header {
+            flex-direction: row !important;
+            justify-content: space-between !important;
+        }
+        
+        .header-nav {
+            gap: 8px !important;
+        }
+        
+        .header-nav a,
+        .header-nav .nav-btn,
+        .dropdown-toggle {
+            padding: 6px 12px !important;
+            font-size: 13px !important;
+            min-width: 70px !important;
+        }
+        
+        #user-tools {
+            font-size: 12px !important;
+            gap: 6px !important;
+        }
+    }
+    
+    @media (max-width: 1200px) {
+        #header {
+            flex-direction: row !important;
+            justify-content: space-between !important;
+        }
+        
+        .header-nav {
+            gap: 6px !important;
+        }
+        
+        .header-nav a,
+        .header-nav .nav-btn,
+        .dropdown-toggle {
+            padding: 6px 10px !important;
+            font-size: 12px !important;
+            min-width: 60px !important;
+        }
+        
+        #site-name a {
+            font-size: 20px !important;
+        }
+        
+        #site-name img {
+            height: 28px !important;
+        }
+        
+        #user-tools {
+            font-size: 11px !important;
+            gap: 5px !important;
+        }
+    }
+    
+    @media (max-width: 1024px) {
+        #header {
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            padding: 0 20px !important;
+        }
+    }
+    
+    @media (max-width: 768px) {
+        #header {
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            padding: 0 10px !important;
+            height: 50px !important;
+            min-height: 50px !important;
+            max-height: 50px !important;
+        }
+        
+        /* Adjust content spacing for smaller header */
+        .main > .content,
+        .main.shifted > .content {
+            margin-top: 10px !important; /* Reduced spacing for smaller header */
+        }
+        
+        .breadcrumbs {
+            margin-top: 10px !important;
+        }
+        
+        .header-nav {
+            gap: 4px !important;
+        }
+        
+        .header-nav a,
+        .header-nav .nav-btn,
+        .dropdown-toggle {
+            padding: 4px 8px !important;
+            font-size: 11px !important;
+            min-width: 50px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            max-height: 30px !important;
+        }
+        
+        #site-name a {
+            font-size: 18px !important;
+        }
+        
+        #site-name img {
+            height: 24px !important;
+        }
+        
+        #site-name {
+            min-width: 150px !important;
+        }
+        
+        #user-tools {
+            font-size: 10px !important;
+            gap: 4px !important;
+            padding-left: 10px !important;
+        }
+    }
+    
+    @media (max-width: 767px) {
+        #header {
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            padding: 0 10px !important;
+            height: 50px !important;
+            min-height: 50px !important;
+            max-height: 50px !important;
+        }
+        
+        /* Adjust content spacing for smaller header */
+        .main > .content,
+        .main.shifted > .content {
+            margin-top: 10px !important; /* Reduced spacing for smaller header */
+        }
+        
+        .breadcrumbs {
+            margin-top: 10px !important;
+        }
+        
+        .header-nav {
+            gap: 4px !important;
+        }
+        
+        .header-nav a,
+        .header-nav .nav-btn,
+        .dropdown-toggle {
+            padding: 4px 8px !important;
+            font-size: 11px !important;
+            min-width: 50px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            max-height: 30px !important;
+        }
+        
+        #site-name a {
+            font-size: 18px !important;
+        }
+        
+        #site-name img {
+            height: 24px !important;
+        }
+        
+        #site-name {
+            min-width: 150px !important;
+        }
+        
+        #user-tools {
+            font-size: 10px !important;
+            gap: 4px !important;
+            padding-left: 10px !important;
+        }
+    }
+    
+    /* Additional spacing and layout improvements */
+    .module {
+        margin-bottom: 0 !important;
+        margin-top: 0 !important;
+    }
+    
+    .results {
+        margin-top: 0 !important;
+    }
+    
+    /* Scope paginator spacing to non-hxfilter by default */
+    body:not(.filters-active) .paginator {
+        margin-top: 10px !important;
+        margin-bottom: 20px !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Remove spacing from main paginator elements */
+    .main-paginator {
+        margin-top: 10px !important;
+        margin-bottom: 20px !important;
+        padding-top: 0 !important;
+        text-align: left !important;
+    }
+    
+    /* Remove spacing from pagination elements */
+    .pagination {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure the first paginator appears immediately after header */
+    #main-paginator-top {
+        margin-top: 10px !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Remove any spacing from the first paginator */
+    .main-paginator:first-child,
+    .paginator:first-child,
+    .pagination:first-child {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure the first visible element after header has no spacing */
+    #content-main > *:first-child:not(.object-tools),
+    #content-main > *:first-child > *:first-child:not(.object-tools) {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+
+    /* Ensure proper margin-top for hxfilter page to prevent header overlap */
+    body.filters-active #content-main,
+    body.filters-active #content {
+        /* Use padding-top to avoid margin-collapsing with children */
+        margin-top: 0 !important;
+        padding-top: 10px !important;
+    }
+    
+    /* Ensure consistent table spacing */
+    .results table {
+        margin-top: 10px !important;
+    }
+    
+    /* Improve form spacing */
+    .form-row {
+        margin-bottom: 15px !important;
+    }
+    
+    /* Better spacing for action buttons */
+    .actions {
+        margin-bottom: 10px !important;
+    }
+    
+    /* Remove spacing from error notes */
+    .errornote {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure custom filter panel (PS admin) works with sticky header */
+    .custom-filter-panel {
+        margin-top: 0 !important;
+        margin-bottom: 20px !important;
+    }
+    
+    /* Ensure content title block works with sticky header */
+    #content-title {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure object-tools work with sticky header */
+    .object-tools {
+        margin-top: 20px !important; /* Add space below sticky header */
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure changelist works with sticky header */
+    /* Scope to non-hxfilter by default */
+    body:not(.filters-active) #changelist {
+        margin-top: 20px !important; /* Ensure spacing below header */
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure result list works with sticky header */
+    #result-list {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Remove spacing from changelist-form-container */
+    /* Scope to non-hxfilter by default */
+    body:not(.filters-active) .changelist-form-container {
+        margin-top: 20px !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Remove spacing from module elements */
+    .module {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Remove spacing from form elements */
+    #changelist-form {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    
+    /* Force sticky header to work - additional specificity */
+    html body #header,
+    body #header,
+    #header {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 9999 !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure main content is properly spaced */
+    html body .main > .content,
+    body .main > .content,
+    .main > .content {
+        margin-top: 10px !important;
+        padding-top: 0 !important;
+    }
+    
+    /* QU and Tag admin specific content spacing */
+    html body.app-core.model-qu.changelist .main > .content,
+    html body.app-core.model-tag.changelist .main > .content,
+    body.app-core.model-qu.changelist .main > .content,
+    body.app-core.model-tag.changelist .main > .content {
+        margin-top: 80px !important; /* Increased margin for QU and Tags */
+        padding-top: 0 !important;
+    }
+    
+    /* Ensure breadcrumbs are properly spaced */
+    html body .breadcrumbs,
+    body .breadcrumbs,
+    .breadcrumbs {
+        margin-top: 10px !important;
+        padding-top: 10px !important;
+    }
+    
+    /* Ensure form fields have proper spacing from browser borders */
+    html body .change-form textarea,
+    html body .change-form input[type="text"],
+    html body .change-form input[type="number"],
+    html body .change-form input[type="url"],
+    html body .change-form .vLargeTextField,
+    html body .change-form .vTextField,
+    body .change-form textarea,
+    body .change-form input[type="text"],
+    body .change-form input[type="number"],
+    body .change-form input[type="url"],
+    body .change-form .vLargeTextField,
+    body .change-form .vTextField {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure form containers respect padding */
+    html body .change-form .aligned,
+    html body .change-form .form-row,
+    html body .change-form .field-box,
+    body .change-form .aligned,
+    body .change-form .form-row,
+    body .change-form .field-box {
+        width: 100% !important;
+        max-width: none !important;
+        margin-bottom: 15px !important;
+    }
+    
+    /* Override any inline styles with maximum specificity */
+    html body .change-form textarea[style*="width"],
+    html body .change-form input[style*="width"],
+    html body .change-form select[style*="width"],
+    body .change-form textarea[style*="width"],
+    body .change-form input[style*="width"],
+    body .change-form select[style*="width"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure form rows have proper spacing */
+    html body .change-form .form-row,
+    body .change-form .form-row {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure form containers have proper spacing */
+    html body .change-form .aligned,
+    html body .change-form .field-box,
+    body .change-form .aligned,
+    body .change-form .field-box {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Ensure the main form container has proper spacing */
+    html body .change-form form,
+    body .change-form form {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target specific form containers by ID */
+    html body #tag_form,
+    html body #ps_form,
+    html body #qu_form,
+    body #tag_form,
+    body #ps_form,
+    body #qu_form {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target form containers with maximum specificity */
+    html body .change-form #tag_form,
+    html body .change-form #ps_form,
+    html body .change-form #qu_form,
+    body .change-form #tag_form,
+    body .change-form #ps_form,
+    body .change-form #qu_form {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target any form element with these IDs */
+    html body form#tag_form,
+    html body form#ps_form,
+    html body form#qu_form,
+    body form#tag_form,
+    body form#ps_form,
+    body form#qu_form {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target the main content area and ensure it has proper spacing */
+    html body .main > .content,
+    body .main > .content {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target the content-main container */
+    html body #content-main,
+    body #content-main {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        padding-top: 0 !important;
+        margin-top: 20px !important; /* Add space below sticky header */
+        box-sizing: border-box !important;
+    }
+    
+    /* QU and Tag admin specific content-main spacing */
+    html body.app-core.model-qu.change-list #content-main,
+    html body.app-core.model-tag.change-list #content-main,
+    body.app-core.model-qu.change-list #content-main,
+    body.app-core.model-tag.change-list #content-main {
+        margin-top: 40px !important; /* Increased margin for QU and Tags */
+        padding-top: 0 !important;
+    }
+    
+    /* NUCLEAR OPTION - Maximum specificity for QU and Tag admin */
+    html body.app-core.model-qu.change-list #content-main,
+    html body.app-core.model-tag.change-list #content-main,
+    body.app-core.model-qu.change-list #content-main,
+    body.app-core.model-tag.change-list #content-main,
+    html body.app-core.model-qu.change-list div#content-main,
+    html body.app-core.model-tag.change-list div#content-main,
+    body.app-core.model-qu.change-list div#content-main,
+    body.app-core.model-tag.change-list div#content-main {
+        margin-top: 50px !important; /* NUCLEAR: Maximum specificity override */
+        padding-top: 0 !important;
+    }
+    
+    /* Import-Export-Tools page specific spacing */
+    html body[class*="import-export-tools"] #content-main,
+    body[class*="import-export-tools"] #content-main,
+    html body[class*="import-export-tools"] #content,
+    body[class*="import-export-tools"] #content,
+    html body[class*="import-export-tools"] .content-start,
+    body[class*="import-export-tools"] .content-start {
+        margin-top: 50px !important; /* Increased margin for import-export-tools */
+        padding-top: 0 !important;
+    }
+
+    /* Ensure object-tools have spacing below on QU and Tag changelists */
+    html body.app-core.model-qu.change-list #content-main .object-tools,
+    html body.app-core.model-tag.change-list #content-main .object-tools,
+    body.app-core.model-qu.change-list #content-main .object-tools,
+    body.app-core.model-tag.change-list #content-main .object-tools,
+    html body.app-core.model-qu.change-list .object-tools,
+    html body.app-core.model-tag.change-list .object-tools,
+    body.app-core.model-qu.change-list .object-tools,
+    body.app-core.model-tag.change-list .object-tools {
+        margin-bottom: 0px !important;
+    }
+    
+    /* Main admin index page specific spacing */
+    html body[class*="admin-index"] #content-main,
+    body[class*="admin-index"] #content-main,
+    html body[class*="admin-index"] #content,
+    body[class*="admin-index"] #content,
+    html body[class*="admin-index"] .content-start,
+    body[class*="admin-index"] .content-start {
+        margin-top: 80px !important; /* Increased margin for admin index */
+        padding-top: 0 !important;
+    }
+    
+    /* Tools container and admin index panel specific spacing */
+    html body .tools-container,
+    body .tools-container,
+    html body .admin-index-panel,
+    body .admin-index-panel {
+        margin-top: 80px !important; /* Increased margin for tools and admin index */
+        padding-top: 0 !important;
+    }
+    
+    /* Target the content container */
+    html body #content,
+    body #content {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target fieldset containers */
+    html body .change-form fieldset.module.aligned,
+    body .change-form fieldset.module.aligned {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* Target the form div container */
+    html body .change-form form > div,
+    body .change-form form > div {
+        padding-right: 20px !important;
+        padding-left: 20px !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* FINAL OVERRIDE - Maximum specificity for all form fields */
+    html body .change-form textarea,
+    html body .change-form input[type="text"],
+    html body .change-form input[type="number"],
+    html body .change-form input[type="url"],
+    html body .change-form input[type="email"],
+    html body .change-form input[type="password"],
+    html body .change-form select,
+    html body .change-form .vLargeTextField,
+    html body .change-form .vTextField,
+    body .change-form textarea,
+    body .change-form input[type="text"],
+    body .change-form input[type="number"],
+    body .change-form input[type="url"],
+    body .change-form input[type="email"],
+    body .change-form input[type="password"],
+    body .change-form select,
+    body .change-form .vLargeTextField,
+    body .change-form .vTextField {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+</style>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (document.body.classList.contains('filters-active')) {
+            var content = document.getElementById('content');
+            if (content) {
+                content.style.paddingTop = '10px';
+            }
+            var contentMain = document.getElementById('content-main');
+            if (contentMain) {
+                contentMain.style.paddingTop = '10px';
+            }
+        }
+    });
+</script>
+{% endblock %}
+
+
+{% block extrahead %}
+{{ block.super }}
+{{ extra_js|safe }}
+<script>
+    // Add active state to current page navigation button
+    document.addEventListener('DOMContentLoaded', function() {
+        const currentPath = window.location.pathname;
+        const navButtons = document.querySelectorAll('.header-nav a');
+        
+        // Add active state
+        navButtons.forEach(button => {
+            if (button.getAttribute('href') === currentPath) {
+                button.classList.add('active');
+            }
+        });
+    
+    // Move search form to header
+    const originalSearchForm = document.querySelector('.search-form');
+    const headerSearchWrapper = document.getElementById('header-search-wrapper');
+    
+    // Debug logging removed for production
+    
+    if (originalSearchForm && headerSearchWrapper) {
+        // Clone the search form
+        const clonedForm = originalSearchForm.cloneNode(true);
+        
+        // Apply header styling to the cloned form
+        const searchInput = clonedForm.querySelector('input[type="text"]');
+        const searchButton = clonedForm.querySelector('input[type="submit"]');
+        
+        // Debug logging removed for production
+        
+        if (searchInput) {
+            searchInput.className = 'header-search-input';
+            
+            // Set placeholder and search behavior based on current page
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/admin/core/ps/') || 
+                currentPath.includes('/admin/core/tag/') || 
+                currentPath.includes('/admin/core/qu/')) {
+                searchInput.placeholder = 'Search by name...';
+                
+                // Modify the form action to search only the name field
+                clonedForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const searchValue = searchInput.value.trim();
+                    if (searchValue) {
+                        // Redirect to the same page with name field search
+                        const currentUrl = new URL(window.location);
+                        currentUrl.searchParams.set('name__icontains', searchValue);
+                        window.location.href = currentUrl.toString();
+                    }
+                });
+            } else {
+                searchInput.placeholder = 'Search...';
+            }
+            
+            // Set the current search value from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            const currentSearch = urlParams.get('q') || urlParams.get('name__icontains');
+            if (currentSearch) {
+                searchInput.value = currentSearch;
+            }
+        }
+        
+        if (searchButton) {
+            // Replace submit button with search icon
+            const searchIcon = document.createElement('button');
+            searchIcon.type = 'submit';
+            searchIcon.className = 'header-search-btn';
+            searchIcon.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M15.7 14.3l-4.5-4.5c.8-1.1 1.3-2.5 1.3-4 0-3.9-3.1-7-7-7s-7 3.1-7 7 3.1 7 7 7c1.5 0 2.9-.5 4-1.3l4.5 4.5c.2.2.5.2.7 0l.5-.5c.2-.2.2-.5 0-.7zM7 12c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5z"/></svg>';
+            searchButton.parentNode.replaceChild(searchIcon, searchButton);
+        }
+        
+        // Wrap the form in the header container
+        const headerContainer = document.createElement('div');
+        headerContainer.className = 'header-search-container';
+        headerContainer.appendChild(clonedForm);
+        
+        // Insert into header
+        headerSearchWrapper.appendChild(headerContainer);
+    } else {
+        // Could not find search form or header wrapper
+        
+        // Create a simple search form as fallback
+        if (headerSearchWrapper) {
+            const fallbackForm = document.createElement('form');
+            fallbackForm.method = 'get';
+            fallbackForm.action = window.location.pathname;
+            
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.name = 'q';
+            searchInput.className = 'header-search-input';
+            
+            // Set placeholder and search behavior based on current page for fallback form
+            const currentPath = window.location.pathname;
+            if (currentPath.includes('/admin/core/ps/') || 
+                currentPath.includes('/admin/core/tag/') || 
+                currentPath.includes('/admin/core/qu/')) {
+                searchInput.placeholder = 'Search by name...';
+                
+                // Modify the form action to search only the name field
+                fallbackForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const searchValue = searchInput.value.trim();
+                    if (searchValue) {
+                        // Redirect to the same page with name field search
+                        const currentUrl = new URL(window.location);
+                        currentUrl.searchParams.set('name__icontains', searchValue);
+                        window.location.href = currentUrl.toString();
+                    }
+                });
+            } else {
+                searchInput.placeholder = 'Search...';
+            }
+            
+            // Set the current search value from URL parameters for fallback form too
+            const urlParams = new URLSearchParams(window.location.search);
+            const currentSearch = urlParams.get('q') || urlParams.get('name__icontains');
+            if (currentSearch) {
+                searchInput.value = currentSearch;
+            }
+            
+            const searchButton = document.createElement('button');
+            searchButton.type = 'submit';
+            searchButton.className = 'header-search-btn';
+            searchButton.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M15.7 14.3l-4.5-4.5c.8-1.1 1.3-2.5 1.3-4 0-3.9-3.1-7-7-7s-7 3.1-7 7 3.1 7 7 7c1.5 0 2.9-.5 4-1.3l4.5 4.5c.2.2.5.2.7 0l.5-.5c.2-.2.2-.5 0-.7zM7 12c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5z"/></svg>';
+            
+            const headerContainer = document.createElement('div');
+            headerContainer.className = 'header-search-container';
+            headerContainer.appendChild(fallbackForm);
+            fallbackForm.appendChild(searchInput);
+            fallbackForm.appendChild(searchButton);
+            
+            headerSearchWrapper.appendChild(headerContainer);
+        }
+    }
+    
+    // Hide checkbox columns in all admin views, but exclude specific tables
+    function hideCheckboxColumns() {
+        const allTables = document.querySelectorAll('table');
+        allTables.forEach(function(table) {
+            // Skip tables that don't have checkboxes in the first column
+            if (table.id === 'uploaded-corpora-table' ||
+                table.closest('.changelist') && window.location.pathname.includes('/admin/core/batchtaglog/')) {
+                return;
+            }
+
+            const firstHeader = table.querySelector('th:first-child');
+            const firstCells = table.querySelectorAll('td:first-child');
+
+            // Only hide if the first column actually contains checkboxes
+            if (firstHeader && firstHeader.querySelector('input[type="checkbox"]')) {
+                firstHeader.style.setProperty('display', 'none', 'important');
+                firstHeader.style.setProperty('visibility', 'hidden', 'important');
+                firstHeader.style.setProperty('width', '0', 'important');
+                firstHeader.style.setProperty('height', '0', 'important');
+                firstHeader.style.setProperty('padding', '0', 'important');
+                firstHeader.style.setProperty('margin', '0', 'important');
+                firstHeader.style.setProperty('border', 'none', 'important');
+                firstHeader.style.setProperty('position', 'absolute', 'important');
+                firstHeader.style.setProperty('left', '-9999px', 'important');
+                firstHeader.style.setProperty('top', '-9999px', 'important');
+                firstHeader.style.setProperty('overflow', 'hidden', 'important');
+                firstHeader.style.setProperty('pointer-events', 'none', 'important');
+                firstHeader.style.setProperty('z-index', '-9999', 'important');
+            }
+
+            firstCells.forEach(function(cell) {
+                // Only hide if the cell actually contains a checkbox
+                if (cell.querySelector('input[type="checkbox"]')) {
+                    cell.style.setProperty('display', 'none', 'important');
+                    cell.style.setProperty('visibility', 'hidden', 'important');
+                    cell.style.setProperty('width', '0', 'important');
+                    cell.style.setProperty('height', '0', 'important');
+                    cell.style.setProperty('padding', '0', 'important');
+                    cell.style.setProperty('margin', '0', 'important');
+                    cell.style.setProperty('border', 'none', 'important');
+                    cell.style.setProperty('position', 'absolute', 'important');
+                    cell.style.setProperty('left', '-9999px', 'important');
+                    cell.style.setProperty('top', '-9999px', 'important');
+                    cell.style.setProperty('overflow', 'hidden', 'important');
+                    cell.style.setProperty('pointer-events', 'none', 'important');
+                    cell.style.setProperty('z-index', '-9999', 'important');
+                }
+            });
+        });
+    }
+    
+    // Hide changelist-filter in Tag and QU admin views
+    function hideChangelistFilter() {
+        const currentUrl = window.location.href;
+        if (currentUrl.includes('/admin/core/tag/') || currentUrl.includes('/admin/core/qu/')) {
+            const filterElement = document.getElementById('changelist-filter');
+            if (filterElement) {
+                filterElement.style.display = 'none';
+            }
+        }
+    }
+    
+    // Hide unwanted headings in Tag and QU views
+    function hideUnwantedHeadings() {
+        const currentUrl = window.location.href;
+        if (currentUrl.includes('/admin/core/tag/') || currentUrl.includes('/admin/core/qu/')) {
+            const headings = document.querySelectorAll('h1');
+            headings.forEach(function(heading) {
+                const text = heading.textContent.trim();
+                if (text === 'Select Tag to change' || text === 'Select QU to change') {
+                    heading.style.setProperty('display', 'none', 'important');
+                    heading.style.setProperty('visibility', 'hidden', 'important');
+                    heading.style.setProperty('opacity', '0', 'important');
+                    heading.style.setProperty('width', '0', 'important');
+                    heading.style.setProperty('height', '0', 'important');
+                    heading.style.setProperty('position', 'absolute', 'important');
+                    heading.style.setProperty('left', '-9999px', 'important');
+                    heading.style.setProperty('top', '-9999px', 'important');
+                    heading.style.setProperty('overflow', 'hidden', 'important');
+                    heading.style.setProperty('pointer-events', 'none', 'important');
+                    heading.style.setProperty('z-index', '-9999', 'important');
+                }
+            });
+        }
+    }
+    
+    // Enforce fixed column widths for Tags and QU views
+    function enforceTagAndQUColumnWidths() {
+        const currentUrl = window.location.href;
+        
+        if (currentUrl.includes('/admin/core/tag/')) {
+            // Tags view: name (200px), fileable_under (450px), rgb (150px), actions (150px) - Total: 950px
+            const nameCells = document.querySelectorAll('#result_list th:nth-child(2), #result_list td:nth-child(2)');
+            nameCells.forEach(function(cell) {
+                cell.style.setProperty('width', '200px', 'important');
+                cell.style.setProperty('min-width', '200px', 'important');
+                cell.style.setProperty('max-width', '200px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+            
+            const fileableCells = document.querySelectorAll('#result_list th:nth-child(3), #result_list td:nth-child(3)');
+            fileableCells.forEach(function(cell) {
+                cell.style.setProperty('width', '450px', 'important');
+                cell.style.setProperty('min-width', '450px', 'important');
+                cell.style.setProperty('max-width', '450px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+            
+            const rgbCells = document.querySelectorAll('#result_list th:nth-child(4), #result_list td:nth-child(4)');
+            rgbCells.forEach(function(cell) {
+                cell.style.setProperty('width', '150px', 'important');
+                cell.style.setProperty('min-width', '150px', 'important');
+                cell.style.setProperty('max-width', '150px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+            
+            const actionsCells = document.querySelectorAll('#result_list th:nth-child(5), #result_list td:nth-child(5)');
+            actionsCells.forEach(function(cell) {
+                cell.style.setProperty('width', '150px', 'important');
+                cell.style.setProperty('min-width', '150px', 'important');
+                cell.style.setProperty('max-width', '150px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+        }
+        
+        if (currentUrl.includes('/admin/core/qu/')) {
+            // QU view: name (600px), answer (600px)
+            const nameCells = document.querySelectorAll('#result_list th:nth-child(2), #result_list td:nth-child(2)');
+            nameCells.forEach(function(cell) {
+                cell.style.setProperty('width', '600px', 'important');
+                cell.style.setProperty('min-width', '600px', 'important');
+                cell.style.setProperty('max-width', '600px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+            
+            const answerCells = document.querySelectorAll('#result_list th:nth-child(3), #result_list td:nth-child(3)');
+            answerCells.forEach(function(cell) {
+                cell.style.setProperty('width', '600px', 'important');
+                cell.style.setProperty('min-width', '600px', 'important');
+                cell.style.setProperty('max-width', '600px', 'important');
+                cell.style.setProperty('flex-shrink', '0', 'important');
+                cell.style.setProperty('flex-grow', '0', 'important');
+            });
+        }
+    }
+    
+    // Run checkbox hiding on page load
+    hideCheckboxColumns();
+    hideChangelistFilter();
+    hideUnwantedHeadings();
+    enforceTagAndQUColumnWidths();
+    
+    // Ensure sticky header is working
+    function ensureStickyHeader() {
+        const header = document.getElementById('header');
+        if (header) {
+            header.style.position = 'fixed';
+            header.style.top = '0';
+            header.style.left = '0';
+            header.style.right = '0';
+            header.style.zIndex = '9999';
+            header.style.width = '100%';
+            header.style.boxSizing = 'border-box';
+        }
+        
+        // Ensure content is properly spaced
+        const mainContent = document.querySelector('.main > .content');
+        if (mainContent) {
+            mainContent.style.marginTop = '10px';
+            mainContent.style.paddingTop = '0';
+        }
+    }
+    
+    // Apply sticky header on page load
+    ensureStickyHeader();
+    
+    // Ensure form containers have proper padding
+    function ensureFormContainerPadding() {
+        // Target all possible form containers
+        const formContainers = document.querySelectorAll('#tag_form, #ps_form, #qu_form');
+        formContainers.forEach(container => {
+            container.style.paddingRight = '20px';
+            container.style.paddingLeft = '20px';
+            container.style.boxSizing = 'border-box';
+        });
+        
+        // Target main content containers
+        const mainContent = document.querySelector('.main > .content');
+        if (mainContent) {
+            mainContent.style.paddingRight = '20px';
+            mainContent.style.paddingLeft = '20px';
+            mainContent.style.boxSizing = 'border-box';
+        }
+        
+        // Target content-main container
+        const contentMain = document.querySelector('#content-main');
+        if (contentMain) {
+            contentMain.style.paddingRight = '20px';
+            contentMain.style.paddingLeft = '20px';
+            contentMain.style.boxSizing = 'border-box';
+        }
+        
+        // Target content container
+        const content = document.querySelector('#content');
+        if (content) {
+            content.style.paddingRight = '20px';
+            content.style.paddingLeft = '20px';
+            content.style.boxSizing = 'border-box';
+        }
+        
+        // Target fieldset containers
+        const fieldsets = document.querySelectorAll('.change-form fieldset.module.aligned');
+        fieldsets.forEach(fieldset => {
+            fieldset.style.paddingRight = '20px';
+            fieldset.style.paddingLeft = '20px';
+            fieldset.style.boxSizing = 'border-box';
+        });
+        
+        // Target form div containers
+        const formDivs = document.querySelectorAll('.change-form form > div');
+        formDivs.forEach(div => {
+            div.style.paddingRight = '20px';
+            div.style.paddingLeft = '20px';
+            div.style.boxSizing = 'border-box';
+        });
+        
+        // Target any container that might be causing the issue
+        const allContainers = document.querySelectorAll('.main, #content, #content-main, .change-form form, fieldset.module.aligned');
+        allContainers.forEach(container => {
+            if (!container.style.paddingRight || container.style.paddingRight === '0px') {
+                container.style.paddingRight = '20px';
+                container.style.paddingLeft = '20px';
+                container.style.boxSizing = 'border-box';
+            }
+        });
+    }
+    
+    // Apply form container padding on page load
+    ensureFormContainerPadding();
+    
+    // Remove extra spacing from content elements
+    function removeExtraSpacing() {
+        const elements = [
+            '#content-main',
+            '#changelist',
+            '.changelist-form-container',
+            '.module',
+            '#changelist-form',
+            '#result-list',
+            '.main-paginator',
+            '.paginator',
+            '.pagination',
+            '.errornote'
+        ];
+        
+        elements.forEach(selector => {
+            const element = document.querySelector(selector);
+            if (element) {
+                element.style.marginTop = '0';
+                element.style.paddingTop = '0';
+            }
+        });
+        
+        // Also remove spacing from all paginator elements
+        const paginatorElements = document.querySelectorAll('.main-paginator, .paginator, .pagination');
+        paginatorElements.forEach(element => {
+            element.style.marginTop = '0';
+            element.style.paddingTop = '0';
+        });
+    }
+    
+    // Apply spacing removal on page load
+    removeExtraSpacing();
+    
+    // Also apply on any dynamic content changes
+    const formObserver = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                setTimeout(ensureFormContainerPadding, 100);
+            }
+        });
+    });
+    
+    formObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+    
+    // Also apply on any dynamic content changes
+    const headerObserver = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                setTimeout(ensureStickyHeader, 100);
+            }
+        });
+    });
+    
+    headerObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+    
+    // Also run on any dynamic content changes
+    const observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                // Check if any tables were added
+                mutation.addedNodes.forEach(function(node) {
+                    if (node.nodeType === 1 && (node.tagName === 'TABLE' || node.querySelector('table'))) {
+                        setTimeout(hideCheckboxColumns, 100);
+                        setTimeout(enforceTagAndQUColumnWidths, 100);
+                    }
+                    // Also check for filter elements
+                    if (node.nodeType === 1 && (node.id === 'changelist-filter' || node.querySelector('#changelist-filter'))) {
+                        setTimeout(hideChangelistFilter, 100);
+                    }
+                    // Check for headings
+                    if (node.nodeType === 1 && (node.tagName === 'H1' || node.querySelector('h1'))) {
+                        setTimeout(hideUnwantedHeadings, 100);
+                    }
+                });
+            }
+        });
+    });
+    
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+});
+</script>
+
+<script>
+// Global functions for dropdown functionality
+function toggleToolsDropdown() {
+    const dropdown = document.getElementById('tools-dropdown');
+    const dropdownToggle = document.querySelector('.dropdown-toggle');
+    
+    if (dropdown && dropdownToggle) {
+        const isVisible = dropdown.classList.contains('show');
+        
+        if (!isVisible) {
+            // Position the dropdown relative to the button
+            const buttonRect = dropdownToggle.getBoundingClientRect();
+            const dropdownWidth = 250; // Approximate width
+            const viewportWidth = window.innerWidth;
+
+            // Position horizontally - prefer left alignment, but adjust if it would go off-screen
+            let leftPos = buttonRect.left;
+            if (leftPos + dropdownWidth > viewportWidth) {
+                leftPos = viewportWidth - dropdownWidth - 10; // 10px margin from edge
+            }
+            if (leftPos < 10) {
+                leftPos = 10; // Minimum margin from left edge
+            }
+
+            dropdown.style.left = leftPos + 'px';
+            dropdown.style.top = (buttonRect.bottom + 5) + 'px';
+
+            // Ensure dropdown is visible
+            dropdown.style.display = 'block';
+            dropdown.style.visibility = 'visible';
+            dropdown.style.opacity = '1';
+
+            dropdown.classList.add('show');
+            console.log('Dropdown positioned:', { left: leftPos, top: buttonRect.bottom + 5 });
+
+        } else {
+            dropdown.classList.remove('show');
+            dropdown.style.display = 'none';
+        }
+    }
+}
+
+// Modal functions for Export
+
+function openExportModalFromHeader() {
+    // Check if we're on the import-export-tools page
+    if (window.location.pathname.includes('/admin/import-export-tools/')) {
+        // If on the tools page, trigger the existing export modal
+        if (typeof openExportModal === 'function') {
+            openExportModal();
+        } else {
+            // Fallback: redirect to tools page and trigger export
+            window.location.href = '/admin/import-export-tools/';
+        }
+    } else {
+        // If not on tools page, redirect to tools page
+        window.location.href = '/admin/import-export-tools/';
+    }
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', function(event) {
+    const dropdown = document.getElementById('tools-dropdown');
+    const dropdownToggle = document.querySelector('.dropdown-toggle');
+    
+    if (dropdown && !dropdown.contains(event.target) && !dropdownToggle.contains(event.target)) {
+        dropdown.classList.remove('show');
+    }
+});
+
+// Reposition dropdown on window resize
+window.addEventListener('resize', function() {
+    const dropdown = document.getElementById('tools-dropdown');
+    const dropdownToggle = document.querySelector('.dropdown-toggle');
+    
+    if (dropdown && dropdown.classList.contains('show') && dropdownToggle) {
+        const buttonRect = dropdownToggle.getBoundingClientRect();
+        dropdown.style.left = buttonRect.left + 'px';
+        dropdown.style.top = (buttonRect.bottom + 5) + 'px';
+    }
+});
+</script>
+{% endblock %} 

@@ -1,0 +1,13 @@
+author,date_earliest_iso,date_earliest_num,date_latest_iso,date_latest_num,status
+Marcus Tullius Cicero Cicero Tully,0106-01-01T00:00:00Z,10601010000,0043-12-31T23:59:59Z,4312312359,found_dates
+Publius Vergilius Maro Virgil Vergil,0070-01-01T00:00:00Z,7001010000,0019-12-31T23:59:59Z,1912312359,found_dates
+Quintus Horatius Flaccus Horace,0065-01-01T00:00:00Z,6501010000,0008-12-31T23:59:59Z,812312359,found_dates
+C. Plinius Caecilius Secundus Pliny,0061-01-01T00:00:00Z,6101010000,0113-12-31T23:59:59Z,11312312359,found_dates
+Gaius Plinius Secundus Pliny,0023-01-01T00:00:00Z,2301010000,0079-12-31T23:59:59Z,7912312359,found_dates
+Quintus Tullius Cicero,0102-01-01T00:00:00Z,10201010000,0043-12-31T23:59:59Z,4312312359,found_dates
+Publius Ovidius Naso Ovid,0043-01-01T00:00:00Z,4301010000,0017-12-31T23:59:59Z,1712312359,found_dates
+Publius Cornelius Tacitus Tacitus,0056-01-01T00:00:00Z,5601010000,0120-12-31T23:59:59Z,12012312359,found_dates
+Gaius Sallustius Crispus Sallust,0086-01-01T00:00:00Z,8601010000,0035-12-31T23:59:59Z,3512312359,found_dates
+Titus Livius Livy,0059-01-01T00:00:00Z,5901010000,0017-12-31T23:59:59Z,1712312359,found_dates
+
+

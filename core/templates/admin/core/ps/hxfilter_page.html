@@ -1,0 +1,548 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}PS Filter with Tags{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_admin.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_toggle.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_hover_preview.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/annotation_editing.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/tag_hierarchy_filter.css' %}">
+    <script src="{% static 'admin/js/button_fix.js' %}"></script>
+    <script src="{% static 'admin/js/hyperlink_preview.js' %}"></script>
+    <script src="{% static 'admin/js/ps_hover_preview.js' %}"></script>
+    <script src="{% static 'admin/js/ps_toggle.js' %}"></script>
+    <!-- Make URLs available to JavaScript before loading tag_hierarchy_filter.js -->
+    <script>
+        window.hxfilterWithTagsUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        window.hxfilterUrl = window.hxfilterWithTagsUrl; // Canonical unified endpoint
+    </script>
+    <script src="{% static 'admin/js/tag_hierarchy_filter.js' %}"></script>
+    <script src="{% static 'admin/js/userfavorite_autocomplete.js' %}"></script>
+
+
+    <!-- Loading Popup Styles -->
+    <style>
+        .loading-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border: 2px solid #007cba;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 999999;
+            max-width: 400px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: none;
+        }
+
+        .loading-popup.show {
+            display: block;
+        }
+
+        .loading-popup h3 {
+            margin: 0 0 15px 0;
+            color: #007cba;
+            font-size: 16px;
+        }
+
+        .loading-popup .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007cba;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+
+        .loading-popup .status {
+            font-size: 14px;
+            color: #666;
+            margin: 10px 0;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .loading-popup .status-item {
+            padding: 2px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .loading-popup .status-item:last-child {
+            border-bottom: none;
+            font-weight: bold;
+            color: #007cba;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.1);
+            z-index: 9999;
+            display: none;
+        }
+
+        .loading-overlay.show {
+            display: block;
+        }
+    </style>
+
+    <script>
+        // Configure HTMX to not cache responses
+        if (typeof htmx !== 'undefined') {
+            htmx.config.globalViewTransitions = false;
+            // Disable HTMX caching by adding cache-busting to all requests
+            document.addEventListener('htmx:beforeRequest', function(evt) {
+                const url = new URL(evt.detail.requestConfig.path, window.location.origin);
+                url.searchParams.set('_cache_bust', Date.now());
+                evt.detail.requestConfig.path = url.pathname + url.search;
+            });
+        }
+
+        // Loading popup functionality
+        let loadingPopup = null;
+        let loadingOverlay = null;
+
+        function initLoadingPopup() {
+            // Create overlay
+            loadingOverlay = document.createElement('div');
+            loadingOverlay.className = 'loading-overlay';
+            document.body.appendChild(loadingOverlay);
+
+            // Create popup
+            loadingPopup = document.createElement('div');
+            loadingPopup.className = 'loading-popup';
+            loadingPopup.innerHTML = `
+                <h3><span class="loading-spinner"></span>Processing Filters</h3>
+                <div class="status" id="loading-status">
+                    <div class="status-item">Initializing filter request...</div>
+                </div>
+            `;
+            document.body.appendChild(loadingPopup);
+        }
+
+        function showLoadingPopup() {
+            if (!loadingPopup) initLoadingPopup();
+            loadingPopup.classList.add('show');
+            loadingOverlay.classList.add('show');
+            updateLoadingStatus('Starting filter processing...');
+
+            // Set a timeout to hide the popup if it gets stuck (30 seconds)
+            window.loadingPopupTimeout = setTimeout(() => {
+                updateLoadingStatus('Request timeout - please try again');
+                setTimeout(() => hideLoadingPopup(), 2000);
+            }, 30000);
+        }
+
+        function hideLoadingPopup() {
+            if (loadingPopup) {
+                loadingPopup.classList.remove('show');
+                loadingOverlay.classList.remove('show');
+
+                // Clear the timeout if it exists
+                if (window.loadingPopupTimeout) {
+                    clearTimeout(window.loadingPopupTimeout);
+                    window.loadingPopupTimeout = null;
+                }
+
+                // Clear status after a brief delay
+                setTimeout(() => {
+                    if (loadingPopup) {
+                        const statusDiv = loadingPopup.querySelector('#loading-status');
+                        if (statusDiv) {
+                            statusDiv.innerHTML = '<div class="status-item">Ready</div>';
+                        }
+                    }
+                }, 1000);
+            }
+        }
+
+        function updateLoadingStatus(message) {
+            if (loadingPopup) {
+                const statusDiv = loadingPopup.querySelector('#loading-status');
+                if (statusDiv) {
+                    // Keep only the last 5 messages to avoid overflow
+                    const existingItems = statusDiv.querySelectorAll('.status-item');
+                    if (existingItems.length >= 5) {
+                        existingItems[0].remove();
+                    }
+
+                    const newItem = document.createElement('div');
+                    newItem.className = 'status-item';
+                    newItem.textContent = message;
+                    statusDiv.appendChild(newItem);
+
+                    // Scroll to bottom
+                    statusDiv.scrollTop = statusDiv.scrollHeight;
+                }
+            }
+        }
+
+        // HTMX event listeners for loading popup
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set initialization flag
+            window.htmxInitializing = true;
+
+            // Clear initialization flag after a delay
+            setTimeout(() => {
+                window.htmxInitializing = false;
+            }, 3000); // Allow 3 seconds for initialization
+
+            // Show popup when HTMX request starts
+            document.addEventListener('htmx:beforeRequest', function(evt) {
+                // Skip if we're still initializing
+                if (window.htmxInitializing) {
+                    return;
+                }
+
+                // Check if this is a filter request
+                const url = evt.detail?.requestConfig?.path || '';
+                const isFilterRequest = url.includes('hxfilter-with-tags');
+
+                if (evt.target && (evt.target.id === 'htmx-results-container' ||
+                    evt.target.closest('#htmx-results-container') ||
+                    isFilterRequest)) {
+                    // Set request in progress flag
+                    window.htmxRequestInProgress = true;
+                    if (typeof showLoadingPopup === 'function') {
+                        showLoadingPopup();
+                    }
+                }
+            });
+
+            // Hide popup when HTMX request completes
+            document.addEventListener('htmx:afterRequest', function(evt) {
+                // Skip if we're still initializing
+                if (window.htmxInitializing) {
+                    return;
+                }
+
+                // For any HTMX request, check if we should hide the popup
+                const url = evt.detail?.requestConfig?.path || '';
+                const isFilterRequest = url.includes('hxfilter-with-tags');
+
+                if (evt.target && (evt.target.id === 'htmx-results-container' ||
+                    evt.target.closest('#htmx-results-container') ||
+                    isFilterRequest)) {
+                    // Clear request in progress flag
+                    window.htmxRequestInProgress = false;
+                    // Hide loading popup after successful request
+                    setTimeout(() => {
+                        if (typeof hideLoadingPopup === 'function') {
+                            hideLoadingPopup();
+                        }
+                    }, 100);
+                }
+            });
+
+            // Handle HTMX errors
+            document.addEventListener('htmx:responseError', function(evt) {
+                if (evt.target && (evt.target.id === 'htmx-results-container' ||
+                    evt.target.closest('#htmx-results-container'))) {
+                    // Clear request in progress flag on error
+                    window.htmxRequestInProgress = false;
+                    updateLoadingStatus('Error processing filters');
+                    setTimeout(() => {
+                        if (typeof hideLoadingPopup === 'function') {
+                            hideLoadingPopup();
+                        }
+                    }, 2000);
+                }
+            });
+        });
+
+        // Loading popup script loaded successfully
+
+        // Filter pagination function
+        function goToFilterPage(pageNum) {
+            // This function is used by filter pagination
+            
+            // Set flag to prevent duplicate requests
+            window.paginationInProgress = true;
+            
+            // Get all active filters properly
+            const activeTextButtons = document.querySelectorAll('.texts-filter-btn.active');
+            const textFilters = Array.from(activeTextButtons).map(b => b.getAttribute('data-filter'));
+            const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+            const hasTextFilters = textFilters.length > 0;
+            
+            // Determine the appropriate endpoint based on active filters
+            let endpoint;
+            if (hasTagFilters || hasTextFilters) {
+                endpoint = window.hxfilterWithTagsUrl;
+            } else {
+                endpoint = window.hxfilterUrl; // Fallback
+            }
+
+            // Build URL with current filters
+            const url = new URL(endpoint, window.location.origin);
+
+            // Add page parameter
+            url.searchParams.set('p', pageNum);
+            
+            // Add active tag filters
+            if (window.activeTagFilters) {
+                window.activeTagFilters.forEach(tag => {
+                    url.searchParams.append('tag_filter', tag);
+                });
+            }
+
+            // Add active text filters
+            textFilters.forEach(filter => {
+                url.searchParams.append('author_title_pair', filter);
+            });
+            
+            // Add date filters if present
+            const currentUrl = new URL(window.location);
+            const dateFrom = currentUrl.searchParams.get('date_from');
+            const dateTo = currentUrl.searchParams.get('date_to');
+            if (dateFrom) url.searchParams.set('date_from', dateFrom);
+            if (dateTo) url.searchParams.set('date_to', dateTo);
+            
+            // Add page size if present
+            const listPerPage = currentUrl.searchParams.get('_list_per_page');
+            if (listPerPage) url.searchParams.set('_list_per_page', listPerPage);
+
+            // Note: show_all parameter is intentionally NOT copied to force cap reset on filter changes
+
+            // Add cache-busting parameter to ensure fresh data
+            url.searchParams.set('_cache_bust', Date.now());
+
+            // Make HTMX request
+                htmx.ajax('GET', url.toString(), {
+                    target: '#htmx-results-container',
+                swap: 'innerHTML',
+                headers: {'HX-Request': 'true'}
+                }).then(() => {
+                // Update URL without causing page reload
+                window.history.replaceState({}, '', url.pathname + url.search);
+                window.paginationInProgress = false;
+            }).catch(() => {
+                    window.paginationInProgress = false;
+                });
+            }
+            
+        // Initialize components when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize hyperlink preview
+            if (typeof initializeHyperlinkHover === 'function') {
+                initializeHyperlinkHover();
+            }
+
+            // Initialize hyperlink highlighting
+            if (typeof initializeHyperlinkHighlighting === 'function') {
+                initializeHyperlinkHighlighting();
+            }
+
+            // Initialize toggles
+            if (typeof initializeToggles === 'function') {
+                initializeToggles();
+            }
+
+            // Initialize button fixes
+            if (typeof initializeButtonFix === 'function') {
+                initializeButtonFix();
+            }
+
+            // Initialize date range states
+            if (typeof initializeDateRangeStates === 'function') {
+                initializeDateRangeStates();
+            }
+
+            // Initialize text search
+            if (typeof initializeTextSearch === 'function') {
+                initializeTextSearch();
+            }
+
+            // Initialize autocomplete
+            if (typeof initAutocomplete === 'function') {
+                initAutocomplete();
+            }
+
+            // Initialize user favorite autocomplete
+            if (typeof initializeUserFavoriteAutocomplete === 'function') {
+                initializeUserFavoriteAutocomplete();
+            }
+
+            // Initialize page size selectors
+            if (typeof bindPageSizeSelectors === 'function') {
+                bindPageSizeSelectors();
+            }
+
+            // Initialize tag hierarchy filter (handled by the script itself)
+            // if (typeof initTagHierarchyFilter === 'function') {
+            //     initTagHierarchyFilter();
+            // }
+
+            // Check if we need to load filtered results
+            setTimeout(() => {
+                const urlParams = new URLSearchParams(window.location.search);
+                const hasFilters = urlParams.has('tag_filter') ||
+                                 urlParams.has('name_filter') ||
+                                 urlParams.has('title_filter') ||
+                                 urlParams.has('author_title_pair') ||
+                                 urlParams.has('date_from') ||
+                                 urlParams.has('date_to') ||
+                                 (urlParams.has('p') && urlParams.get('p') !== '1');
+
+                // Always load filtered results when filters are present
+                const container = document.getElementById('htmx-results-container');
+                if (container && hasFilters) {
+                    const currentUrl = new URL(window.location);
+
+                    // Show loading popup for fetch request
+                    if (typeof showLoadingPopup === 'function') {
+                        showLoadingPopup();
+                    }
+
+                    // Fallback timeout to hide loading popup if fetch hangs
+                    const fetchTimeout = setTimeout(() => {
+                        if (typeof hideLoadingPopup === 'function') {
+                            hideLoadingPopup();
+                        }
+                    }, 15000); // 15 second timeout
+
+                    // Add cache-busting parameter
+                    currentUrl.searchParams.set('_cache_bust', Date.now());
+
+                    // Use HTMX.ajax() for proper HTMX processing
+                    if (typeof htmx !== 'undefined' && htmx.ajax) {
+                        htmx.ajax('GET', currentUrl.toString(), {
+                            target: '#htmx-results-container',
+                            swap: 'innerHTML'
+                        });
+                        // HTMX events will handle popup hiding
+                        clearTimeout(fetchTimeout);
+                    } else {
+                        // Fallback to fetch if HTMX not available
+                        fetch(currentUrl.toString(), {
+                            method: 'GET',
+                            headers: {
+                                'HX-Request': 'true',
+                                'HX-Target': 'htmx-results-container',
+                                'X-CSRFToken': getCookie('csrftoken'),
+                                'Accept': 'text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8'
+                            },
+                            credentials: 'same-origin'
+                        }).then(response => {
+                            if (!response.ok) {
+                                throw new Error(`HTTP ${response.status}`);
+                            }
+                            return response.text();
+                        }).then(html => {
+                            clearTimeout(fetchTimeout); // Clear timeout on success
+                            const container = document.getElementById('htmx-results-container');
+                            if (container) {
+                                container.innerHTML = html;
+                                // Re-initialize functionality after content swap
+                                setTimeout(() => {
+                                    if (typeof initializeAllFunctionality === 'function') {
+                                        initializeAllFunctionality();
+                                    }
+
+                                    // Also directly initialize hyperlink hover if available
+                                    setTimeout(() => {
+                                        if (typeof initializeHyperlinkHover === 'function') {
+                                            initializeHyperlinkHover();
+                                        } else {
+                                            setTimeout(() => {
+                                                if (typeof initializeHyperlinkHover === 'function') {
+                                                    initializeHyperlinkHover();
+                                                }
+                                            }, 500);
+                                        }
+                                    }, 50);
+                                }, 100);
+                            }
+                        }).catch((error) => {
+                            clearTimeout(fetchTimeout); // Clear timeout on error
+                            const container = document.getElementById('htmx-results-container');
+                            if (container) {
+                                container.innerHTML = `<div style="text-align: center; padding: 40px; color: red;">
+                                    <p>Error loading filtered results</p>
+                                    <p>Please refresh the page to try again</p>
+                                </div>`;
+                            }
+                            // Hide loading popup on error
+                            if (typeof hideLoadingPopup === 'function') {
+                                hideLoadingPopup();
+                            }
+                        });
+                    }
+                } else {
+                    // Load default content when no filters
+                    const currentUrl = new URL(window.location);
+                    // Remove query parameters for default view
+                    const defaultUrl = currentUrl.origin + currentUrl.pathname;
+                    fetch(defaultUrl, {
+                        method: 'GET',
+                        headers: {
+                            'HX-Request': 'true',
+                            'HX-Target': 'htmx-results-container',
+                            'Accept': 'text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8'
+                        },
+                        credentials: 'same-origin'
+                    }).then(response => {
+                        if (response.ok) {
+                            return response.text();
+                        }
+                        // If request fails, show default message
+                        return `<div style="text-align: center; padding: 40px; color: #666;">
+                            <p>Welcome to the PS Filter interface</p>
+                            <p>Use the filters above to search for passages</p>
+                        </div>`;
+                    }).then(html => {
+                        const container = document.getElementById('htmx-results-container');
+                        if (container) {
+                            container.innerHTML = html;
+                        }
+                    }).catch(() => {
+                        // Silently fail for default content
+                    });
+                }
+            }, 1000); // Longer delay to ensure DOM is fully ready
+        });
+    </script>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module filtered" id="changelist">
+        <!-- Texts Filter Section -->
+        <div class="texts-filter-section" style="display: none;">
+            <div class="texts-filter-hierarchy">
+                <!-- This will be populated by JavaScript -->
+            </div>
+        </div>
+        
+        <div class="results">
+            <div id="htmx-results-container">
+                <!-- Content will be loaded by JavaScript if filters are present -->
+                <div style="text-align: center; padding: 40px; color: #666;">
+                    <p>Loading filtered results...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

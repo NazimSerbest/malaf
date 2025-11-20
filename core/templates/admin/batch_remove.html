@@ -1,0 +1,158 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Batch Remove Tags{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <style>
+        .batch-remove-container { max-width: 900px; margin: 20px auto; padding: 20px; }
+        .section { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #495057; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; margin-right: 5px; }
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-warning { background-color: #ffc107; color: black; }
+        .btn-danger { background-color: #dc3545; color: white; }
+        .help-text { font-size: 12px; color: #6c757d; margin-top: 5px; }
+        .snippet-input { resize: none; overflow: hidden; min-height: 60px; max-height: 300px; }
+        .progress-section { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 15px; margin-top: 15px; display: none; }
+        .progress-bar { height: 20px; background: #e9ecef; border-radius: 10px; overflow: hidden; border: 1px solid #ced4da; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #007bff, #0056b3); transition: width 0.3s ease; border-radius: 10px; width: 0%; }
+        .progress-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="batch-remove-container">
+    <h1 style="margin-bottom: 20px; color: #495057;">Batch Remove Tags</h1>
+    <div class="section">
+        <form id="batch-remove-form" onsubmit="submitBatchRemove(event)">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="remove-tag-select">Select Tag to Remove:</label>
+                <select id="remove-tag-select" name="remove_tag" class="form-control">
+                    <option value="">-- Select a tag --</option>
+                    {% for tag in available_tags %}
+                    <option value="{{ tag.id }}" data-tag-name="{{ tag.name }}" data-tag-rgb="{{ tag.rgb }}">{{ tag.name }}</option>
+                    {% endfor %}
+                </select>
+                <div class="help-text">Select a tag to remove its annotations. If no snippets are specified, the tag will be removed from all snippets.</div>
+            </div>
+
+            <div class="form-group">
+                <label for="remove-snippets">Text Snippets to Remove From (optional, one per line):</label>
+                <textarea id="remove-snippets" name="remove_snippets" class="form-control snippet-input" placeholder="Leave empty to remove tag from all snippets&#10;Or enter specific snippets to remove tags from"></textarea>
+                <div class="help-text">Leave empty to remove the selected tag from all snippets, or specify particular snippets.</div>
+                <div style="margin-top: 10px;">
+                    <button type="button" class="btn btn-warning btn-sm" onclick="cleanupDuplicateSnippets('remove-snippets')">Clean Duplicates</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <button type="button" class="btn btn-warning" onclick="previewBatchRemove()">Preview</button>
+                <button type="submit" class="btn btn-danger">Remove Tags</button>
+            </div>
+        </form>
+
+        <div id="preview-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+            <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2>Preview Batch Remove</h2>
+                    <span class="close" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;" onclick="document.getElementById('preview-modal').style.display='none'">&times;</span>
+                </div>
+                <div id="preview-content"></div>
+                <div style="margin-top: 20px; text-align: right;">
+                    <button id="cancel-execute" class="btn btn-primary" onclick="document.getElementById('preview-modal').style.display='none'">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="progress-section" class="progress-section">
+            <div class="progress-row">
+                <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+                <div id="progress-text">0%</div>
+            </div>
+            <div id="progress-message" class="help-text" style="margin-top: 8px;">Starting operation...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+function cleanupDuplicateSnippets(textareaId) {
+  const textarea = document.getElementById(textareaId);
+  const lines = textarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+  const unique = Array.from(new Set(lines));
+  textarea.value = unique.join('\n');
+}
+
+function previewBatchRemove() {
+  const selectedTag = document.getElementById('remove-tag-select').value;
+  const snippets = document.getElementById('remove-snippets').value;
+  if (!selectedTag) { alert('Please select a tag to remove'); return; }
+  const data = { selected_tags: [selectedTag], filter_data: { snippets: snippets.split('\n').filter(s => s.trim()) } };
+  fetch('{% url "admin:auto_tag_remove_preview" %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+    body: JSON.stringify(data)
+  }).then(r => r.json()).then(data => {
+    if (data.success) {
+      document.getElementById('preview-content').innerHTML = data.preview_html;
+      document.getElementById('preview-modal').style.display = 'block';
+    } else { alert('Error: ' + data.error); }
+  }).catch(err => { alert('Error previewing: ' + err); });
+}
+
+function submitBatchRemove(e) {
+  e.preventDefault();
+  const selectedTag = document.getElementById('remove-tag-select').value;
+  const snippets = document.getElementById('remove-snippets').value;
+  if (!selectedTag) { alert('Please select a tag to remove'); return; }
+  const data = { selected_tags: [selectedTag], filter_data: { snippets: snippets.trim() ? snippets.split('\n').filter(s => s.trim()) : [] } };
+  const section = document.getElementById('progress-section');
+  const fill = document.getElementById('progress-fill');
+  const text = document.getElementById('progress-text');
+  const msg = document.getElementById('progress-message');
+  section.style.display = 'block'; fill.style.width = '0%'; text.textContent = '0%'; msg.textContent = 'Starting...';
+  fetch('{% url "admin:auto_tag_remove" %}', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value }, body: JSON.stringify(data)
+  }).then(r => r.json()).then(data => {
+    if (data.success) {
+      if (data.operation_id) { startProgressTracking(data.operation_id); } else {
+        fill.style.width = '100%'; text.textContent = '100%'; msg.textContent = 'Completed';
+        setTimeout(() => { section.style.display = 'none'; alert('Removed ' + (data.removed || data.total_annotations_removed || 0) + ' annotations'); }, 1200);
+      }
+    } else { section.style.display = 'none'; alert('Error: ' + data.error); }
+  }).catch(err => { section.style.display = 'none'; alert('Error: ' + err); });
+}
+
+let progressInterval = null;
+function startProgressTracking(operationId) {
+  const section = document.getElementById('progress-section');
+  const fill = document.getElementById('progress-fill');
+  const text = document.getElementById('progress-text');
+  const msg = document.getElementById('progress-message');
+  section.style.display = 'block';
+  if (progressInterval) clearInterval(progressInterval);
+  progressInterval = setInterval(() => {
+    fetch(`{% url 'admin:auto_tag_progress' 'OPID' %}`.replace('OPID', operationId))
+      .then(r => r.json()).then(data => {
+        if (data.success) {
+          const p = data.progress || {};
+          fill.style.width = (p.percentage || 0) + '%';
+          text.textContent = (p.percentage || 0) + '%';
+          msg.textContent = p.message || 'Processing...';
+          if (p.status === 'completed' || p.status === 'error') {
+            clearInterval(progressInterval);
+            setTimeout(() => { section.style.display = 'none'; alert(p.status === 'completed' ? 'Completed' : 'Error'); }, 1500);
+          }
+        } else { clearInterval(progressInterval); section.style.display = 'none'; }
+      }).catch(() => { clearInterval(progressInterval); section.style.display = 'none'; });
+  }, 1000);
+}
+</script>
+{% endblock %}
+
+

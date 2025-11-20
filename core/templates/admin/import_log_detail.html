@@ -1,0 +1,283 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:import_export_tools' %}">Import/Export Tools</a>
+&rsaquo; <a href="{% url 'admin:import_log_list' %}">Import Logs</a>
+&rsaquo; {{ import_session.import_id }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="module filtered" id="changelist">
+    <div class="results">
+        <h1>{{ title }}</h1>
+        
+        <!-- Import Session Summary -->
+        <div class="import-summary" style="background: #f8f9fa; padding: 15px; margin-bottom: 20px; border-radius: 5px;">
+            <h3>Import Session Summary</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                <div>
+                    <strong>Import ID:</strong> {{ import_session.import_id }}<br>
+                    <strong>Model:</strong> {{ import_session.get_model_name_display }}<br>
+                    <strong>File:</strong> {{ import_session.file_name }}<br>
+                    <strong>Status:</strong> 
+                    <span class="status-{{ import_session.status }}">{{ import_session.get_status_display }}</span>
+                </div>
+                <div>
+                    <strong>Total Records:</strong> {{ import_session.total_records }}<br>
+                    <strong>Created:</strong> {{ import_session.created_records }}<br>
+                    <strong>Updated:</strong> {{ import_session.updated_records }}<br>
+                    <strong>Skipped:</strong> {{ import_session.skipped_records }}<br>
+                    <strong>Errors:</strong> {{ import_session.error_count }}
+                </div>
+                <div>
+                    <strong>Success Rate:</strong> 
+                    <span class="success-rate-{{ import_session.success_rate|floatformat:0 }}">{{ import_session.success_rate }}%</span><br>
+                    <strong>Started:</strong> {{ import_session.started_at|date:"M d, Y H:i:s" }}<br>
+                    <strong>Duration:</strong> 
+                    {% if import_session.duration %}
+                        {{ import_session.duration|floatformat:1 }}s
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Action Type Summary -->
+        {% if action_counts %}
+        <div class="action-summary" style="background: #e7f3ff; padding: 15px; margin-bottom: 20px; border-radius: 5px;">
+            <h3>Action Summary</h3>
+            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                {% for count in action_counts %}
+                <div>
+                    <strong>{{ count.action_type|title }}:</strong> {{ count.count }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Filters -->
+        <div class="filters" style="background: #fff; padding: 15px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 5px;">
+            <form method="get" style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <label for="action">Action Type:</label>
+                    <select name="action" id="action">
+                        <option value="">All Actions</option>
+                        <option value="skipped" {% if action_filter == 'skipped' %}selected{% endif %}>Skipped</option>
+                        <option value="processing" {% if action_filter == 'processing' %}selected{% endif %}>Processing</option>
+                        <option value="created" {% if action_filter == 'created' %}selected{% endif %}>Created</option>
+                        <option value="updated" {% if action_filter == 'updated' %}selected{% endif %}>Updated</option>
+                        <option value="error" {% if action_filter == 'error' %}selected{% endif %}>Error</option>
+                        <option value="exception" {% if action_filter == 'exception' %}selected{% endif %}>Exception</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="search">Search:</label>
+                    <input type="text" name="search" id="search" value="{{ search_query }}" placeholder="Row name, details, or error message">
+                </div>
+                <div>
+                    <button type="submit" class="default">Filter</button>
+                    <a href="{% url 'admin:import_log_detail' import_session.import_id %}" class="button">Clear</a>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Log Entries Table -->
+        {% if page_obj %}
+            <table id="result_list">
+                <thead>
+                    <tr>
+                        <th scope="col">Row #</th>
+                        <th scope="col">Row Name</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Details</th>
+                        <th scope="col">Field Actions</th>
+                        <th scope="col">Error</th>
+                        <th scope="col">Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in page_obj %}
+                    <tr class="{% cycle 'row1' 'row2' %} action-{{ entry.action_type }}">
+                        <td>{{ entry.row_number }}</td>
+                        <td><strong>{{ entry.row_name }}</strong></td>
+                        <td>
+                            <span class="action-badge action-{{ entry.action_type }}">
+                                {{ entry.get_action_type_display }}
+                            </span>
+                        </td>
+                        <td>{{ entry.action_details|truncatechars:100 }}</td>
+                        <td>
+                            {% if entry.field_actions %}
+                                {% for field_action in entry.field_actions %}
+                                    <span class="field-action">{{ field_action.field }}:{{ field_action.action }}</span>
+                                {% endfor %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if entry.error_message %}
+                                <span class="error-message">{{ entry.error_message|truncatechars:100 }}</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>{{ entry.timestamp|date:"H:i:s" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <div class="paginator">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}{% if action_filter %}&action={{ action_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}" class="paginator-previous">‹ Previous</a>
+                {% endif %}
+                
+                <span class="paginator-info">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    ({{ page_obj.paginator.count }} total)
+                </span>
+                
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if action_filter %}&action={{ action_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}" class="paginator-next">Next ›</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        {% else %}
+            <p>No log entries found.</p>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.status-pending { color: #666; }
+.status-processing { color: #007cba; }
+.status-completed { color: #00a32a; }
+.status-failed { color: #d63638; }
+.status-cancelled { color: #666; }
+
+.success-rate-100 { color: #00a32a; font-weight: bold; }
+.success-rate-90 { color: #00a32a; }
+.success-rate-80 { color: #72aee6; }
+.success-rate-70 { color: #f0b849; }
+.success-rate-60 { color: #f0b849; }
+.success-rate-50 { color: #d63638; }
+.success-rate-40 { color: #d63638; }
+.success-rate-30 { color: #d63638; }
+.success-rate-20 { color: #d63638; }
+.success-rate-10 { color: #d63638; }
+.success-rate-0 { color: #d63638; }
+
+.action-badge {
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.action-skipped { background: #f0f0f0; color: #666; }
+.action-processing { background: #e7f3ff; color: #007cba; }
+.action-created { background: #e7f5e7; color: #00a32a; }
+.action-updated { background: #fff3cd; color: #856404; }
+.action-error { background: #f8d7da; color: #721c24; }
+.action-exception { background: #f5c6cb; color: #721c24; }
+
+.field-action {
+    display: inline-block;
+    background: #e9ecef;
+    padding: 2px 6px;
+    margin: 1px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.error-message {
+    color: #d63638;
+    font-size: 12px;
+}
+
+#result_list th, #result_list td {
+    padding: 8px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+}
+
+#result_list th {
+    background-color: #f1f1f1;
+    font-weight: bold;
+}
+
+.action-skipped { background-color: #f9f9f9; }
+.action-processing { background-color: #f0f8ff; }
+.action-created { background-color: #f0fff0; }
+.action-updated { background-color: #fffef0; }
+.action-error { background-color: #fff5f5; }
+.action-exception { background-color: #ffeaea; }
+
+.paginator {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.paginator a {
+    margin: 0 10px;
+    padding: 5px 10px;
+    text-decoration: none;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.paginator a:hover {
+    background-color: #f1f1f1;
+}
+
+.paginator-info {
+    margin: 0 20px;
+    color: #666;
+}
+
+.filters input, .filters select {
+    padding: 5px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.filters button {
+    padding: 5px 15px;
+    background: #007cba;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.filters button:hover {
+    background: #005a87;
+}
+
+.filters .button {
+    padding: 5px 15px;
+    background: #666;
+    color: white;
+    text-decoration: none;
+    border-radius: 3px;
+    display: inline-block;
+}
+
+.filters .button:hover {
+    background: #555;
+}
+</style>
+{% endblock %}

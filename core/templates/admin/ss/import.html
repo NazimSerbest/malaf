@@ -1,0 +1,150 @@
+{% extends "admin/base.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}Import Secondary Sources | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label='core' %}">Core</a>
+&rsaquo; <a href="{% url 'admin:core_ss_changelist' %}">Secondary Sources</a>
+&rsaquo; Import
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Import Secondary Sources from Zotero</h1>
+
+<div style="margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 5px;">
+    <h2>Supported Formats</h2>
+    <ul>
+        <li><strong>BetterBibTeX JSON</strong> - Recommended format with full metadata</li>
+        <li><strong>BetterBibTeX</strong> - Standard BibTeX format</li>
+        <li><strong>CSV</strong> - Zotero CSV export</li>
+        <li><strong>TEI</strong> - Text Encoding Initiative XML format</li>
+    </ul>
+</div>
+
+<form id="import-form" method="post" enctype="multipart/form-data" action="{% url 'admin:core_ss_process_import' %}">
+    {% csrf_token %}
+    
+    <fieldset class="module aligned">
+        <div class="form-row">
+            <div>
+                <label for="format_type">Format Type:</label>
+                <select name="format_type" id="format_type" required>
+                    <option value="">-- Select Format --</option>
+                    <option value="betterbibtex_json">BetterBibTeX JSON</option>
+                    <option value="betterbibtex">BetterBibTeX (BibTeX)</option>
+                    <option value="csv">CSV</option>
+                    <option value="tei">TEI</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-row">
+            <div>
+                <label for="file">File:</label>
+                <input type="file" name="file" id="file" required accept=".json,.bib,.csv,.xml,.txt">
+                <p class="help">Select a Zotero export file</p>
+            </div>
+        </div>
+    </fieldset>
+    
+    <div class="submit-row">
+        <input type="submit" value="Import" class="default" id="import-button">
+        <a href="{% url 'admin:core_ss_changelist' %}" class="button">Cancel</a>
+    </div>
+</form>
+
+<div id="import-results" style="display: none; margin-top: 20px; padding: 15px; border-radius: 5px;">
+    <h2>Import Results</h2>
+    <div id="results-content"></div>
+</div>
+
+<script>
+document.getElementById('import-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const importButton = document.getElementById('import-button');
+    const resultsDiv = document.getElementById('import-results');
+    const resultsContent = document.getElementById('results-content');
+    
+    // Disable button and show loading
+    importButton.disabled = true;
+    importButton.value = 'Importing...';
+    resultsDiv.style.display = 'block';
+    resultsContent.innerHTML = '<p>Importing, please wait...</p>';
+    
+    fetch('{% url "admin:core_ss_process_import" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        importButton.disabled = false;
+        importButton.value = 'Import';
+        
+        if (data.success) {
+            let html = '<div style="color: green; font-weight: bold;">✓ Import completed successfully!</div>';
+            html += '<ul>';
+            html += `<li>Records created: ${data.records_created}</li>`;
+            html += `<li>Records updated: ${data.records_updated}</li>`;
+            if (data.prevented_duplicates && data.prevented_duplicates.length > 0) {
+                html += `<li style="color: orange;">Prevented duplicates: ${data.prevented_duplicates.length}</li>`;
+            }
+            html += '</ul>';
+            
+            if (data.prevented_duplicates && data.prevented_duplicates.length > 0) {
+                html += '<div style="color: orange; margin-top: 15px; padding: 10px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 4px;">';
+                html += '<strong>Prevented Duplicates (same authors, title, and year):</strong>';
+                html += '<ul style="margin-top: 8px; margin-bottom: 0;">';
+                data.prevented_duplicates.forEach(dup => {
+                    html += `<li style="margin-bottom: 5px;">`;
+                    html += `<strong>${dup.authors}</strong> - "${dup.title}" (${dup.year})`;
+                    html += ` - <a href="/admin/core/ss/${dup.existing_id}/change/" target="_blank" style="color: #007cba; text-decoration: underline;">Existing record #${dup.existing_id}</a>`;
+                    html += `</li>`;
+                });
+                html += '</ul></div>';
+            }
+            
+            if (data.errors && data.errors.length > 0) {
+                html += '<div style="color: red; margin-top: 10px;"><strong>Errors:</strong><ul>';
+                data.errors.forEach(error => {
+                    html += `<li>${error}</li>`;
+                });
+                html += '</ul></div>';
+            }
+            
+            if (data.warnings && data.warnings.length > 0) {
+                html += '<div style="color: orange; margin-top: 10px;"><strong>Warnings:</strong><ul>';
+                data.warnings.forEach(warning => {
+                    html += `<li>${warning}</li>`;
+                });
+                html += '</ul></div>';
+            }
+            
+            resultsContent.innerHTML = html;
+            
+            // Redirect to changelist after 3 seconds
+            setTimeout(() => {
+                window.location.href = '{% url "admin:core_ss_changelist" %}';
+            }, 3000);
+        } else {
+            resultsContent.innerHTML = `<div style="color: red; font-weight: bold;">✗ Import failed: ${data.error || 'Unknown error'}</div>`;
+        }
+    })
+    .catch(error => {
+        importButton.disabled = false;
+        importButton.value = 'Import';
+        resultsContent.innerHTML = `<div style="color: red; font-weight: bold;">✗ Error: ${error.message}</div>`;
+    });
+});
+</script>
+
+{% endblock %}
+

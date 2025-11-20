@@ -1,0 +1,45 @@
+services:
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    container_name: malaf-redis-prod
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Django web application (production)
+  web:
+    build: .
+    container_name: malaf-web-prod
+    environment:
+      - DJANGO_SETTINGS_MODULE=malaf.settings_docker
+      - DEBUG=False
+      - SKIP_MIGRATIONS=false
+      - CREATE_SUPERUSER=true  # Set to 'true' to create admin user with password 'admin123'
+      - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
+      - REDIS_URL=redis://redis:6379/1
+      - CELERY_BROKER_URL=redis://redis:6379/3
+      - CELERY_RESULT_BACKEND=redis://redis:6379/4
+      # Add other production environment variables as needed
+      # - SECRET_KEY=your-secret-key-here
+      # - DATABASE_URL=your-database-url-if-using-external-db
+    volumes:
+      - ./logs:/app/logs
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # Use Gunicorn for production serving
+    command: gunicorn --bind 0.0.0.0:8000 --workers 4 --threads 2 --timeout 120 --max-requests 1000 --max-requests-jitter 50 malaf.wsgi:application

@@ -1,0 +1,3861 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Batch Tag Management{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="{% static 'admin/js/morpheus_tokenize.js' %}"></script>
+    <style>
+        /* Tag Hierarchy Styles for Batch Tag Interface */
+        .tag-hierarchy-item {
+            margin-bottom: 4px;
+            border-left: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .tag-hierarchy-item:hover {
+            border-left-color: #007bff;
+            background-color: #f1f3f4;
+        }
+
+        .tag-hierarchy-toggle {
+            display: flex;
+            align-items: stretch;
+            width: 300px;
+            text-align: left;
+            cursor: pointer;
+            font-size: 14px;
+            color: white;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            border: none;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin: 0 auto 4px auto;
+        }
+
+        .tag-hierarchy-left-half {
+            width: 20px;
+            min-width: 20px;
+            /* background-color set by JavaScript */
+            border-radius: 4px 0 0 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+        }
+
+        .tag-hierarchy-left-half::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .tag-hierarchy-toggle:hover .tag-hierarchy-left-half::after {
+            opacity: 0.8;
+        }
+
+        .tag-hierarchy-toggle:hover .tag-hierarchy-left-half {
+            filter: brightness(1.1);
+        }
+
+        .tag-hierarchy-toggle.selected .tag-hierarchy-left-half::after {
+            opacity: 0.6;
+        }
+
+        .tag-hierarchy-right-half {
+            display: flex;
+            align-items: center;
+            padding: 6px 10px;
+            background: #007bff;
+            flex: 1;
+            border-radius: 0 4px 4px 0;
+            gap: 8px;
+        }
+
+        /* Middle section for tag name (clickable area) */
+        .tag-hierarchy-middle-section {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            min-height: 20px;
+        }
+
+        .tag-hierarchy-middle-section:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .tag-hierarchy-toggle:hover .tag-hierarchy-right-half {
+            background-color: #0056b3;
+            color: white;
+        }
+
+        .tag-hierarchy-toggle.selected .tag-hierarchy-right-half {
+            background-color: #28a745;
+            color: white;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .tag-hierarchy-toggle.selected:hover .tag-hierarchy-right-half {
+            background-color: #218838;
+        }
+
+        .tag-hierarchy-toggle.selected .tag-hierarchy-right-half::after {
+            content: "✓";
+            margin-left: 8px;
+            font-weight: bold;
+        }
+
+        .tag-hierarchy-toggle.unselected .tag-hierarchy-right-half {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .tag-hierarchy-toggle.unselected:hover .tag-hierarchy-right-half {
+            background-color: #5a6268;
+        }
+
+        .tag-hierarchy-toggle.active .tag-hierarchy-right-half {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .tag-hierarchy-toggle.active:hover .tag-hierarchy-right-half {
+            background-color: #0056b3;
+        }
+
+        .tag-hierarchy-toggle .toggle-icon {
+            font-size: 12px;
+            transition: transform 0.2s ease;
+            flex-shrink: 0;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 2px;
+        }
+
+        .tag-hierarchy-toggle .toggle-icon:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .tag-hierarchy-toggle.expanded .toggle-icon {
+            transform: rotate(90deg);
+        }
+
+        .tag-hierarchy-count {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 8px;
+        }
+
+        .tag-hierarchy-children {
+            margin-left: 20px;
+            border-left: 1px solid #dee2e6;
+            padding-left: 15px;
+            display: none;
+        }
+
+        .tag-hierarchy-children.expanded {
+            display: block;
+        }
+
+        .tag-hierarchy-children .tag-hierarchy-item {
+            margin-bottom: 6px;
+        }
+
+        .tag-hierarchy-children .tag-hierarchy-toggle {
+            font-size: 13px;
+        }
+
+        .tag-hierarchy-children .tag-hierarchy-right-half {
+            padding: 8px 12px;
+        }
+
+        /* Nested levels */
+        .tag-hierarchy-children .tag-hierarchy-children {
+            margin-left: 15px;
+        }
+
+        .tag-hierarchy-children .tag-hierarchy-children .tag-hierarchy-toggle {
+            font-size: 12px;
+        }
+
+        .tag-hierarchy-children .tag-hierarchy-children .tag-hierarchy-right-half {
+            padding: 6px 10px;
+        }
+
+        /* Ensure tag names use consistent font size */
+        .tag-hierarchy-content .tag-name {
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        /* Add to favorites button */
+        .tag-hierarchy-add-favorite {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .tag-hierarchy-add-favorite:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.1);
+        }
+
+        .tag-hierarchy-add-favorite:active {
+            transform: scale(0.95);
+        }
+
+        /* Hide search bar in header for batch-tag page */
+        .header-search-wrapper {
+          display: none !important;
+          visibility: hidden !important;
+          opacity: 0 !important;
+          width: 0 !important;
+          height: 0 !important;
+          position: absolute !important;
+          left: -9999px !important;
+          top: -9999px !important;
+          overflow: hidden !important;
+          clip: rect(0, 0, 0, 0) !important;
+          clip-path: inset(50%) !important;
+          transform: scale(0) !important;
+          filter: blur(10px) !important;
+          pointer-events: none !important;
+          z-index: -9999 !important;
+        }
+
+        .batch-tag-container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        .sections-grid {
+            margin-bottom: 20px;
+        }
+        
+        .section {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        
+        
+        
+        .section-full-width {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            width: 100%;
+        }
+        
+        .section h2 {
+            margin-top: 0;
+            color: #495057;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .form-control:focus {
+            border-color: #007bff;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #1e7e34;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+        }
+        
+        .tag-preview {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        
+        .snippet-preview {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 8px;
+            margin: 5px 0;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        
+        .results-section {
+            margin-top: 20px;
+        }
+        
+        .alert {
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        
+        .alert-success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .alert-danger {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .alert-info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        
+        .tag-selector {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            background: #f8f9fa;
+        }
+        
+        .tag-option {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .tag-option:hover {
+            background: #f8f9fa;
+        }
+        
+        .tag-option.selected {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        
+        .tag-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 1px solid #ccc;
+        }
+        
+        .snippet-input {
+            min-height: 100px;
+            font-family: monospace;
+            resize: vertical;
+        }
+        
+        .help-text {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .batch-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .preview-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .preview-title {
+            font-weight: 500;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .skipped-entry {
+            border-left: 4px solid #ffc107;
+            background: #fff3cd;
+        }
+        
+        .skipped-entry.partial-word {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        
+        .skipped-entry.duplicate-tags {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+        }
+        
+        .progress-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .progress-title {
+            font-weight: 500;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .progress-bar {
+            flex: 1;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #ced4da;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #007bff, #0056b3);
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+        
+        .progress-text {
+            font-weight: 500;
+            color: #495057;
+            min-width: 40px;
+        }
+        
+        .progress-message {
+            font-size: 14px;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        .filter-mode-selection {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 10px;
+        }
+        
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #f8f9fa;
+            transition: all 0.2s ease;
+        }
+        
+        .radio-option:hover {
+            background: #e9ecef;
+            border-color: #007bff;
+        }
+        
+        .radio-option input[type="radio"] {
+            margin: 0;
+        }
+        
+        .radio-option input[type="radio"]:checked + span {
+            font-weight: 500;
+            color: #007bff;
+        }
+        
+        .text-filter-container {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            background: #f8f9fa;
+        }
+        
+        .text-filter-input-container {
+            margin-bottom: 15px;
+        }
+        
+        .selected-text-filters {
+            min-height: 50px;
+            border: 1px dashed #ccc;
+            border-radius: 4px;
+            padding: 10px;
+            background: white;
+        }
+        
+        .text-filter-item {
+            display: inline-block;
+            background: #007bff;
+            color: white;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 3px;
+            font-size: 12px;
+            position: relative;
+        }
+        
+        .text-filter-item .remove-btn {
+            margin-left: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #ffc107;
+        }
+        
+        .text-filter-item .remove-btn:hover {
+            color: #fff;
+        }
+        
+        .batch-action-item {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #f8f9fa;
+        }
+        
+        .batch-action-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .batch-action-title {
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .batch-action-remove {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .batch-action-remove:hover {
+            background: #c82333;
+        }
+        
+        .batch-action-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .batch-action-tags {
+            grid-column: 1;
+        }
+        
+        .batch-action-snippets {
+            grid-column: 2;
+        }
+        
+        .batch-action-filters {
+            grid-column: 1 / 3;
+            margin-top: 10px;
+        }
+        
+        /* Responsive design for smaller screens */
+        @media (max-width: 1080px) {
+            .sections-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto auto auto;
+            }
+            
+            .section.batch-add {
+                grid-row: 1;
+            }
+            
+            .section.batch-remove {
+                grid-column: 1;
+                grid-row: 2;
+            }
+            
+            .section.batch-logs {
+                grid-column: 1;
+                grid-row: 3;
+            }
+            
+            .section.undo-ops {
+                grid-column: 1;
+                grid-row: 4;
+            }
+            
+            .section.multiple-batch {
+                grid-column: 1;
+                grid-row: 5;
+            }
+        }
+    </style>
+    <script>
+    let CURRENT_OPERATION_ID = null;
+    function setCurrentOperationId(opId) { CURRENT_OPERATION_ID = opId; }
+    async function stopMultipleBatch() {
+        if (!CURRENT_OPERATION_ID) {
+            alert('No running operation found.');
+            return;
+        }
+        if (!confirm('Stop the running batch process?')) return;
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const resp = await fetch('{% url "admin:auto_tag_stop" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ operation_id: CURRENT_OPERATION_ID })
+            });
+            const data = await resp.json();
+            if (data.success) {
+                document.getElementById('progress-message').textContent = 'Cancellation requested...';
+            } else {
+                alert(data.error || 'Failed to request cancellation');
+            }
+        } catch (e) {
+            alert('Error: ' + e);
+        }
+    }
+    </script>
+{% endblock %}
+
+{% block content %}
+<div class="batch-tag-container">
+    <h1 style="margin-bottom: 30px; color: #495057;">Batch Annotation Management</h1>
+    <div style="text-align: right; margin-bottom: 20px; color: #6c757d; font-size: 14px;">
+        <strong>Current Date:</strong> {{ current_date|date:"F j, Y" }} | <strong>Time:</strong> {{ current_date|date:"g:i A" }}
+    </div>
+
+    <!-- Collapsible Batch Remove Section -->
+    <div class="section batch-remove-section" style="margin-bottom: 20px;">
+        <div class="collapsible-header" onclick="toggleBatchRemoveSection()" style="cursor: pointer; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="margin: 0; color: #dc3545;">🗑️ Batch Remove Annotations</h2>
+            <span id="batch-remove-toggle" style="font-size: 18px; transition: transform 0.3s;">▼</span>
+        </div>
+        <div id="batch-remove-content" class="collapsible-content" style="display: none; padding: 20px; border: 1px solid #dee2e6; border-top: none; border-radius: 0 0 8px 8px;">
+            <form id="batch-remove-form" onsubmit="submitBatchRemove(event)">
+                {% csrf_token %}
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label for="remove-tag-select" style="display: block; margin-bottom: 5px; font-weight: bold; color: #495057;">Select Tag to Remove:</label>
+                    <select id="remove-tag-select" name="remove_tag" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px;">
+                        <option value="">-- Select a tag --</option>
+                        {% for tag in available_tags %}
+                        <option value="{{ tag.id }}" data-tag-name="{{ tag.name }}" data-tag-rgb="{{ tag.rgb }}">{{ tag.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="help-text" style="font-size: 12px; color: #6c757d; margin-top: 5px;">Select a tag to remove its annotations. If no snippets are specified, the tag will be removed from all snippets.</div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label for="remove-snippets" style="display: block; margin-bottom: 5px; font-weight: bold; color: #495057;">Text Snippets to Remove From (optional, one per line):</label>
+                    <textarea id="remove-snippets" name="remove_snippets" class="form-control snippet-input" style="width: 100%; resize: none; overflow: hidden; min-height: 60px; max-height: 300px; padding: 8px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px;" placeholder="Leave empty to remove tag from all snippets&#10;Or enter specific snippets to remove tags from"></textarea>
+                    <div class="help-text" style="font-size: 12px; color: #6c757d; margin-top: 5px;">Leave empty to remove the selected tag from all snippets, or specify particular snippets.</div>
+                </div>
+
+                <div class="form-group">
+                    <button type="button" class="btn btn-warning" onclick="previewBatchRemove()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; background: #ffc107; color: black; margin-right: 5px;">Preview</button>
+                    <button type="submit" class="btn btn-danger" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; background: #dc3545; color: white;">Remove Tags</button>
+                </div>
+            </form>
+
+            <div id="batch-remove-preview-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Preview Batch Remove</h2>
+                        <span class="close" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;" onclick="document.getElementById('batch-remove-preview-modal').style.display='none'">&times;</span>
+                    </div>
+                    <div id="batch-remove-preview-content"></div>
+                    <div style="margin-top: 20px; text-align: right;">
+                        <button id="cancel-execute" class="btn btn-primary" onclick="document.getElementById('batch-remove-preview-modal').style.display='none'" style="padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; background: #007bff; color: white;">Close</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="batch-remove-progress-section" class="progress-section" style="background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 15px; margin-top: 15px; display: none;">
+                <div class="progress-row" style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+                    <div class="progress-bar" style="height: 20px; background: #e9ecef; border-radius: 10px; overflow: hidden; border: 1px solid #ced4da; flex: 1;"><div id="batch-remove-progress-fill" class="progress-fill" style="height: 100%; background: linear-gradient(90deg, #dc3545, #c82333); transition: width 0.3s ease; border-radius: 10px; width: 0%;"></div></div>
+                    <div id="batch-remove-progress-text" style="font-size: 14px; font-weight: bold;">0%</div>
+                </div>
+                <div id="batch-remove-progress-message" class="help-text" style="margin-top: 8px; font-size: 12px; color: #6c757d;">Starting operation...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sections Grid for horizontal layout -->
+    <div class="sections-grid">
+        
+        
+        <!-- Batch Add Annotations Section -->
+        <div class="section multiple-batch">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0;">Batch Add Annotations</h2>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a href="{% url 'admin:core_batchtaglog_changelist' %}" class="btn btn-info" target="_blank">
+                        Individual Log
+                    </a>
+                    <a href="{% url 'admin:core_batchtaglog_changelist' %}" class="btn btn-warning" target="_blank">
+                        Batch Log
+                    </a>
+                </div>
+            </div>
+            <div class="form-group">
+                <p>Execute multiple batch-tag-actions in a single operation. Define multiple sets of (tags + snippets + filters) and execute them all at once.</p>
+                
+                <!-- Hidden tag hierarchy data -->
+                <script>
+                    // Tag hierarchy data for batch tag interface
+                    window.batchTagHierarchy = {{ tag_hierarchy_json|safe }};
+                </script>
+                
+                <div id="batch-actions-container">
+                    <!-- Dynamic batch actions will be added here -->
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <div style="margin-bottom: 10px;">
+                        <label style="display: inline-flex; align-items: center; cursor: pointer;">
+                            <input type="checkbox" id="preview-before-execute" style="margin-right: 8px;">
+                            <span>Preview changes before execution</span>
+                        </label>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="addBatchAction()">Add Batch Action</button>
+                    <button type="button" class="btn btn-success" onclick="executeMultipleBatch()" style="margin-left: 10px;">Execute All Batch Actions</button>
+                    <button type="button" class="btn btn-danger" onclick="stopMultipleBatch()" style="margin-left: 10px;">Stop Process</button>
+                </div>
+                
+                <div class="help-text" style="margin-top: 10px;">
+                    <strong>Example:</strong> Add tag "Physis" to 14 snippets in filters Pl. Arist. Aeschin. etc., AND add tag "Daimonion" to 36 snippets in the same filters.
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Progress Section -->
+    <div id="progress-section" class="progress-section" style="display: none;">
+        <div class="progress-title">Processing Batch Operations</div>
+        <div class="progress-container">
+            <div class="progress-bar">
+                <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div id="progress-text" class="progress-text">0%</div>
+        </div>
+        <div id="progress-message" class="progress-message">Starting operation...</div>
+    </div>
+    
+    <!-- Preview Section -->
+    <div id="preview-section" class="preview-section" style="display: none;">
+        <div class="preview-title">Preview Results</div>
+        <div id="preview-content"></div>
+    </div>
+    
+    <!-- Create New Tag Modal -->
+    <div id="create-tag-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Create New Tag</h2>
+                <span class="close" onclick="closeCreateTagModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="new-tag-name">Tag Name:</label>
+                <input type="text" id="new-tag-name" class="form-control" placeholder="Enter tag name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="new-tag-rgb">Tag Color:</label>
+                <input type="color" id="new-tag-rgb" class="form-control" value="#666666" style="width: 100px; height: 40px;">
+            </div>
+            
+            <div class="form-group">
+                <label for="new-tag-fileable-under">Fileable Under:</label>
+                <input type="text" id="new-tag-fileable-under" class="form-control" placeholder="Enter fileable-under value (optional)">
+                <div class="help-text">Optional field for organizing tags hierarchically.</div>
+            </div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" onclick="closeCreateTagModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="createNewTag()">Create Tag</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tokenize Modal -->
+    <div id="tokenize-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Tokenize Greek Forms</h2>
+                <span class="close" onclick="closeTokenizeModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="lemma-input">Enter Lemma:</label>
+                <input type="text" id="lemma-input" class="form-control" placeholder="Enter Greek lemma (e.g., λόγος)" required>
+                <div class="help-text">Enter a Greek lemma to fetch all its attested forms from the uniqueTokens database.</div>
+            </div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" onclick="closeTokenizeModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="tokenizeLemma()">Tokenize Greek</button>
+            </div>
+        </div>
+    </div>
+    
+
+
+    <!-- Results Section -->
+    {% if messages %}
+    <div class="results-section">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+</div>
+
+<script>
+// Tag selection functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Guard: primary tag selector may not exist on this page layout.
+    const primaryTagSelector = document.querySelector('.tag-selector');
+    if (primaryTagSelector) {
+        const tagSelector = primaryTagSelector;
+        const selectedTagsInput = document.getElementById('selected-tags');
+        const selectedTags = new Set();
+        const searchInput = document.getElementById('tag-search-input');
+        
+        // Store all original tag options for filtering
+        // Build an in-memory list from the hidden template, so each batch clones fresh nodes
+        const templateContainer = document.getElementById('all-tags-template');
+        const allTagOptions = templateContainer ? Array.from(templateContainer.querySelectorAll('.tag-option')) : [];
+        
+        // Function to render tag options with filtering
+        function renderTagOptions(tags) {
+            tagSelector.innerHTML = '';
+            
+            if (tags.length === 0) {
+                tagSelector.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">No tags found</div>';
+                return;
+            }
+            
+            tags.forEach(option => {
+                const tagOption = option.cloneNode(true);
+                
+                // Check if this tag is selected
+                const tagId = tagOption.dataset.tagCode;
+                if (selectedTags.has(tagId)) {
+                    tagOption.classList.add('selected');
+                }
+                
+                // Add click event listener
+                tagOption.addEventListener('click', function() {
+                    const tagId = this.dataset.tagCode;
+                    const tagName = this.dataset.tagName;
+                    const tagRgb = this.dataset.tagRgb;
+                    
+                    if (selectedTags.has(tagId)) {
+                        selectedTags.delete(tagId);
+                        this.classList.remove('selected');
+                    } else {
+                        selectedTags.add(tagId);
+                        this.classList.add('selected');
+                    }
+                    
+                    // Update hidden input
+                    if (selectedTagsInput) {
+                        selectedTagsInput.value = Array.from(selectedTags).join(',');
+                    }
+                });
+                
+                tagSelector.appendChild(tagOption);
+            });
+        }
+        
+        // Add search functionality
+        if (searchInput) {
+            let searchTimeout;
+            searchInput.addEventListener('input', function() {
+                clearTimeout(searchTimeout);
+                const searchTerm = this.value.toLowerCase().trim();
+                
+                searchTimeout = setTimeout(() => {
+                    if (searchTerm === '') {
+                        renderTagOptions(allTagOptions);
+                    } else {
+                        const filteredTags = allTagOptions.filter(tag => 
+                            tag.dataset.tagName.toLowerCase().includes(searchTerm) ||
+                            tag.dataset.tagCode.toLowerCase().includes(searchTerm)
+                        );
+                        renderTagOptions(filteredTags);
+                    }
+                }, 300);
+            });
+        }
+        
+        // Initialize with all tags
+        renderTagOptions(allTagOptions);
+    }
+    
+    // Progress tracking functionality
+    let currentOperationId = null;
+    let progressInterval = null;
+    let progressTimeout = null;
+    let progressEventSource = null; // Singleton EventSource
+    
+    function startProgressTracking(operationId) {
+        currentOperationId = operationId;
+        try { setCurrentOperationId && setCurrentOperationId(operationId); } catch (e) {}
+        const progressSection = document.getElementById('progress-section');
+        const previewSection = document.getElementById('preview-section');
+        
+        // Show progress section, hide preview
+        progressSection.style.display = 'block';
+        previewSection.style.display = 'none';
+        
+        // Ensure only one EventSource exists
+        if (progressEventSource) {
+            try { progressEventSource.close(); } catch (e) {}
+            progressEventSource = null;
+        }
+
+        // Clear any previous poller
+        if (progressInterval) {
+            clearInterval(progressInterval);
+            progressInterval = null;
+        }
+
+        // Fallback timeout to auto-stop after 30 minutes
+        if (progressTimeout) { clearTimeout(progressTimeout); }
+        progressTimeout = setTimeout(() => {
+            console.warn('Progress tracking timeout reached, closing SSE');
+            stopProgressTracking();
+        }, 1800000);
+
+        // Start a lightweight polling fallback alongside SSE (every 10s)
+        function startPolling() {
+            if (progressInterval) return;
+            progressInterval = setInterval(() => {
+                fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            updateProgressDisplay(data.progress);
+                            if (data.progress.status === 'completed' || data.progress.status === 'error') {
+                                stopProgressTracking();
+                                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
+                            }
+                        } else {
+                            // Operation not found or failed, stop tracking
+                            console.warn('Operation not found or failed, stopping progress tracking');
+                            stopProgressTracking();
+                            localStorage.removeItem('lastBatchOperationId');
+                        }
+                    })
+                    .catch(() => {
+                        // Network error, stop tracking after a few failures
+                        console.warn('Network error during progress polling, stopping tracking');
+                        stopProgressTracking();
+                        localStorage.removeItem('lastBatchOperationId');
+                    });
+            }, 10000);
+        }
+
+        // Use AJAX polling for progress updates (more reliable with authentication)
+        if (false && typeof EventSource !== 'undefined') {
+            const streamUrl = `{% url "admin:auto_tag_progress_stream" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId);
+            progressEventSource = new EventSource(streamUrl);
+
+            // Handle connection established
+            progressEventSource.addEventListener('connected', function(evt) {
+                console.log('SSE connection established for operation:', operationId);
+            });
+
+            // Handle progress updates
+            progressEventSource.addEventListener('progress', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {
+                    console.warn('Invalid SSE progress payload', e);
+                }
+            });
+
+            // Handle completion events
+            progressEventSource.addEventListener('completed', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                stopProgressTracking();
+                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
+            });
+
+            progressEventSource.addEventListener('error', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                stopProgressTracking();
+                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
+            });
+
+            progressEventSource.addEventListener('cancelled', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                stopProgressTracking();
+                setTimeout(() => { progressSection.style.display = 'none'; }, 2000);
+            });
+
+            // Handle heartbeat to keep connection alive
+            progressEventSource.addEventListener('heartbeat', function(evt) {
+                // Connection is alive, no action needed
+            });
+
+            // Handle timeout - reconnect
+            progressEventSource.addEventListener('timeout', function(evt) {
+                console.warn('SSE timeout, reconnecting...');
+                progressEventSource.close();
+                setTimeout(() => {
+                    startProgressTracking(operationId);
+                }, 2000);
+            });
+
+            // Handle connection errors - fallback to polling
+            progressEventSource.onerror = function(event) {
+                console.warn('SSE connection error, falling back to polling');
+                progressEventSource.close();
+                startPolling();
+            };
+
+            // Immediately fetch current progress once to avoid sitting at 0% until first SSE
+            fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                .then(r => r.json())
+                .then(d => { if (d.success && d.progress) updateProgressDisplay(d.progress); })
+                .catch(() => {});
+        } else {
+            // No SSE support: use polling only
+            startPolling();
+        }
+    }
+    
+    // On page load, resume tracking if a batch is running
+    fetch('{% url "admin:auto_tag_progress" "current" %}')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success && data.progress && data.operation_id && data.progress.status && data.progress.status !== 'not_started' && data.progress.status !== 'completed') {
+                startProgressTracking(data.operation_id);
+                updateProgressDisplay(data.progress);
+            } else {
+                // No current operation, clear any stored operation ID
+                localStorage.removeItem('lastBatchOperationId');
+            }
+        })
+        .catch(() => {
+            // On error, clear any stored operation ID
+            localStorage.removeItem('lastBatchOperationId');
+        });
+    
+    function updateProgressDisplay(progress) {
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const progressMessage = document.getElementById('progress-message');
+        
+        if (progressFill && progressText && progressMessage) {
+            progressFill.style.width = progress.percentage + '%';
+            progressText.textContent = progress.percentage + '%';
+            progressMessage.textContent = progress.message || 'Processing...';
+        }
+    }
+    
+    function stopProgressTracking() {
+        if (progressInterval) {
+            clearInterval(progressInterval);
+            progressInterval = null;
+        }
+        if (progressEventSource) {
+            try { progressEventSource.close(); } catch (e) {}
+            progressEventSource = null;
+        }
+        if (progressTimeout) {
+            clearTimeout(progressTimeout);
+            progressTimeout = null;
+        }
+        currentOperationId = null;
+        // Hide progress section when stopping
+        const progressSection = document.getElementById('progress-section');
+        if (progressSection) {
+            progressSection.style.display = 'none';
+        }
+    }
+    
+    // Text filter management (language-only)
+    let selectedTextFilters = new Set();
+    
+    window.loadAvailableTextFilters = function() {
+        // Fetch available languages for filtering
+        fetch('{% url "admin:auto_tag_text_filters" %}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showLanguageFilterModal(data.languages || {});
+                } else {
+                    alert('Error loading text filters: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading text filters');
+            });
+    };
+    
+    function showLanguageFilterModal(languages) {
+        const itemsHtml = Object.keys(languages).map(lang => {
+            const active = selectedTextFilters.has(lang);
+            return `
+                <button class="texts-filter-btn" data-filter="${lang}"
+                        style="display: block; width: 100%; padding: 6px 12px; margin: 2px 0; border: 1px solid #ddd; border-radius: 4px; background: ${active ? '#d4edda' : 'white'}; cursor: pointer; text-align: left;">
+                    ${lang} <span style="color:#666;">(${languages[lang]})</span>
+                </button>
+            `;
+        }).join('');
+        
+        const modalHtml = `
+            <div id="text-filter-modal" class="modal" style="display: block; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 400px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Select Languages</h2>
+                        <span class="close" onclick="closeTextFilterModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    <div class="texts-filter-hierarchy">
+                        ${itemsHtml || '<div style="color:#666;">No languages found.</div>'}
+                    </div>
+                    <div style="margin-top: 20px; text-align: right;">
+                        <button onclick="closeTextFilterModal()" class="btn btn-secondary" style="margin-right: 10px;">Cancel</button>
+                        <button onclick="selectAllTextFilters()" class="btn btn-info" style="margin-right: 10px;">Select All</button>
+                        <button onclick="applyTextFilters()" class="btn btn-primary">Apply</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        document.querySelectorAll('.texts-filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const filterValue = this.getAttribute('data-filter');
+                if (selectedTextFilters.has(filterValue)) {
+                    selectedTextFilters.delete(filterValue);
+                    this.style.background = 'white';
+                } else {
+                    selectedTextFilters.add(filterValue);
+                    this.style.background = '#d4edda';
+                }
+            });
+        });
+    }
+    
+    window.toggleTextFilter = function(filter) {
+        if (selectedTextFilters.has(filter)) {
+            selectedTextFilters.delete(filter);
+        } else {
+            selectedTextFilters.add(filter);
+        }
+        
+        // Update visual state
+        const option = event.currentTarget;
+        const checkbox = option.querySelector('input[type="checkbox"]');
+        checkbox.checked = selectedTextFilters.has(filter);
+        option.style.background = selectedTextFilters.has(filter) ? '#d4edda' : 'white';
+    };
+    
+    window.selectAllTextFilters = function() {
+        // Select all available text filter buttons
+        document.querySelectorAll('.texts-filter-btn').forEach(btn => {
+            const filterValue = btn.getAttribute('data-filter');
+            selectedTextFilters.add(filterValue);
+            btn.style.background = '#d4edda';
+        });
+    };
+    
+    window.applyTextFilters = function() {
+        updateSelectedTextFiltersDisplay();
+        closeTextFilterModal();
+    };
+    
+    window.closeTextFilterModal = function() {
+        const modal = document.getElementById('text-filter-modal');
+        if (modal) {
+            modal.remove();
+        }
+    };
+    
+    function updateSelectedTextFiltersDisplay() {
+        const container = document.getElementById('selected-text-filters');
+        const hiddenInput = document.getElementById('selected-text-filters-data');
+        
+        if (selectedTextFilters.size === 0) {
+            container.innerHTML = '<div class="help-text">No text filters selected. Use the input above to search and select PS name filters.</div>';
+            hiddenInput.value = '';
+        } else {
+            const filterItems = Array.from(selectedTextFilters).map(filter => `
+                <span class="text-filter-item">
+                    ${filter}
+                    <span class="remove-btn" onclick="removeTextFilter('${filter}')">×</span>
+                </span>
+            `).join('');
+            
+            container.innerHTML = filterItems;
+            hiddenInput.value = JSON.stringify(Array.from(selectedTextFilters));
+        }
+    }
+    
+    window.removeTextFilter = function(filter) {
+        selectedTextFilters.delete(filter);
+        updateSelectedTextFiltersDisplay();
+    };
+    
+    // Preview functionality
+    window.previewBatchTag = function() {
+        const selectedTags = document.getElementById('selected-tags').value;
+        const snippets = document.getElementById('snippets').value;
+        const caseSensitive = document.getElementById('case-sensitive').value === 'true';
+        
+        if (!selectedTags) {
+            alert('Please select at least one tag.');
+            return;
+        }
+        
+        if (!snippets.trim()) {
+            alert('Please enter some text snippets.');
+            return;
+        }
+        
+        if (selectedTextFilters.size === 0) {
+            alert('Please select at least one PS text filter.');
+            return;
+        }
+        
+        // Get snippet language mode
+        const snippetLangMode = document.getElementById('snippet-lang-mode')?.value || 'auto';
+
+        // Both snippets and text filters are required
+        const filterData = {
+            type: 'both',
+            snippets: snippets.split('\n').filter(s => s.trim()),
+            text_filters: Array.from(selectedTextFilters),
+            accent_sensitive: true,
+            snippet_lang_mode: snippetLangMode
+        };
+        
+        // Show loading state
+        const previewSection = document.getElementById('preview-section');
+        const previewContent = document.getElementById('preview-content');
+        previewContent.innerHTML = '<div style="text-align: center; padding: 20px;">Loading preview...</div>';
+        previewSection.style.display = 'block';
+        
+        // Get selected tags info
+        const tagIds = selectedTags.split(',');
+        
+        // Send request to backend
+        fetch('{% url "admin:auto_tag_preview" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                selected_tags: tagIds,
+                filter_data: filterData,
+                case_sensitive: caseSensitive
+            })
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Use the rendered HTML from the server
+                previewContent.innerHTML = data.preview_html;
+            } else {
+                previewContent.innerHTML = `<div style="color: red; padding: 20px;">Error: ${data.error}</div>`;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            previewContent.innerHTML = `<div style="color: red; padding: 20px;">Error loading preview: ${error.message}</div>`;
+        });
+    };
+    
+    // Get CSRF token function
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    function getCSRFToken() {
+        return getCookie('csrftoken');
+    }
+    
+    window.previewBatchRemove = function() {
+        try {
+        
+            
+            const removeTag = document.getElementById('remove-tag-select').value;
+            const removeSnippets = document.getElementById('remove-snippets').value;
+            
+
+            
+            if (!removeTag) {
+                alert('Please select a tag to remove.');
+                return;
+            }
+            
+            // Show loading state
+            const previewSection = document.getElementById('preview-section');
+            const previewContent = document.getElementById('preview-content');
+            
+            if (!previewSection || !previewContent) {
+                console.error('Preview elements not found');
+                alert('Preview elements not found. Please refresh the page.');
+                return;
+            }
+            
+            previewContent.innerHTML = '<div style="text-align: center; padding: 20px;">Loading preview...</div>';
+            previewSection.style.display = 'block';
+            
+            const snippetList = removeSnippets.split('\n').filter(s => s.trim());
+            
+            // Get CSRF token
+            const csrfToken = getCSRFToken();
+
+            
+            if (!csrfToken) {
+                console.error('No CSRF token found');
+                previewContent.innerHTML = '<div style="color: red; padding: 20px;">Error: No CSRF token found. Please refresh the page.</div>';
+                return;
+            }
+            
+            // Send request to backend
+            fetch('{% url "admin:auto_tag_remove_preview" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    remove_tag: removeTag,
+                    remove_snippets: snippetList
+                })
+            })
+            .then(response => {
+    
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    return response.json();
+                } else {
+                    // If not JSON, it's probably a redirect to login page
+                    throw new Error('Authentication required. Please log in and try again.');
+                }
+            })
+            .then(data => {
+    
+                if (data.success) {
+                    // Use the rendered HTML from the server
+                    previewContent.innerHTML = data.preview_html;
+                } else {
+                    previewContent.innerHTML = `<div style="color: red; padding: 20px;">Error: ${data.error}</div>`;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                previewContent.innerHTML = '<div style="color: red; padding: 20px;">Error loading preview. Please try again.</div>';
+            });
+        } catch (error) {
+            console.error('Error in previewBatchRemove:', error);
+            alert('Error in preview function: ' + error.message);
+        }
+    };
+    
+    // Test function to verify JavaScript is working
+    window.testFunction = function() {
+    
+        alert('JavaScript is working!');
+    };
+    
+
+    
+    // Create New Tag functionality
+    window.openCreateTagModal = function() {
+        document.getElementById('create-tag-modal').style.display = 'block';
+    };
+    
+    window.closeCreateTagModal = function() {
+        document.getElementById('create-tag-modal').style.display = 'none';
+    };
+
+    // Tokenize functionality
+    window.openTokenizeModal = function() {
+        document.getElementById('tokenize-modal').style.display = 'block';
+    };
+    
+    window.closeTokenizeModal = function() {
+        document.getElementById('tokenize-modal').style.display = 'none';
+        document.getElementById('lemma-input').value = '';
+    };
+    
+    // Helper function to remove duplicate snippets from textarea content
+    window.removeDuplicateSnippets = function(textarea) {
+        const currentContent = textarea.value.trim();
+        if (!currentContent) return;
+        
+        // Split by newlines and filter out empty lines
+        const snippets = currentContent.split('\n')
+            .map(snippet => snippet.trim())
+            .filter(snippet => snippet.length > 0);
+        
+        // Remove duplicates (case-sensitive)
+        const uniqueSnippets = [...new Set(snippets)];
+        
+        // Update textarea with unique snippets
+        textarea.value = uniqueSnippets.join('\n');
+        
+        return uniqueSnippets.length;
+    };
+    
+    // Helper function to add new snippets to textarea with duplicate control
+    window.addSnippetsWithDuplicateControl = function(textarea, newSnippets) {
+        const currentContent = textarea.value.trim();
+        
+        // Get existing snippets
+        const existingSnippets = currentContent ? 
+            currentContent.split('\n').map(s => s.trim()).filter(s => s.length > 0) : [];
+        
+        // Combine existing and new snippets
+        const allSnippets = [...existingSnippets, ...newSnippets];
+        
+        // Remove duplicates (case-sensitive)
+        const uniqueSnippets = [...new Set(allSnippets)];
+        
+        // Sort alphabetically
+        const sortedSnippets = uniqueSnippets.sort();
+        
+        // Update textarea
+        textarea.value = sortedSnippets.join('\n');
+        
+        return {
+            total: sortedSnippets.length,
+            added: sortedSnippets.length - existingSnippets.length,
+            duplicates: newSnippets.length - (sortedSnippets.length - existingSnippets.length)
+        };
+    };
+    
+    // Helper function to clean up duplicates in any textarea (can be called manually)
+    window.cleanupDuplicateSnippets = function(textareaId) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) {
+            console.error(`Textarea with id '${textareaId}' not found`);
+            return;
+        }
+        
+        const currentContent = textarea.value.trim();
+        if (!currentContent) {
+            alert('No snippets to clean up.');
+            return;
+        }
+        
+        const originalCount = currentContent.split('\n').filter(s => s.trim().length > 0).length;
+        const uniqueCount = removeDuplicateSnippets(textarea);
+        const duplicatesRemoved = originalCount - uniqueCount;
+        
+        if (duplicatesRemoved > 0) {
+            alert(`Cleaned up ${duplicatesRemoved} duplicate snippets. ${uniqueCount} unique snippets remaining.`);
+        } else {
+            alert('No duplicates found. All snippets are already unique.');
+        }
+    };
+    
+    window.tokenizeLemma = function() {
+        const lemma = document.getElementById('lemma-input').value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a lemma.');
+            return;
+        }
+        
+        // Show loading state
+        const tokenizeButton = document.querySelector('#tokenize-modal .btn-primary');
+        const originalText = tokenizeButton.textContent;
+        tokenizeButton.textContent = 'Loading...';
+        tokenizeButton.disabled = true;
+        
+        // Get CSRF token
+        let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        }
+        if (!csrfToken) {
+            csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        }
+        
+        // Send request to backend
+        fetch('{% url "admin:auto_tag_tokenize" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                lemma: lemma
+            })
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Add tokens to snippets textarea with duplicate control
+                const snippetsTextarea = document.getElementById('snippets');
+                const result = addSnippetsWithDuplicateControl(snippetsTextarea, data.tokens);
+                
+                closeTokenizeModal();
+                
+                // Show success message with deduplication info
+                let message = `Successfully tokenized Greek lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
+                }
+                
+                if (result.duplicates > 0) {
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
+                }
+                message += `\nTotal unique snippets: ${result.total}`;
+                alert(message);
+            } else {
+                alert('Error: ' + (data.error || 'Unknown error occurred'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error fetching tokens. Please try again.');
+        })
+        .finally(() => {
+            // Restore button state
+            tokenizeButton.textContent = originalText;
+            tokenizeButton.disabled = false;
+        });
+    };
+    
+    window.createNewTag = function() {
+        const tagName = document.getElementById('new-tag-name').value.trim();
+        const tagRgb = document.getElementById('new-tag-rgb').value;
+        const fileableUnder = document.getElementById('new-tag-fileable-under').value.trim();
+        
+        if (!tagName) {
+            alert('Please enter a tag name.');
+            return;
+        }
+        
+        // Get CSRF token
+        let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+        }
+        if (!csrfToken) {
+            csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        }
+        
+        // Create the tag via AJAX
+        fetch('/admin/core/tag/create_tag/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                name: tagName,
+                rgb: tagRgb,
+                fileable_under: fileableUnder
+            })
+        })
+        .then(response => {
+            return response.json();
+        })
+        .then(data => {
+            
+            if (data.success) {
+                // Add the new tag to the allTagOptions array and re-render
+                const newTagOption = document.createElement('div');
+                newTagOption.className = 'tag-option';
+                newTagOption.setAttribute('data-tag-id', data.tag.id);
+                newTagOption.setAttribute('data-tag-name', data.tag.name);
+                newTagOption.setAttribute('data-tag-rgb', data.tag.rgb);
+                newTagOption.innerHTML = `
+                    <div class="tag-color" style="background-color: ${data.tag.rgb};"></div>
+                    <span>${data.tag.name}</span>
+                `;
+                
+                // Add to the global allTagOptions array
+                if (typeof allTagOptions !== 'undefined') {
+                    allTagOptions.push(newTagOption);
+                    
+                    // Re-render with current search term
+                    const searchInput = document.getElementById('tag-search-input');
+                    if (searchInput && searchInput.value.trim() !== '') {
+                        const searchTerm = searchInput.value.toLowerCase().trim();
+                        const filteredTags = allTagOptions.filter(tag => 
+                            tag.dataset.tagName.toLowerCase().includes(searchTerm) ||
+                            tag.dataset.tagCode.toLowerCase().includes(searchTerm)
+                        );
+                        renderTagOptions(filteredTags);
+                    } else {
+                        renderTagOptions(allTagOptions);
+                    }
+                }
+                
+                // Close modal and clear form
+                closeCreateTagModal();
+                document.getElementById('new-tag-name').value = '';
+                document.getElementById('new-tag-rgb').value = '#666666';
+                
+                alert('Tag created successfully!');
+            } else {
+
+                const errorMessage = data.error || data.message || 'Unknown error occurred';
+                alert('Error creating tag: ' + errorMessage);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error creating tag. Please try again.');
+        });
+    };
+    
+    // Function to apply selected actions (for preview template)
+    window.applySelectedActions = function() {
+        const selectedCheckboxes = document.querySelectorAll('.action-checkbox:checked');
+        const selectedActions = [];
+        
+        // Get global Morpheus data if available
+        const globalMorpheusData = window.morpheusTokenize ? {
+            disambiguation: window.morpheusTokenize.disambiguationData,
+            analysis: window.morpheusTokenize.analysisData
+        } : null;
+        
+        selectedCheckboxes.forEach(checkbox => {
+            const action = {
+                ps_id: checkbox.dataset.psId,
+                snippet: checkbox.dataset.snippet,
+                action: checkbox.dataset.action,
+                new_hyperlink: checkbox.dataset.newHyperlink
+            };
+            
+            // Add Morpheus data if available
+            if (globalMorpheusData && Object.keys(globalMorpheusData.disambiguation).length > 0) {
+                action.morpheus_data = globalMorpheusData;
+            }
+            
+            if (checkbox.dataset.existingHyperlink) {
+                action.existing_hyperlink = checkbox.dataset.existingHyperlink;
+            }
+            
+            // Add position information if available
+            if (checkbox.dataset.startPos) {
+                action.start_pos = parseInt(checkbox.dataset.startPos);
+            }
+            if (checkbox.dataset.endPos) {
+                action.end_pos = parseInt(checkbox.dataset.endPos);
+            }
+            
+            selectedActions.push(action);
+        });
+        
+        if (selectedActions.length === 0) {
+            alert('Please select at least one action to apply.');
+            return;
+        }
+        
+        // Determine if this is a remove operation by checking if any checkbox has remove-related data
+        const isRemoveOperation = selectedCheckboxes.length > 0 && 
+            (selectedCheckboxes[0].dataset.action === 'remove' || selectedCheckboxes[0].dataset.action === 'update');
+        
+        // Get batch-level information from the form
+        const selectedTags = document.getElementById('selected-tags').value;
+        const snippets = document.getElementById('snippets').value;
+        
+        // Build batch-level filter data
+        const filterData = {
+            type: 'both',
+            snippets: snippets.split('\n').filter(s => s.trim()),
+            text_filters: Array.from(selectedTextFilters),
+            accent_sensitive: true
+        };
+        
+        // Send selected actions to server with batch-level information
+        const url = isRemoveOperation ? '{% url "admin:auto_tag_remove" %}' : '{% url "admin:auto_tag_add" %}';
+        const requestData = {
+            selected_actions: selectedActions,
+            filter_data: filterData,
+            selected_tags: selectedTags.split(',').filter(t => t.trim())
+        };
+        
+        // Show progress indicator immediately
+        const progressSection = document.getElementById('progress-section');
+        const previewSection = document.getElementById('preview-section');
+        if (progressSection && previewSection) {
+            progressSection.style.display = 'block';
+            previewSection.style.display = 'none';
+            
+            // Update progress display to show processing
+            const progressFill = document.getElementById('progress-fill');
+            const progressText = document.getElementById('progress-text');
+            const progressMessage = document.getElementById('progress-message');
+            
+            if (progressFill && progressText && progressMessage) {
+                progressFill.style.width = '0%';
+                progressText.textContent = '0%';
+                progressMessage.textContent = 'Processing batch tag operation...';
+                // Removed fake progress animation; rely on SSE updates only
+            }
+        }
+        
+        // Get CSRF token robustly
+        let csrfToken = null;
+        try {
+            if (typeof getCSRFToken === 'function') {
+                csrfToken = getCSRFToken();
+            }
+        } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+        if (!csrfToken) {
+            if (progressSection) {
+                progressSection.style.display = 'none';
+            }
+            alert('Unable to find CSRF token. Please refresh the page and try again.');
+            return;
+        }
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(requestData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Clear progress animation
+            if (window.batchProgressInterval) {
+                clearInterval(window.batchProgressInterval);
+                window.batchProgressInterval = null;
+            }
+            
+            if (data.success) {
+                // Show completion progress
+                const progressFill = document.getElementById('progress-fill');
+                const progressText = document.getElementById('progress-text');
+                const progressMessage = document.getElementById('progress-message');
+                
+                if (progressFill && progressText && progressMessage) {
+                    progressFill.style.width = '100%';
+                    progressText.textContent = '100%';
+                    progressMessage.textContent = 'Operation completed successfully!';
+                }
+                
+                // Wait a moment to show completion, then show success
+                setTimeout(() => {
+                    if (progressSection) {
+                        progressSection.style.display = 'none';
+                    }
+                    alert(`Success: ${data.message}`);
+                    closePreview();
+                    // Wait longer for all pending requests to complete, then refresh
+                    setTimeout(() => {
+                        // Only refresh if no multiple-batch operation is running
+                        if (!window.isMultipleBatchOperationRunning) {
+                            // Force a clean page refresh by navigating to the same URL
+                            window.location.replace(window.location.href);
+                        } else {
+                            console.log('Skipping page refresh - multiple-batch operation is running');
+                        }
+                    }, 500);
+                }, 1500); // Wait 1.5 seconds to show completion
+            } else {
+                if (progressSection) {
+                    progressSection.style.display = 'none';
+                }
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            // Clear progress animation on error
+            if (window.batchProgressInterval) {
+                clearInterval(window.batchProgressInterval);
+                window.batchProgressInterval = null;
+            }
+            if (progressSection) {
+                progressSection.style.display = 'none';
+            }
+            console.error('Error:', error);
+            alert('Error applying changes. Please try again.');
+        });
+    };
+    
+    // Function to toggle all action checkboxes (for preview template)
+    window.toggleAllActions = function(checked) {
+        const checkboxes = document.querySelectorAll('.action-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = checked;
+        });
+    };
+    
+    // Function to close preview (for preview template)
+    window.closePreview = function() {
+        const previewSection = document.getElementById('preview-section');
+        if (previewSection) {
+            previewSection.style.display = 'none';
+        }
+    };
+    
+    // Undo operations functionality
+    window.showUndoOperations = function() {
+        // Fetch recent undoable operations
+        fetch('{% url "admin:auto_tag_undo_list" %}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showUndoModal(data.operations);
+                } else {
+                    alert('Error loading undo operations: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading undo operations');
+            });
+    };
+    
+    window.undoOperation = function(undoLogId) {
+        if (!confirm('Are you sure you want to undo this operation? This will create a new undo log entry that can be reversed.')) {
+            return;
+        }
+        
+        fetch('{% url "admin:auto_tag_undo" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                undo_log_id: undoLogId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Stop progress tracking before reloading
+                stopProgressTracking();
+                alert('Operation undone successfully: ' + data.message);
+                // Wait longer for all pending requests to complete, then refresh
+                setTimeout(() => {
+                    // Only refresh if no multiple-batch operation is running
+                    if (!window.isMultipleBatchOperationRunning) {
+                        // Force a clean page refresh by navigating to the same URL
+                        window.location.replace(window.location.href);
+                    } else {
+                        console.log('Skipping page refresh - multiple-batch operation is running');
+                    }
+                }, 500);
+            } else {
+                alert('Error undoing operation: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error undoing operation');
+        });
+    };
+    
+    function showUndoModal(operations) {
+        // Create modal HTML
+        const modalHtml = `
+            <div id="undo-modal" class="modal" style="display: block; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Undo Operations</h2>
+                        <span class="close" onclick="closeUndoModal()" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    <div class="undo-operations-list">
+                        ${operations.length === 0 ? 
+                            '<p>No undoable operations found.</p>' :
+                            operations.map(op => `
+                                <div class="undo-operation-item" style="border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 4px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div>
+                                            <strong>${op.operation_type}</strong> - ${op.timestamp}<br>
+                                            <small>User: ${op.user || 'Unknown'}</small>
+                                        </div>
+                                        <button onclick="undoOperation(${op.id})" class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;">
+                                            Undo
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')
+                        }
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Add modal to page
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+    
+    window.closeUndoModal = function() {
+        const modal = document.getElementById('undo-modal');
+        if (modal) {
+            modal.remove();
+        }
+    };
+    
+    // Multiple-Batch Operations functionality
+    let batchActionCounter = 0;
+    
+    // Debug function to check current batch state
+    window.debugBatchState = function() {
+        console.log('=== Batch State Debug ===');
+        const actionElements = document.querySelectorAll('.batch-action-item');
+        console.log('Total batch actions:', actionElements.length);
+        
+        actionElements.forEach((element, index) => {
+            const actionId = element.id.split('-')[2];
+            const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+            const snippetsInput = document.getElementById(`snippets-${actionId}`);
+            const filtersInput = document.getElementById(`selected-text-filters-data-${actionId}`);
+            
+            console.log(`Batch Action ${index + 1} (ID: ${actionId}):`, {
+                selectedTags: selectedTagsInput ? selectedTagsInput.value : 'MISSING',
+                snippets: snippetsInput ? snippetsInput.value.substring(0, 50) + '...' : 'MISSING',
+                textFilters: filtersInput ? filtersInput.value : 'MISSING',
+                globalSelectedTags: window.batchSelectedTags && window.batchSelectedTags[actionId] ? Array.from(window.batchSelectedTags[actionId]) : 'NOT SET'
+            });
+        });
+        console.log('=== End Debug ===');
+    };
+    
+    // Function to sync hidden input with global state
+    window.syncBatchTags = function(actionId) {
+        if (!window.batchSelectedTags || !window.batchSelectedTags[actionId]) {
+            return;
+        }
+        
+        // Clean up any empty strings from the global state
+        const cleanedTags = Array.from(window.batchSelectedTags[actionId]).filter(tag => tag && tag.trim() !== '');
+        window.batchSelectedTags[actionId] = new Set(cleanedTags);
+        
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+        if (selectedTagsInput) {
+            const tagArray = Array.from(window.batchSelectedTags[actionId]);
+            selectedTagsInput.value = tagArray.join(',');
+            console.log(`Synced tags for batch ${actionId}:`, selectedTagsInput.value);
+        }
+    };
+    
+    // Function to clear and reset batch state
+    window.clearBatchState = function(actionId) {
+        if (window.batchSelectedTags && window.batchSelectedTags[actionId]) {
+            window.batchSelectedTags[actionId].clear();
+        }
+        
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+        if (selectedTagsInput) {
+            selectedTagsInput.value = '';
+        }
+        
+        // Clear visual selections
+        const tagSelector = document.getElementById(`tag-selector-${actionId}`);
+        if (tagSelector) {
+            const tagHierarchyItems = tagSelector.querySelectorAll('.tag-hierarchy-item');
+            tagHierarchyItems.forEach(item => {
+                item.querySelector('.tag-hierarchy-toggle').classList.remove('selected');
+                item.querySelector('.tag-hierarchy-toggle').classList.add('unselected');
+            });
+        }
+        
+        console.log(`Cleared batch state for action ${actionId}`);
+    };
+    
+    // Test function to manually set tags for debugging
+    window.testSetTags = function(actionId, tagCodes) {
+        if (!window.batchSelectedTags) {
+            window.batchSelectedTags = {};
+        }
+        if (!window.batchSelectedTags[actionId]) {
+            window.batchSelectedTags[actionId] = new Set();
+        }
+        
+        // Clear existing selections
+        window.batchSelectedTags[actionId].clear();
+        
+        // Add new tags
+        tagCodes.forEach(code => {
+            window.batchSelectedTags[actionId].add(code);
+        });
+        
+        // Update the hidden input
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+        if (selectedTagsInput) {
+            selectedTagsInput.value = Array.from(window.batchSelectedTags[actionId]).join(',');
+            console.log(`Manually set tags for batch ${actionId}:`, selectedTagsInput.value);
+        }
+        
+        // Update visual state
+        const tagSelector = document.getElementById(`tag-selector-${actionId}`);
+        if (tagSelector) {
+            const tagHierarchyItems = tagSelector.querySelectorAll('.tag-hierarchy-item');
+            tagHierarchyItems.forEach(item => {
+                const tagId = item.querySelector('.tag-hierarchy-toggle').dataset.tagId;
+                const toggle = item.querySelector('.tag-hierarchy-toggle');
+                if (window.batchSelectedTags[actionId].has(tagId)) {
+                    toggle.classList.add('selected');
+                    toggle.classList.remove('unselected');
+                } else {
+                    toggle.classList.remove('selected');
+                    toggle.classList.add('unselected');
+                }
+            });
+        }
+    };
+    
+    // Debug function to check batch state
+    window.debugBatchState = function(actionId) {
+        console.log(`=== Debug Batch State for ${actionId} ===`);
+        console.log('Global batchSelectedTags:', window.batchSelectedTags);
+        console.log('Batch selected tags:', window.batchSelectedTags ? window.batchSelectedTags[actionId] : 'undefined');
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+        console.log('Hidden input value:', selectedTagsInput ? selectedTagsInput.value : 'MISSING');
+        console.log('Hidden input element:', selectedTagsInput);
+        console.log('=== End Debug ===');
+    };
+    
+    window.addBatchAction = function() {
+        batchActionCounter++;
+        const container = document.getElementById('batch-actions-container');
+        
+        const batchActionHtml = `
+            <div class="batch-action-item" id="batch-action-${batchActionCounter}">
+                <div class="batch-action-header">
+                    <div class="batch-action-title">Batch Action ${batchActionCounter}</div>
+                    <button type="button" class="batch-action-remove" onclick="removeBatchAction(${batchActionCounter})">Remove</button>
+                </div>
+                <div class="batch-action-content">
+                    <div class="batch-action-tags">
+                        <label>Select Tags:</label>
+                        <!-- Search bar -->
+                        <div style="margin-bottom: 10px;">
+                            <input type="text" id="tag-search-input-${batchActionCounter}" placeholder="Search tags..." 
+                                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px;"
+                                   onkeyup="filterTagsForBatch(${batchActionCounter})">
+                        </div>
+                        <div class="tag-selector" id="tag-selector-${batchActionCounter}" style="max-height: 300px; width: 300px;">
+                            <!-- Tags will be populated here -->
+                        </div>
+                        <input type="hidden" id="selected-tags-${batchActionCounter}" value="">
+                    </div>
+                    <div class="batch-action-snippets">
+                        <label>Snippets (one per line):</label>
+                        <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: normal; color: #495057; margin-bottom: 8px;">
+                            <input type="checkbox" id="case-sensitive-${batchActionCounter}" name="case_sensitive">
+                            <span>Exact match (case sensitive)</span>
+                        </span>
+                        <div style="margin-top: 8px;">
+                            <label for="snippet-lang-mode-${batchActionCounter}" style="margin-right: 8px;">Snippet Language:</label>
+                            <select id="snippet-lang-mode-${batchActionCounter}" name="snippet_lang_mode" style="padding: 4px 8px; border: 1px solid #ddd; border-radius: 3px;">
+                                <option value="auto">Auto-detect</option>
+                                <option value="greek">Greek</option>
+                                <option value="latin">Latin</option>
+                            </select>
+                        </div>
+                        <textarea id="snippets-${batchActionCounter}" class="form-control snippet-input" style="min-height: 100px;" placeholder="Enter snippets..."></textarea>
+                        <div style="margin-top: 10px; display: flex; gap: 10px;">
+                            <button type="button" class="btn btn-info btn-sm" onclick="openTokenizeModalForBatch(${batchActionCounter})">Tokenize (Greek)</button>
+                            <button type="button" class="btn btn-info btn-sm" onclick="openLatinTokenizeModalForBatch(${batchActionCounter})">Tokenize (Latin)</button>
+                        </div>
+                    </div>
+                    <div class="batch-action-filters">
+                        <label>PS Text Filters:</label>
+                        <div class="text-filter-container">
+                            <div class="text-filter-input-container">
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="loadTextFiltersForBatch(${batchActionCounter})">
+                                    Load PS Text Filter Buttons
+                                </button>
+                            </div>
+                            <div class="selected-text-filters" id="selected-text-filters-${batchActionCounter}">
+                                <div class="help-text">No text filters selected.</div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="selected-text-filters-data-${batchActionCounter}" value="">
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        container.insertAdjacentHTML('beforeend', batchActionHtml);
+        
+        // Initialize tag selector for this batch action
+        initializeTagSelectorForBatch(batchActionCounter);
+    };
+    
+    window.removeBatchAction = function(actionId) {
+        const element = document.getElementById(`batch-action-${actionId}`);
+        if (element) {
+            element.remove();
+        }
+    };
+    
+    // Greek accent normalization for search
+    window.normalizeGreekText = function(text) {
+        // Convert grave accents to acute accents for consistent searching
+        const graveToAcute = {
+            '\u1f70': '\u03ac',  // ὰ → ά (alpha)
+            '\u1f72': '\u03ad',  // ὲ → έ (epsilon)
+            '\u1f74': '\u03ae',  // ὴ → ή (eta)
+            '\u1f76': '\u03af',  // ὶ → ί (iota)
+            '\u1f78': '\u03cc',  // ὸ → ό (omicron)
+            '\u1f7a': '\u03cd',  // ὺ → ύ (upsilon)
+            '\u1f7c': '\u03ce',  // ὼ → ώ (omega)
+        };
+
+        let normalized = text;
+        for (const [grave, acute] of Object.entries(graveToAcute)) {
+            normalized = normalized.replace(new RegExp(grave, 'g'), acute);
+        }
+
+        return normalized.toLowerCase();
+    };
+
+    window.filterTagsForBatch = function(actionId) {
+        console.log(`🚀 filterTagsForBatch called for action ${actionId}`);
+        const searchInput = document.getElementById(`tag-search-input-${actionId}`);
+        const tagSelector = document.getElementById(`tag-selector-${actionId}`);
+
+        if (!searchInput) {
+            console.error(`❌ Search input not found for action ${actionId}`);
+            return;
+        }
+        if (!tagSelector) {
+            console.error(`❌ Tag selector not found for action ${actionId}`);
+            return;
+        }
+
+        const rawSearchTerm = searchInput.value;
+        const searchTerm = window.normalizeGreekText(rawSearchTerm);
+
+        console.log(`🔍 Searching in batch action ${actionId}: "${rawSearchTerm}" -> normalized: "${searchTerm}"`);
+
+        const tagHierarchyItems = tagSelector.querySelectorAll('.tag-hierarchy-item');
+        console.log(`Found ${tagHierarchyItems.length} tag hierarchy items`);
+
+        // If search term is empty, show all items
+        if (!searchTerm.trim()) {
+            console.log('Empty search - showing all items');
+            tagHierarchyItems.forEach(item => {
+                item.style.display = 'block';
+            });
+            searchInput.style.backgroundColor = '#e8f5e8';
+            setTimeout(() => {
+                searchInput.style.backgroundColor = '';
+            }, 300);
+            return;
+        }
+
+        // Find all items that match the search term
+        const matchingItems = [];
+        tagHierarchyItems.forEach(item => {
+            const rawTagName = item.querySelector('.tag-name').textContent;
+            const tagName = window.normalizeGreekText(rawTagName);
+            if (tagName.includes(searchTerm)) {
+                matchingItems.push(item);
+                console.log(`✅ Match found: "${rawTagName}" -> normalized: "${tagName}"`);
+            }
+        });
+
+        console.log(`Found ${matchingItems.length} matching items`);
+
+        // Create a set of items that should be visible (matches + their parents)
+        const itemsToShow = new Set();
+
+        // For each matching item, add it and all its parents to the visible set
+        matchingItems.forEach(item => {
+            // Add the matching item itself
+            itemsToShow.add(item);
+
+            // Walk up the DOM to find all parent hierarchy items
+            let currentElement = item;
+            while (currentElement && currentElement !== tagSelector) {
+                // If this is a tag-hierarchy-item, add it to visible set
+                if (currentElement.classList.contains('tag-hierarchy-item')) {
+                    itemsToShow.add(currentElement);
+
+                    // Also expand this item if it has children
+                    const toggle = currentElement.querySelector('.tag-hierarchy-toggle');
+                    const childrenContainer = currentElement.querySelector('.tag-hierarchy-children');
+                    if (toggle && childrenContainer) {
+                        toggle.classList.add('expanded');
+                        childrenContainer.classList.add('expanded');
+                    }
+                }
+                currentElement = currentElement.parentElement;
+            }
+        });
+
+        console.log(`Will show ${itemsToShow.size} items (including parents)`);
+
+        // Apply visibility
+        let visibleCount = 0;
+        let hiddenCount = 0;
+        tagHierarchyItems.forEach(item => {
+            if (itemsToShow.has(item)) {
+                item.style.display = 'block';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+                hiddenCount++;
+            }
+        });
+
+        console.log(`✅ Search complete: ${visibleCount} visible, ${hiddenCount} hidden, total: ${tagHierarchyItems.length}`);
+
+        // Visual feedback - highlight the search input
+        searchInput.style.backgroundColor = visibleCount > 0 ? '#e8f5e8' : '#ffe8e8';
+        setTimeout(() => {
+            searchInput.style.backgroundColor = '';
+        }, 300);
+    };
+    
+    window.openTokenizeModalForBatch = function(actionId) {
+        // Create a modal for this specific batch action
+        const modalId = `tokenize-modal-batch-${actionId}`;
+        let modal = document.getElementById(modalId);
+        
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = modalId;
+            modal.className = 'modal';
+            modal.style.cssText = 'display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);';
+            
+            modal.innerHTML = `
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Tokenize Greek Forms</h2>
+                        <span class="close" onclick="closeTokenizeModalForBatch(${actionId})" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lemma-input-batch-${actionId}">Enter Lemma:</label>
+                        <input type="text" id="lemma-input-batch-${actionId}" class="form-control" placeholder="Enter Greek lemma (e.g., λόγος)" required>
+                        <div class="help-text">Enter a Greek lemma to fetch all its attested forms from the uniqueTokens database.</div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeTokenizeModalForBatch(${actionId})">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="tokenizeLemmaForBatch(${actionId})">Tokenize Greek</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+        
+        modal.style.display = 'block';
+    };
+    
+    window.closeTokenizeModalForBatch = function(actionId) {
+        const modal = document.getElementById(`tokenize-modal-batch-${actionId}`);
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    };
+    
+    window.tokenizeLemmaForBatch = function(actionId) {
+        const lemmaInput = document.getElementById(`lemma-input-batch-${actionId}`);
+        const lemma = lemmaInput.value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a lemma.');
+            return;
+        }
+        
+        // Get CSRF token robustly
+        let csrfToken = null;
+        try {
+            if (typeof getCSRFToken === 'function') {
+                csrfToken = getCSRFToken();
+            }
+        } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+        if (!csrfToken) {
+            alert('Unable to find CSRF token. Please refresh the page and try again.');
+            return;
+        }
+        
+        // Fetch tokenized forms
+        // Initialize Morpheus tokenize if not already done
+        if (!window.morpheusTokenize) {
+            window.morpheusTokenize = new MorpheusTokenize();
+        }
+        
+        // Use Morpheus tokenize for Greek
+        window.morpheusTokenize.tokenizeGreek(lemma)
+        .then(data => {
+            if (data.success && data.tokens && data.tokens.length > 0) {
+                // Add tokens to snippets textarea with duplicate control
+                const snippetsTextarea = document.getElementById(`snippets-${actionId}`);
+                const result = addSnippetsWithDuplicateControl(snippetsTextarea, data.tokens);
+                
+                closeTokenizeModalForBatch(actionId);
+                lemmaInput.value = '';
+                
+                // Show success message with deduplication info
+                let message = `Successfully tokenized Greek lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
+                }
+                
+                if (result.duplicates > 0) {
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
+                }
+                message += `\nTotal unique snippets: ${result.total}`;
+                alert(message);
+            } else {
+                alert('No tokens found for the given lemma.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error fetching tokens. Please try again.');
+        });
+    };
+    
+    // Latin tokenization functions for batch actions
+    window.openLatinTokenizeModalForBatch = function(actionId) {
+        // Create a modal for this specific batch action
+        const modalId = `latin-tokenize-modal-batch-${actionId}`;
+        let modal = document.getElementById(modalId);
+        
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = modalId;
+            modal.className = 'modal';
+            modal.style.cssText = 'display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);';
+            
+            modal.innerHTML = `
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; border-radius: 8px;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Tokenize Latin Forms</h2>
+                        <span class="close" onclick="closeLatinTokenizeModalForBatch(${actionId})" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="latin-lemma-input-batch-${actionId}">Enter Latin Lemma:</label>
+                        <input type="text" id="latin-lemma-input-batch-${actionId}" class="form-control" placeholder="Enter Latin lemma (e.g., mare)" required>
+                        <div class="help-text">Enter a Latin lemma to fetch all its attested forms using Morpheus.</div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeLatinTokenizeModalForBatch(${actionId})">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="tokenizeLatinLemmaForBatch(${actionId})">Tokenize Latin</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+        
+        modal.style.display = 'block';
+    };
+    
+    window.closeLatinTokenizeModalForBatch = function(actionId) {
+        const modal = document.getElementById(`latin-tokenize-modal-batch-${actionId}`);
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    };
+    
+    window.tokenizeLatinLemmaForBatch = function(actionId) {
+        const lemmaInput = document.getElementById(`latin-lemma-input-batch-${actionId}`);
+        const lemma = lemmaInput.value.trim();
+        
+        if (!lemma) {
+            alert('Please enter a Latin lemma.');
+            return;
+        }
+        
+        // Get CSRF token robustly
+        let csrfToken = null;
+        try {
+            if (typeof getCSRFToken === 'function') {
+                csrfToken = getCSRFToken();
+            }
+        } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+        if (!csrfToken) {
+            alert('Unable to find CSRF token. Please refresh the page and try again.');
+            return;
+        }
+        
+        // Initialize Morpheus tokenize if not already done
+        if (!window.morpheusTokenize) {
+            window.morpheusTokenize = new MorpheusTokenize();
+        }
+        
+        // Use Morpheus tokenize for Latin
+        window.morpheusTokenize.tokenizeLatin(lemma)
+        .then(data => {
+            if (data.success && data.tokens && data.tokens.length > 0) {
+                // Add tokens to snippets textarea with duplicate control
+                const snippetsTextarea = document.getElementById(`snippets-${actionId}`);
+                const result = addSnippetsWithDuplicateControl(snippetsTextarea, data.tokens);
+                
+                closeLatinTokenizeModalForBatch(actionId);
+                lemmaInput.value = '';
+                
+                // Show success message with deduplication info
+                let message = `Successfully tokenized Latin lemma "${lemma}". Added ${data.count} forms to snippets.`;
+                
+                // Add disambiguation information if present
+                if (data.disambiguation && Object.keys(data.disambiguation).length > 0) {
+                    const ambiguousCount = Object.keys(data.disambiguation).length;
+                    message += `\n\n${ambiguousCount} forms have multiple possible lemmas. These will be stored in the annotation's ambiguity field for later disambiguation.`;
+                }
+                
+                if (result.duplicates > 0) {
+                    message += `\n\n(${result.duplicates} duplicates already existed in textarea)`;
+                }
+                message += `\nTotal unique snippets: ${result.total}`;
+                alert(message);
+            } else {
+                alert('No tokens found for the given Latin lemma.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error fetching Latin tokens. Please try again.');
+        });
+    };
+    
+    // Create hierarchical tag item for batch interface
+    function createBatchTagHierarchyItem(item, actionId, parentPath = '') {
+        const div = document.createElement('div');
+        div.className = 'tag-hierarchy-item';
+
+        const toggle = document.createElement('button');
+        const selectedTags = window.batchSelectedTags && window.batchSelectedTags[actionId] ? window.batchSelectedTags[actionId] : new Set();
+        const isSelected = selectedTags.has(item.id.toString());
+        toggle.className = isSelected ? 'tag-hierarchy-toggle selected' : 'tag-hierarchy-toggle unselected';
+        toggle.setAttribute('data-tag-name', item.name);
+        toggle.setAttribute('data-tag-id', item.id);
+
+        // Create left half (tag color)
+        const leftHalf = document.createElement('div');
+        leftHalf.className = 'tag-hierarchy-left-half';
+        const rgbColor = item.rgb || '#666666';
+        leftHalf.style.backgroundColor = rgbColor;
+
+        // Create right half (dynamic state)
+        const rightHalf = document.createElement('div');
+        rightHalf.className = 'tag-hierarchy-right-half';
+
+        const toggleIcon = document.createElement('span');
+        toggleIcon.className = 'toggle-icon';
+        toggleIcon.textContent = item.children && item.children.length > 0 ? '▶' : '';
+
+        // Create middle section for tag name (clickable area)
+        const middleSection = document.createElement('div');
+        middleSection.className = 'tag-hierarchy-middle-section';
+
+        const tagName = document.createElement('span');
+        tagName.className = 'tag-name';
+        tagName.textContent = item.name;
+
+        middleSection.appendChild(tagName);
+
+        // Add click handler for middle section (tag selection)
+        middleSection.addEventListener('click', function(e) {
+            e.stopPropagation();
+            handleBatchTagSelection(actionId, item.id, item.name, item.rgb);
+        });
+
+        // Create add to favorites button
+        const addToFavoritesBtn = document.createElement('button');
+        addToFavoritesBtn.className = 'tag-hierarchy-add-favorite';
+        addToFavoritesBtn.innerHTML = '+';
+        addToFavoritesBtn.title = 'Add to favorites';
+        // Build hierarchy path
+        const currentPath = parentPath ? `${parentPath} > ${item.name}` : item.name;
+
+        addToFavoritesBtn.onclick = (e) => {
+            e.stopPropagation(); // Prevent triggering the toggle
+            console.log('Add to favorites clicked for:', item.name, item.code, currentPath);
+            // For batch interface, we might not need the full favorites functionality
+            // but we include the button for consistency
+        };
+
+        // Add click handler for toggle icon (expand/collapse)
+        if (item.children && item.children.length > 0) {
+            toggleIcon.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const childrenContainer = div.querySelector('.tag-hierarchy-children');
+                if (childrenContainer) {
+                    const isExpanded = toggle.classList.contains('expanded');
+                    if (isExpanded) {
+                        toggle.classList.remove('expanded');
+                        childrenContainer.classList.remove('expanded');
+                    } else {
+                        toggle.classList.add('expanded');
+                        childrenContainer.classList.add('expanded');
+                    }
+                }
+            });
+        }
+
+        rightHalf.appendChild(toggleIcon);
+        rightHalf.appendChild(middleSection);
+        rightHalf.appendChild(addToFavoritesBtn);
+
+        toggle.appendChild(leftHalf);
+        toggle.appendChild(rightHalf);
+
+        div.appendChild(toggle);
+
+        // Add children if they exist
+        if (item.children && item.children.length > 0) {
+            const childrenContainer = document.createElement('div');
+            childrenContainer.className = 'tag-hierarchy-children';
+
+            item.children.forEach(child => {
+                const childItem = createBatchTagHierarchyItem(child, actionId, parentPath ? `${parentPath} > ${item.name}` : item.name);
+                childrenContainer.appendChild(childItem);
+            });
+
+            div.appendChild(childrenContainer);
+        }
+
+        return div;
+    }
+
+    // Handle tag selection for batch actions
+    function handleBatchTagSelection(actionId, tagId, tagName, tagRgb) {
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+
+        // Use a global object to store selected tags for each batch action
+        if (!window.batchSelectedTags) {
+            window.batchSelectedTags = {};
+        }
+        if (!window.batchSelectedTags[actionId]) {
+            window.batchSelectedTags[actionId] = new Set();
+        }
+        const selectedTags = window.batchSelectedTags[actionId];
+
+        const tagIdStr = tagId.toString();
+
+
+        if (selectedTags.has(tagIdStr)) {
+            selectedTags.delete(tagIdStr);
+            // Update visual state of the tag
+            updateBatchTagVisualState(actionId, tagIdStr, false);
+                } else {
+            selectedTags.add(tagIdStr);
+            // Update visual state of the tag
+            updateBatchTagVisualState(actionId, tagIdStr, true);
+                }
+                
+                selectedTagsInput.value = Array.from(selectedTags).join(',');
+                
+                // Force update the global state as well
+                window.batchSelectedTags[actionId] = new Set(selectedTags);
+                
+                // Ensure the hidden input is immediately updated and trigger change event
+                selectedTagsInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Update visual state of a tag in the hierarchy
+    function updateBatchTagVisualState(actionId, tagId, isSelected) {
+        const tagSelector = document.getElementById(`tag-selector-${actionId}`);
+        if (!tagSelector) return;
+
+        const toggle = tagSelector.querySelector(`[data-tag-id="${tagId}"]`);
+        if (toggle) {
+            if (isSelected) {
+                toggle.classList.add('selected');
+                toggle.classList.remove('unselected');
+            } else {
+                toggle.classList.remove('selected');
+                toggle.classList.add('unselected');
+            }
+        }
+    }
+
+    function initializeTagSelectorForBatch(actionId) {
+        const tagSelector = document.getElementById(`tag-selector-${actionId}`);
+        const selectedTagsInput = document.getElementById(`selected-tags-${actionId}`);
+
+        // Use a global object to store selected tags for each batch action
+        if (!window.batchSelectedTags) {
+            window.batchSelectedTags = {};
+        }
+        if (!window.batchSelectedTags[actionId]) {
+            window.batchSelectedTags[actionId] = new Set();
+        }
+
+
+        // Clear existing content
+        tagSelector.innerHTML = '';
+
+        // Build hierarchical structure from window.batchTagHierarchy
+        if (window.batchTagHierarchy && window.batchTagHierarchy.success && window.batchTagHierarchy.hierarchy && window.batchTagHierarchy.hierarchy.length > 0) {
+            window.batchTagHierarchy.hierarchy.forEach(item => {
+                const hierarchyItem = createBatchTagHierarchyItem(item, actionId);
+                tagSelector.appendChild(hierarchyItem);
+            });
+        } else {
+            // Fallback: show message if no hierarchy available
+            const fallbackDiv = document.createElement('div');
+            fallbackDiv.textContent = 'No tag hierarchy available. Please check if tags exist.';
+            fallbackDiv.style.padding = '10px';
+            fallbackDiv.style.color = '#666';
+            tagSelector.appendChild(fallbackDiv);
+        }
+    }
+    
+    window.loadTextFiltersForBatch = function(actionId) {
+        fetch('{% url "admin:auto_tag_text_filters" %}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showTextFilterModalForBatch(data.languages || {}, actionId);
+                } else {
+                    alert('Error loading text filters: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error loading text filters');
+            });
+    };
+    
+    function showTextFilterModalForBatch(languages, actionId) {
+        // Build a simple language list with counts
+        const itemsHtml = Object.keys(languages).map(lang => `
+            <button class="texts-filter-btn" data-filter="${lang}"
+                    style="display: block; width: 100%; padding: 6px 12px; margin: 2px 0; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; text-align: left;">
+                ${lang} <span style="color:#666;">(${languages[lang]})</span>
+            </button>
+        `).join('');
+        
+        const modalHtml = `
+            <div id="text-filter-modal-${actionId}" class="modal" style="display: block; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+                <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 400px; border-radius: 8px; max-height: 80vh; overflow-y: auto;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2>Select Languages for Batch ${actionId}</h2>
+                        <span class="close" onclick="closeTextFilterModalForBatch(${actionId})" style="color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    </div>
+                    <div class="texts-filter-hierarchy">
+                        ${itemsHtml || '<div style="color:#666;">No languages found.</div>'}
+                    </div>
+                    <div style="margin-top: 20px; text-align: right;">
+                        <button onclick="closeTextFilterModalForBatch(${actionId})" class="btn btn-secondary" style="margin-right: 10px;">Cancel</button>
+                        <button onclick="selectAllTextFiltersForBatch(${actionId})" class="btn btn-info" style="margin-right: 10px;">Select All</button>
+                        <button onclick="applyTextFiltersForBatch(${actionId})" class="btn btn-primary">Apply</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // Toggle selection styling on click
+        document.querySelectorAll(`#text-filter-modal-${actionId} .texts-filter-btn`).forEach(btn => {
+            btn.addEventListener('click', function() {
+                if (this.style.background === 'rgb(212, 237, 218)') {
+                    this.style.background = 'white';
+                } else {
+                    this.style.background = '#d4edda';
+                }
+            });
+        });
+    }
+    
+    window.closeTextFilterModalForBatch = function(actionId) {
+        const modal = document.getElementById(`text-filter-modal-${actionId}`);
+        if (modal) {
+            modal.remove();
+        }
+    };
+    
+    window.toggleTextFilterForBatch = function(filter, actionId) {
+        // Implementation for toggling text filters for specific batch action
+        const option = event.currentTarget;
+        const checkbox = option.querySelector('input[type="checkbox"]');
+        checkbox.checked = !checkbox.checked;
+        option.style.background = checkbox.checked ? '#d4edda' : 'white';
+    };
+    
+    window.selectAllTextFiltersForBatch = function(actionId) {
+        // Select all available text filter buttons in this modal
+        document.querySelectorAll(`#text-filter-modal-${actionId} .texts-filter-btn`).forEach(btn => {
+            btn.style.background = '#d4edda';
+        });
+    };
+    
+    window.applyTextFiltersForBatch = function(actionId) {
+        const selectedButtons = document.querySelectorAll(`#text-filter-modal-${actionId} .texts-filter-btn`);
+        const selectedFilters = [];
+        
+        selectedButtons.forEach(btn => {
+            if (btn.style.background === 'rgb(212, 237, 218)') {
+                const filterValue = btn.getAttribute('data-filter');
+                selectedFilters.push(filterValue);
+            }
+        });
+        
+        // Update the display
+        const container = document.getElementById(`selected-text-filters-${actionId}`);
+        const hiddenInput = document.getElementById(`selected-text-filters-data-${actionId}`);
+        
+        if (selectedFilters.length === 0) {
+            container.innerHTML = '<div class="help-text">No text filters selected.</div>';
+            hiddenInput.value = '';
+        } else {
+            const filterItems = selectedFilters.map(filter => `
+                <span class="text-filter-item">
+                    ${filter}
+                    <span class="remove-btn" onclick="removeTextFilterForBatch('${filter}', ${actionId})">×</span>
+                </span>
+            `).join('');
+            
+            container.innerHTML = filterItems;
+            hiddenInput.value = JSON.stringify(selectedFilters);
+        }
+        
+        closeTextFilterModalForBatch(actionId);
+    };
+    
+    window.removeTextFilterForBatch = function(filter, actionId) {
+        const hiddenInput = document.getElementById(`selected-text-filters-data-${actionId}`);
+        const currentFilters = JSON.parse(hiddenInput.value || '[]');
+        const updatedFilters = currentFilters.filter(f => f !== filter);
+        
+        hiddenInput.value = JSON.stringify(updatedFilters);
+        
+        // Update display
+        const container = document.getElementById(`selected-text-filters-${actionId}`);
+        if (updatedFilters.length === 0) {
+            container.innerHTML = '<div class="help-text">No text filters selected.</div>';
+        } else {
+            const filterItems = updatedFilters.map(f => `
+                <span class="text-filter-item">
+                    ${f}
+                    <span class="remove-btn" onclick="removeTextFilterForBatch('${f}', ${actionId})">×</span>
+                </span>
+            `).join('');
+            container.innerHTML = filterItems;
+        }
+    };
+
+    window.previewMultipleBatch = function() {
+        const batchActions = [];
+        const actionElements = document.querySelectorAll('.batch-action-item');
+
+        console.log('Previewing multiple batch with', actionElements.length, 'actions');
+
+        if (actionElements.length === 0) {
+            alert('Please add at least one batch action.');
+            return;
+        }
+
+        actionElements.forEach((element, index) => {
+            const actionId = element.id.split('-')[2];
+
+            // Sync the hidden input with global state before validation
+            syncBatchTags(actionId);
+
+            // Prefer querying within the element to avoid cross-batch collisions
+            const selectedTagsInput = element.querySelector(`#selected-tags-${actionId}`) || document.getElementById(`selected-tags-${actionId}`);
+            const snippetsInput = element.querySelector(`#snippets-${actionId}`) || document.getElementById(`snippets-${actionId}`);
+            const filtersInput = element.querySelector(`#selected-text-filters-data-${actionId}`) || document.getElementById(`selected-text-filters-data-${actionId}`);
+            const caseSensitiveInput = element.querySelector(`#case-sensitive-${actionId}`) || document.getElementById(`case-sensitive-${actionId}`);
+
+            if (!selectedTagsInput || !snippetsInput || !filtersInput) {
+                console.error('Missing inputs for batch action', actionId, selectedTagsInput, snippetsInput, filtersInput);
+                return;
+            }
+
+            const selectedTags = (selectedTagsInput && typeof selectedTagsInput.value === 'string') ? selectedTagsInput.value : '';
+            const snippets = (snippetsInput && typeof snippetsInput.value === 'string') ? snippetsInput.value : '';
+            const textFilters = (filtersInput && typeof filtersInput.value === 'string') ? filtersInput.value : '';
+
+            console.log(`Batch Action ${index + 1} validation:`, {
+                actionId,
+                selectedTags,
+                snippets: snippets.substring(0, 50) + '...',
+                textFilters,
+                selectedTagsInput: selectedTagsInput ? selectedTagsInput.value : 'MISSING'
+            });
+
+            if (!selectedTags) {
+                alert(`Please select tags for Batch Action ${index + 1}. Current value: "${selectedTagsInput ? selectedTagsInput.value : 'undefined'}"`);
+                return;
+            }
+
+            if (!snippets.trim()) {
+                alert(`Please enter snippets for Batch Action ${index + 1}.`);
+                return;
+            }
+
+            if (!textFilters) {
+                alert(`Please select text filters for Batch Action ${index + 1}.`);
+                return;
+            }
+
+            let parsedFilters = [];
+            try {
+                parsedFilters = JSON.parse(textFilters);
+            } catch (e) {
+                console.error('Invalid filters JSON for batch action', actionId, textFilters);
+                alert(`Internal error parsing filters for Batch Action ${index + 1}. Please reselect languages.`);
+                return;
+            }
+            // Get snippet language mode
+            const snippetLangMode = element.querySelector(`#snippet-lang-mode-${actionId}`)?.value || 'auto';
+
+            batchActions.push({
+                selected_tags: selectedTags.split(',').filter(t => t.trim()),
+                snippets: snippets.split('\n').filter(s => s.trim()),
+                text_filters: parsedFilters,
+                case_sensitive: caseSensitiveInput ? caseSensitiveInput.checked : false,
+                snippet_lang_mode: snippetLangMode
+            });
+        });
+
+        if (batchActions.length === 0) {
+            alert('No valid batch actions found.');
+            return;
+        }
+
+        // Show progress indicator
+        const progressSection = document.getElementById('progress-section');
+        const previewSection = document.getElementById('preview-section');
+        if (progressSection) {
+            progressSection.style.display = 'block';
+            document.getElementById('progress-fill').style.width = '0%';
+            document.getElementById('progress-text').textContent = '0%';
+            document.getElementById('progress-message').textContent = 'Generating preview...';
+        }
+
+        // Hide preview section initially
+        if (previewSection) {
+            previewSection.style.display = 'none';
+        }
+
+        // Prepare CSRF token
+        let csrfToken = null;
+        try { if (typeof getCSRFToken === 'function') { csrfToken = getCSRFToken(); } } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+
+        // Call preview for each batch action sequentially to avoid overwhelming the server
+        const previewPromises = [];
+        let completedActions = 0;
+
+        for (let i = 0; i < batchActions.length; i++) {
+            const action = batchActions[i];
+            const promise = fetch('{% url "admin:auto_tag_preview" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    selected_tags: action.selected_tags,
+                    filter_data: {
+                        snippets: action.snippets,
+                        text_filters: action.text_filters,
+                        case_sensitive: action.case_sensitive,
+                        snippet_lang_mode: action.snippet_lang_mode
+                    }
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data.success) {
+                    throw new Error(data.error || 'Unknown error');
+                }
+
+                completedActions++;
+                const progress = (completedActions / batchActions.length) * 100;
+                document.getElementById('progress-fill').style.width = progress + '%';
+                document.getElementById('progress-text').textContent = Math.round(progress) + '%';
+                document.getElementById('progress-message').textContent = `Generated preview for ${completedActions}/${batchActions.length} batch actions...`;
+
+                return data.preview_html || '';
+            });
+
+            previewPromises.push(promise);
+        }
+
+        // Wait for all previews to complete
+        Promise.all(previewPromises)
+            .then(previewHtmls => {
+                // Hide progress
+                if (progressSection) {
+                    progressSection.style.display = 'none';
+                }
+
+                // Combine all preview HTML and show
+                const combinedHtml = previewHtmls.join('');
+                const previewContent = document.getElementById('preview-content');
+                if (previewContent) {
+                    previewContent.innerHTML = combinedHtml;
+                }
+
+                if (previewSection) {
+                    previewSection.style.display = 'block';
+                    // Scroll to preview section
+                    previewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+
+                console.log('Preview generated successfully for', batchActions.length, 'batch actions');
+            })
+            .catch(error => {
+                console.error('Preview error:', error);
+
+                // Hide progress
+                if (progressSection) {
+                    progressSection.style.display = 'none';
+                }
+
+                alert('Error generating preview: ' + error.message);
+            });
+    };
+
+    window.executePreviewedBatch = function() {
+        // Collect the previewed actions that are checked
+        const selectedCheckboxes = document.querySelectorAll('#preview-section .action-checkbox:checked');
+        if (selectedCheckboxes.length === 0) {
+            alert('No actions selected. Please select at least one action to execute.');
+            return;
+        }
+
+        // Hide the preview section
+        const previewSection = document.getElementById('preview-section');
+        if (previewSection) {
+            previewSection.style.display = 'none';
+        }
+
+        // Uncheck the preview checkbox
+        const previewCheckbox = document.getElementById('preview-before-execute');
+        if (previewCheckbox) {
+            previewCheckbox.checked = false;
+        }
+
+        // Extract the selected preview actions
+        const selectedActions = [];
+        selectedCheckboxes.forEach(checkbox => {
+            selectedActions.push({
+                ps_id: checkbox.dataset.psId,
+                snippet: checkbox.dataset.snippet,
+                start_pos: checkbox.dataset.startPos,
+                end_pos: checkbox.dataset.endPos,
+                action: checkbox.dataset.action,
+                tag_id: checkbox.dataset.tagId,
+                tag_name: checkbox.dataset.tagName
+            });
+        });
+
+        console.log(`Executing ${selectedActions.length} selected preview actions`);
+        console.log('Sample selected actions:', selectedActions.slice(0, 3)); // Log first 3 for debugging
+
+        // Execute directly with the selected actions
+        executeSelectedPreviewActions(selectedActions);
+    };
+
+    window.executeSelectedPreviewActions = function(selectedActions) {
+        // Show progress indicator
+        const progressSection = document.getElementById('progress-section');
+        if (progressSection) {
+            progressSection.style.display = 'block';
+            document.getElementById('progress-fill').style.width = '0%';
+            document.getElementById('progress-text').textContent = '0%';
+            document.getElementById('progress-message').textContent = `Creating ${selectedActions.length} annotations from preview...`;
+        }
+
+        // Prepare CSRF token
+        let csrfToken = null;
+        try { if (typeof getCSRFToken === 'function') { csrfToken = getCSRFToken(); } } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+
+        // Send the selected actions directly to backend
+        fetch('{% url "admin:execute_preview_actions" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                selected_actions: selectedActions,
+                preview_used: true
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Preview execution response:', data);
+
+            if (data.success && data.operation_id) {
+                // Start progress tracking for the operation
+                startMultipleBatchProgressTracking(data.operation_id);
+            } else {
+                // Handle immediate completion or error
+                if (progressSection) {
+                    progressSection.style.display = 'none';
+                }
+
+                if (data.success) {
+                    alert(`Successfully created ${selectedActions.length} annotations from preview!`);
+                    // Refresh the page or update UI as needed
+                    location.reload();
+                } else {
+                    alert('Error executing preview actions: ' + (data.error || 'Unknown error'));
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Preview execution error:', error);
+            if (progressSection) {
+                progressSection.style.display = 'none';
+            }
+            alert('Error executing preview actions: ' + error.message);
+        });
+    };
+
+    window.closePreview = function() {
+        // Hide the preview section
+        const previewSection = document.getElementById('preview-section');
+        if (previewSection) {
+            previewSection.style.display = 'none';
+        }
+    };
+
+    // Batch Remove functionality
+    window.toggleBatchRemoveSection = function() {
+        const content = document.getElementById('batch-remove-content');
+        const toggle = document.getElementById('batch-remove-toggle');
+
+        if (content.style.display === 'none') {
+            content.style.display = 'block';
+            toggle.textContent = '▲';
+        } else {
+            content.style.display = 'none';
+            toggle.textContent = '▼';
+        }
+    };
+
+    window.cleanupDuplicateSnippets = function(textareaId) {
+        const textarea = document.getElementById(textareaId);
+        const lines = textarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+        const unique = Array.from(new Set(lines));
+        textarea.value = unique.join('\n');
+    };
+
+    window.previewBatchRemove = function() {
+        const selectedTag = document.getElementById('remove-tag-select').value;
+        const snippets = document.getElementById('remove-snippets').value;
+        if (!selectedTag) { alert('Please select a tag to remove'); return; }
+        const data = { selected_tags: [selectedTag], filter_data: { snippets: snippets.split('\n').filter(s => s.trim()) } };
+        fetch('{% url "admin:auto_tag_remove_preview" %}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+            body: JSON.stringify(data)
+        }).then(r => r.json()).then(data => {
+            if (data.success) {
+                document.getElementById('batch-remove-preview-content').innerHTML = data.preview_html;
+                document.getElementById('batch-remove-preview-modal').style.display = 'block';
+            } else { alert('Error: ' + data.error); }
+        }).catch(err => { alert('Error previewing: ' + err); });
+    };
+
+    window.submitBatchRemove = function(e) {
+        e.preventDefault();
+        const selectedTag = document.getElementById('remove-tag-select').value;
+        const snippets = document.getElementById('remove-snippets').value;
+        if (!selectedTag) { alert('Please select a tag to remove'); return; }
+        const data = { selected_tags: [selectedTag], filter_data: { snippets: snippets.trim() ? snippets.split('\n').filter(s => s.trim()) : [] } };
+        const section = document.getElementById('batch-remove-progress-section');
+        const fill = document.getElementById('batch-remove-progress-fill');
+        const text = document.getElementById('batch-remove-progress-text');
+        const msg = document.getElementById('batch-remove-progress-message');
+        section.style.display = 'block'; fill.style.width = '0%'; text.textContent = '0%'; msg.textContent = 'Starting...';
+        fetch('{% url "admin:auto_tag_remove" %}', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value }, body: JSON.stringify(data)
+        }).then(r => r.json()).then(data => {
+            if (data.success) {
+                if (data.operation_id) { startBatchRemoveProgressTracking(data.operation_id); } else {
+                    fill.style.width = '100%'; text.textContent = '100%'; msg.textContent = 'Completed';
+                    setTimeout(() => { section.style.display = 'none'; alert('Removed ' + (data.removed || data.total_annotations_removed || 0) + ' annotations'); }, 1200);
+                }
+            } else { section.style.display = 'none'; alert('Error: ' + data.error); }
+        }).catch(err => { section.style.display = 'none'; alert('Error: ' + err); });
+    };
+
+    window.startBatchRemoveProgressTracking = function(operationId) {
+        const section = document.getElementById('batch-remove-progress-section');
+        const fill = document.getElementById('batch-remove-progress-fill');
+        const text = document.getElementById('batch-remove-progress-text');
+        const msg = document.getElementById('batch-remove-progress-message');
+
+        if (window.batchRemoveProgressInterval) clearInterval(window.batchRemoveProgressInterval);
+        window.batchRemoveProgressInterval = setInterval(() => {
+            fetch(`{% url 'admin:auto_tag_progress' 'OPID' %}`.replace('OPID', operationId))
+                .then(r => r.json()).then(data => {
+                    if (data.success) {
+                        const p = data.progress || {};
+                        fill.style.width = (p.percentage || 0) + '%';
+                        text.textContent = (p.percentage || 0) + '%';
+                        msg.textContent = p.message || 'Processing...';
+                        if (p.status === 'completed' || p.status === 'error') {
+                            clearInterval(window.batchRemoveProgressInterval);
+                            setTimeout(() => { section.style.display = 'none'; alert(p.status === 'completed' ? 'Completed' : 'Error'); }, 1500);
+                        }
+                    } else { clearInterval(window.batchRemoveProgressInterval); section.style.display = 'none'; }
+                }).catch(() => { clearInterval(window.batchRemoveProgressInterval); section.style.display = 'none'; });
+        }, 1000);
+    };
+
+    window.executeMultipleBatch = function() {
+        // Check if preview is requested
+        const previewCheckbox = document.getElementById('preview-before-execute');
+        if (previewCheckbox && previewCheckbox.checked) {
+            previewMultipleBatch();
+            return;
+        }
+
+        const batchActions = [];
+        const actionElements = document.querySelectorAll('.batch-action-item');
+
+        console.log('Executing multiple batch with', actionElements.length, 'actions');
+
+        if (actionElements.length === 0) {
+            alert('Please add at least one batch action.');
+            return;
+        }
+        
+        actionElements.forEach((element, index) => {
+            const actionId = element.id.split('-')[2];
+            
+            // Sync the hidden input with global state before validation
+            syncBatchTags(actionId);
+            
+            // Prefer querying within the element to avoid cross-batch collisions
+            const selectedTagsInput = element.querySelector(`#selected-tags-${actionId}`) || document.getElementById(`selected-tags-${actionId}`);
+            const snippetsInput = element.querySelector(`#snippets-${actionId}`) || document.getElementById(`snippets-${actionId}`);
+            const filtersInput = element.querySelector(`#selected-text-filters-data-${actionId}`) || document.getElementById(`selected-text-filters-data-${actionId}`);
+            const caseSensitiveInput = element.querySelector(`#case-sensitive-${actionId}`) || document.getElementById(`case-sensitive-${actionId}`);
+            
+            if (!selectedTagsInput || !snippetsInput || !filtersInput) {
+                console.error('Missing inputs for batch action', actionId, selectedTagsInput, snippetsInput, filtersInput);
+                return;
+            }
+            
+            const selectedTags = (selectedTagsInput && typeof selectedTagsInput.value === 'string') ? selectedTagsInput.value : '';
+            const snippets = (snippetsInput && typeof snippetsInput.value === 'string') ? snippetsInput.value : '';
+            const textFilters = (filtersInput && typeof filtersInput.value === 'string') ? filtersInput.value : '';
+            
+            console.log(`Batch Action ${index + 1} validation:`, {
+                actionId,
+                selectedTags,
+                snippets: snippets.substring(0, 50) + '...',
+                textFilters,
+                selectedTagsInput: selectedTagsInput ? selectedTagsInput.value : 'MISSING'
+            });
+            
+            if (!selectedTags) {
+                alert(`Please select tags for Batch Action ${index + 1}. Current value: "${selectedTagsInput ? selectedTagsInput.value : 'undefined'}"`);
+                return;
+            }
+            
+            if (!snippets.trim()) {
+                alert(`Please enter snippets for Batch Action ${index + 1}.`);
+                return;
+            }
+            
+            if (!textFilters) {
+                alert(`Please select text filters for Batch Action ${index + 1}.`);
+                return;
+            }
+            
+            let parsedFilters = [];
+            try {
+                parsedFilters = JSON.parse(textFilters);
+            } catch (e) {
+                console.error('Invalid filters JSON for batch action', actionId, textFilters);
+                alert(`Internal error parsing filters for Batch Action ${index + 1}. Please reselect languages.`);
+                return;
+            }
+            // Get snippet language mode
+            const snippetLangMode = element.querySelector(`#snippet-lang-mode-${actionId}`)?.value || 'auto';
+
+            batchActions.push({
+                selected_tags: selectedTags.split(',').filter(t => t.trim()),
+                snippets: snippets.split('\n').filter(s => s.trim()),
+                text_filters: parsedFilters,
+                case_sensitive: caseSensitiveInput ? caseSensitiveInput.checked : false,
+                snippet_lang_mode: snippetLangMode
+            });
+        });
+        
+        if (batchActions.length === 0) {
+            alert('No valid batch actions found.');
+            return;
+        }
+        
+        // Show progress indicator immediately
+        const progressSection = document.getElementById('progress-section');
+        if (progressSection) {
+            progressSection.style.display = 'block';
+            
+            // Update progress display to show processing
+            const progressFill = document.getElementById('progress-fill');
+            const progressText = document.getElementById('progress-text');
+            const progressMessage = document.getElementById('progress-message');
+            
+            if (progressFill && progressText && progressMessage) {
+                progressFill.style.width = '0%';
+                progressText.textContent = '0%';
+                progressMessage.textContent = 'Processing multiple-batch tag operations...';
+                // Removed fake progress animation; rely on SSE updates only
+            }
+        }
+        
+        // Prepare CSRF
+        let csrfToken = null;
+        try { if (typeof getCSRFToken === 'function') { csrfToken = getCSRFToken(); } } catch (e) {}
+        if (!csrfToken) {
+            csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
+                         document.querySelector('input[name="csrfmiddlewaretoken"]')?.value ||
+                         (document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '');
+        }
+        if (!csrfToken) {
+            if (progressSection) { progressSection.style.display = 'none'; }
+            alert('Unable to find CSRF token. Please refresh the page and try again.');
+            return;
+        }
+
+        // Send request to backend
+        fetch('{% url "admin:auto_tag_multiple_batch" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                batch_actions: batchActions,
+                preview_used: true,  // Indicate that preview was used for this batch operation
+                from_preview_execution: window.isPreviewExecution || false  // Indicate if this execution comes from preview
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('Response from backend:', data);
+            console.log('data.success:', data.success);
+            console.log('data.operation_id:', data.operation_id);
+            console.log('typeof data.operation_id:', typeof data.operation_id);
+            
+            // Start progress polling if we got an operation ID
+            if (data.success && data.operation_id) {
+                console.log('Starting progress tracking for operation:', data.operation_id);
+                startMultipleBatchProgressTracking(data.operation_id);
+            } else {
+                // Handle case when no operation ID is returned
+                if (data.success) {
+                    // Operation completed immediately
+                    const progressFill = document.getElementById('progress-fill');
+                    const progressText = document.getElementById('progress-text');
+                    const progressMessage = document.getElementById('progress-message');
+                    
+                    if (progressFill && progressText && progressMessage) {
+                        progressFill.style.width = '100%';
+                        progressText.textContent = '100%';
+                        progressMessage.textContent = 'Operation completed immediately!';
+                    }
+                    
+                    setTimeout(() => {
+                        if (progressSection) {
+                            progressSection.style.display = 'none';
+                        }
+                        alert(`Success: ${data.message}`);
+                        // Clear all batch actions
+                        document.getElementById('batch-actions-container').innerHTML = '';
+                        batchActionCounter = 0;
+                    }, 1500);
+                } else {
+                    // Operation failed
+                    if (progressSection) {
+                        progressSection.style.display = 'none';
+                    }
+                    alert('Error: ' + (data.error || 'Unknown error'));
+                }
+            }
+        })
+        .catch(error => {
+            // Clear progress animation on error
+            if (window.multipleBatchProgressInterval) {
+                clearInterval(window.multipleBatchProgressInterval);
+                window.multipleBatchProgressInterval = null;
+            }
+            if (progressSection) {
+                progressSection.style.display = 'none';
+            }
+            console.error('Error:', error);
+            alert('Error executing multiple-batch operations. Please try again.');
+        });
+    };
+    
+    // Function to start progress tracking for multiple batch operations
+    function startMultipleBatchProgressTracking(operationId) {
+        console.log('Starting progress tracking for operation:', operationId);
+        console.log('Progress tracking function called with operationId:', operationId);
+        
+        // Set a global flag to prevent page refreshes during tracking
+        window.isMultipleBatchOperationRunning = true;
+        
+        // Ensure only one stream is active
+        if (window.multipleBatchEventSource) {
+            try { window.multipleBatchEventSource.close(); } catch (e) {}
+            window.multipleBatchEventSource = null;
+        }
+
+        if (typeof EventSource !== 'undefined') {
+            const streamUrl = `{% url "admin:auto_tag_progress_stream" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId);
+            const es = new EventSource(streamUrl);
+            window.multipleBatchEventSource = es;
+
+            es.addEventListener('progress', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {
+                    console.warn('Invalid SSE progress payload (multi)', e);
+                }
+            });
+
+            es.addEventListener('completed', function(evt) {
+                try {
+                    const data = JSON.parse(evt.data);
+                    updateProgressDisplay(data);
+                } catch (e) {}
+                window.isMultipleBatchOperationRunning = false;
+                try { es.close(); } catch (e) {}
+                window.multipleBatchEventSource = null;
+                setTimeout(() => {
+                    const progressSection = document.getElementById('progress-section');
+                    if (progressSection) { progressSection.style.display = 'none'; }
+                    // Show completion popup with backend message if available
+                    try {
+                        const data = JSON.parse(evt.data);
+                        const msg = (data && data.message) ? data.message : 'Multiple-batch operation completed successfully.';
+                        alert(msg);
+                    } catch (e) {
+                        alert('Multiple-batch operation completed successfully.');
+                    }
+                }, 2000);
+            });
+
+            es.addEventListener('error', function(evt) {
+                console.warn('SSE connection error for multiple batch, switching to polling fallback');
+                try { es.close(); } catch (e) {}
+                window.multipleBatchEventSource = null;
+                
+                // Don't hide the progress section or stop the operation
+                // Instead, fall back to polling
+                if (!window.multipleBatchProgressInterval) {
+                    const progressInterval = setInterval(() => {
+                        fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.success) {
+                                    updateProgressDisplay(data.progress);
+                                    if (data.progress.status === 'completed' || data.progress.status === 'error') {
+                                        clearInterval(progressInterval);
+                                        window.isMultipleBatchOperationRunning = false;
+                                        window.multipleBatchProgressInterval = null;
+                                        setTimeout(() => {
+                                            const progressSection = document.getElementById('progress-section');
+                                            if (progressSection) { progressSection.style.display = 'none'; }
+                                            alert(data.progress.message || 'Multiple-batch operation completed.');
+                                        }, 2000);
+                                    }
+                                } else {
+                                    clearInterval(progressInterval);
+                                    window.isMultipleBatchOperationRunning = false;
+                                    window.multipleBatchProgressInterval = null;
+                                }
+                            })
+                            .catch((error) => {
+                                console.warn('Polling error:', error);
+                                // Don't stop immediately on network errors, keep trying
+                            });
+                    }, 2000);
+                    window.multipleBatchProgressInterval = progressInterval;
+                }
+            });
+
+            es.addEventListener('timeout', function(evt) {
+                window.isMultipleBatchOperationRunning = false;
+                try { es.close(); } catch (e) {}
+                window.multipleBatchEventSource = null;
+                const progressSection = document.getElementById('progress-section');
+                if (progressSection) { progressSection.style.display = 'none'; }
+            });
+        } else {
+            // Fallback to minimal polling if EventSource unsupported
+            const progressInterval = setInterval(() => {
+                fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', operationId))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            updateProgressDisplay(data.progress);
+                            if (data.progress.status === 'completed' || data.progress.status === 'error') {
+                                clearInterval(progressInterval);
+                                window.isMultipleBatchOperationRunning = false;
+                                setTimeout(() => {
+                                    const progressSection = document.getElementById('progress-section');
+                                    if (progressSection) { progressSection.style.display = 'none'; }
+                                }, 2000);
+                            }
+                        } else {
+                            clearInterval(progressInterval);
+                            window.isMultipleBatchOperationRunning = false;
+                            const progressSection = document.getElementById('progress-section');
+                            if (progressSection) { progressSection.style.display = 'none'; }
+                        }
+                    })
+                    .catch(() => {
+                        clearInterval(progressInterval);
+                        window.isMultipleBatchOperationRunning = false;
+                        const progressSection = document.getElementById('progress-section');
+                        if (progressSection) { progressSection.style.display = 'none'; }
+                    });
+            }, 2000);
+            window.multipleBatchProgressInterval = progressInterval;
+        }
+    }
+    
+    // Function to update progress display
+    function updateProgressDisplay(progress) {
+        console.log('updateProgressDisplay called with:', progress);
+        console.log('progress.percentage:', progress.percentage);
+        console.log('progress.current:', progress.current);
+        console.log('progress.total:', progress.total);
+        
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const progressMessage = document.getElementById('progress-message');
+        
+        if (progressFill && progressText && progressMessage) {
+            progressFill.style.width = progress.percentage + '%';
+            progressText.textContent = progress.percentage + '%';
+            progressMessage.textContent = progress.message || 'Processing...';
+            
+            console.log(`Progress: ${progress.percentage}% - ${progress.message}`);
+        } else {
+            console.log('Progress elements not found:', {
+                progressFill: !!progressFill,
+                progressText: !!progressText,
+                progressMessage: !!progressMessage
+            });
+        }
+    }
+    
+
+    // Re-execution functions removed - use individual log entries for re-execution
+
+    // Cleanup function to stop all timers when page is about to unload
+    window.addEventListener('beforeunload', function() {
+        stopProgressTracking();
+        // Clear progress animation intervals
+        if (window.batchProgressInterval) {
+            clearInterval(window.batchProgressInterval);
+            window.batchProgressInterval = null;
+        }
+        if (window.multipleBatchProgressInterval) {
+            clearInterval(window.multipleBatchProgressInterval);
+            window.multipleBatchProgressInterval = null;
+        }
+        if (window.multipleBatchEventSource) {
+            try { window.multipleBatchEventSource.close(); } catch (e) {}
+            window.multipleBatchEventSource = null;
+        }
+    });
+    
+    // Handle page visibility changes (tab switching)
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            // Page is now hidden (user switched to another tab)
+            // Close EventSource to save resources, but DON'T stop the operation or hide UI
+            if (window.multipleBatchEventSource) {
+                console.log('Tab hidden: closing SSE connection');
+                try { window.multipleBatchEventSource.close(); } catch (e) {}
+                window.multipleBatchEventSource = null;
+            }
+        } else {
+            // Page is now visible again (user returned to this tab)
+            // Reconnect if an operation is still running
+            if (window.isMultipleBatchOperationRunning && currentOperationId) {
+                console.log('Tab visible: reconnecting to operation:', currentOperationId);
+                // Re-establish the EventSource connection
+                if (typeof EventSource !== 'undefined' && !window.multipleBatchEventSource) {
+                    const streamUrl = `{% url "admin:auto_tag_progress_stream" "OPERATION_ID" %}`.replace('OPERATION_ID', currentOperationId);
+                    const es = new EventSource(streamUrl);
+                    window.multipleBatchEventSource = es;
+                    
+                    es.addEventListener('progress', function(evt) {
+                        try {
+                            const data = JSON.parse(evt.data);
+                            updateProgressDisplay(data);
+                        } catch (e) {
+                            console.warn('Invalid SSE progress payload', e);
+                        }
+                    });
+                    
+                    es.addEventListener('completed', function(evt) {
+                        try {
+                            const data = JSON.parse(evt.data);
+                            updateProgressDisplay(data);
+                        } catch (e) {}
+                        window.isMultipleBatchOperationRunning = false;
+                        try { es.close(); } catch (e) {}
+                        window.multipleBatchEventSource = null;
+                        setTimeout(() => {
+                            const progressSection = document.getElementById('progress-section');
+                            if (progressSection) { progressSection.style.display = 'none'; }
+                            alert(data.message || 'Multiple-batch operation completed.');
+                        }, 2000);
+                    });
+                    
+                    es.addEventListener('error', function(evt) {
+                        console.warn('SSE error after reconnect, using polling');
+                        try { es.close(); } catch (e) {}
+                        window.multipleBatchEventSource = null;
+                        // Fall back to polling (implemented in main error handler)
+                    });
+                }
+                
+                // Also fetch current progress immediately
+                fetch(`{% url "admin:auto_tag_progress" "OPERATION_ID" %}`.replace('OPERATION_ID', currentOperationId))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success && data.progress) {
+                            updateProgressDisplay(data.progress);
+                        }
+                    })
+                    .catch(() => {});
+            }
+        }
+    });
+    
+    // Global error handler to suppress NetworkError during page navigation
+    window.addEventListener('unhandledrejection', function(event) {
+        if (event.reason && event.reason.name === 'TypeError' && 
+            event.reason.message && event.reason.message.includes('NetworkError')) {
+            // Suppress NetworkError from any source during page navigation
+            console.warn('Suppressed NetworkError during page navigation:', event.reason.message);
+            event.preventDefault(); // Prevent the error from being logged as uncaught
+        }
+    });
+    
+    // Also handle regular error events
+    window.addEventListener('error', function(event) {
+        if (event.error && event.error.name === 'TypeError' && 
+            event.error.message && event.error.message.includes('NetworkError')) {
+            console.warn('Suppressed NetworkError during page navigation:', event.error.message);
+            event.preventDefault(); // Prevent the error from being logged
+        }
+    });
+    
+    // Suppress console errors for aborted requests during page navigation
+    const originalConsoleError = console.error;
+    console.error = function(...args) {
+        const message = args.join(' ');
+        if (message.includes('NetworkError') || message.includes('NS_BINDING_ABORTED')) {
+            console.warn('Suppressed error during page navigation:', message);
+            return;
+        }
+        originalConsoleError.apply(console, args);
+    };
+
+    // Fix for hidden User column in BatchTagLog admin
+    // Check if we're on the BatchTagLog page by looking at the URL or body classes
+    if (window.location.pathname.includes('/admin/core/batchtaglog/') ||
+        document.body.classList.contains('model-batchtaglog')) {
+
+        // Override inline styles that hide the User column
+        const fixUserColumn = function() {
+            const userColumns = document.querySelectorAll('th.column-user, td.column-user');
+            userColumns.forEach(col => {
+                // Remove the inline styles that hide the column
+                col.style.removeProperty('display');
+                col.style.removeProperty('visibility');
+                col.style.removeProperty('width');
+                col.style.removeProperty('height');
+                col.style.removeProperty('padding');
+                col.style.removeProperty('margin');
+                col.style.removeProperty('border');
+                col.style.removeProperty('position');
+                col.style.removeProperty('left');
+                col.style.removeProperty('top');
+                col.style.removeProperty('overflow');
+                col.style.removeProperty('pointer-events');
+                col.style.removeProperty('z-index');
+
+                // Force show the column
+                col.style.setProperty('display', 'table-cell', 'important');
+                col.style.setProperty('visibility', 'visible', 'important');
+                col.style.setProperty('position', 'static', 'important');
+            });
+        };
+
+        // Run immediately
+        fixUserColumn();
+
+        // Also run after any AJAX calls or DOM changes
+        const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                if (mutation.type === 'childList' || mutation.type === 'attributes') {
+                    fixUserColumn();
+                }
+            });
+        });
+
+        // Observe changes to the document
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style']
+        });
+
+        // Also run periodically to catch any late-applied styles
+        setInterval(fixUserColumn, 1000);
+    }
+});
+</script>
+{% endblock %} 

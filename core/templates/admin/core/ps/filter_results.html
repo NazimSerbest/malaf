@@ -1,0 +1,716 @@
+{% load i18n admin_urls static %}
+
+<!-- HTMX Response Fragment - This will be swapped into the main page -->
+<!-- Ensure proper HTML structure to prevent quirks mode -->
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_admin.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_toggle.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_hover_preview.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/annotation_editing.css' %}">
+<script src="{% static 'admin/js/button_fix.js' %}"></script>
+<script src="{% static 'admin/js/hyperlink_preview.js' %}"></script>
+<script src="{% static 'admin/js/ps_toggle.js' %}"></script>
+
+<!-- Filter processing status for loading popup -->
+<div id="filter-status-data" style="display: none;" data-filter-time="{{ filter_time|default:'0' }}" data-result-count="{% if was_capped %}{{ original_count }}{% else %}{{ cl.full_result_count|default:'0' }}{% endif %}">
+  {% if cl.full_result_count %}
+    {% if was_capped %}
+      Filter completed in {{ filter_time|default:'0' }}s - {{ original_count }} results found (capped at 1000), {{ cl.result_count }} shown
+    {% else %}
+      Filter completed in {{ filter_time|default:'0' }}s - {{ cl.full_result_count }} results found, {{ cl.result_count }} shown
+    {% endif %}
+  {% else %}
+    Filter completed in {{ filter_time|default:'0' }}s - No results found
+  {% endif %}
+</div>
+<style>
+.content-hyperlink.inline-hyperlink.highlighted {
+    background-color: #ffeb3b !important;
+    color: #000 !important;
+    border: 2px solid #ffc107 !important;
+    border-radius: 4px !important;
+    padding: 2px 4px !important;
+    box-shadow: 0 0 8px rgba(255, 193, 7, 0.6) !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+    margin: -2px !important;
+}
+
+/* More specific rule to ensure it works */
+#htmx-results-container .content-hyperlink.inline-hyperlink.highlighted,
+#result-list .content-hyperlink.inline-hyperlink.highlighted,
+body .content-hyperlink.inline-hyperlink.highlighted {
+    background-color: #ffeb3b !important;
+    color: #000 !important;
+    border: 2px solid #ffc107 !important;
+    border-radius: 4px !important;
+    padding: 2px 4px !important;
+    box-shadow: 0 0 8px rgba(255, 193, 7, 0.6) !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+    margin: -2px !important;
+}
+
+.linked-name-below.highlighting {
+    background-color: #ffeb3b !important;
+    border-color: #ffc107 !important;
+    color: #000 !important;
+    box-shadow: 0 0 8px rgba(255, 193, 7, 0.6) !important;
+    transform: scale(1.0) !important;
+}
+
+/* Support for span wrapper approach - ensure links inherit color from span */
+.linked-names-below span a.content-hyperlink.linked-name-below,
+.color-line span a.content-hyperlink.linked-name-below {
+    color: inherit !important;
+    text-decoration: inherit !important;
+}
+
+/* Span wrapper approach - links inherit color from parent span */
+.linked-names-below span a,
+.color-line span a {
+    color: inherit !important;
+    text-decoration: inherit !important;
+}
+
+/* Override conflicting CSS rules for linked-name-below elements */
+.linked-names-below a.linked-name-below,
+.color-line a.linked-name-below,
+.linked-names-below span a.linked-name-below,
+.color-line span a.linked-name-below {
+    display: inline-block !important;
+    overflow: visible !important;
+    text-overflow: initial !important;
+    white-space: normal !important;
+    max-width: none !important;
+    width: auto !important;
+    transform: scale(1.0) !important;
+    margin-bottom: 0px !important;
+}
+
+/* Ensure color-line has no gaps */
+.linked-names-below .color-line {
+    margin-bottom: 0px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+}
+
+
+</style>
+<script>
+    // Helper function to thoroughly clean content
+    function cleanContent(content) {
+        return content
+            .trim() // Remove leading/trailing whitespace
+            .replace(/>\s+</g, '><') // Remove excessive whitespace between tags
+            .replace(/>\s*\n\s*</g, '><') // Remove newlines between tags
+            .replace(/^\s+|\s+$/g, ''); // Remove any remaining leading/trailing whitespace
+    }
+
+    // Simple toggle function
+    function toggleContent(elementId) {
+        const content = document.querySelector('[data-id="' + elementId + '"]');
+        if (!content) {
+            return;
+        }
+        
+        const full = content.querySelector('.toggle-full');
+        const button = content.querySelector('.toggle-header-btn');
+        
+        if (!full || !button) {
+            return;
+        }
+        
+        const isHidden = full.style.display === 'none' || full.style.display === '';
+        
+        if (isHidden) {
+            full.style.display = 'block';
+            button.classList.add('showing');
+        } else {
+            full.style.display = 'none';
+            button.classList.remove('showing');
+        }
+    }
+
+    // Initialize toggles
+    function initializeToggles() {
+        const toggleButtons = document.querySelectorAll('.toggle-header-btn');
+        
+        toggleButtons.forEach(function(button, index) {
+            // Remove any existing event listeners
+            if (button.toggleHandler) {
+                button.removeEventListener('click', button.toggleHandler);
+            }
+            if (button.previewHandler) {
+                button.removeEventListener('mouseenter', button.previewHandler);
+            }
+            if (button.previewHideHandler) {
+                button.removeEventListener('mouseleave', button.previewHideHandler);
+            }
+            
+            // Create new event handler
+            button.toggleHandler = function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const content = button.closest('.toggle-content');
+                if (content) {
+                    const elementId = content.getAttribute('data-id');
+                    toggleContent(elementId);
+                }
+            };
+            
+            // Create preview handler
+            button.previewHandler = function(e) {
+                const content = button.closest('.toggle-content');
+                if (content) {
+                    const fullContent = content.querySelector('.toggle-full');
+                    if (fullContent && fullContent.style.display === 'none') {
+                        // Clean the content using the helper function
+                        let cleanedContent = cleanContent(fullContent.innerHTML);
+                        showPreview(button, cleanedContent);
+                    }
+                }
+            };
+            
+            // Add event listeners
+            button.addEventListener('click', button.toggleHandler);
+            button.addEventListener('mouseenter', button.previewHandler);
+            // Remove mouseleave handler - use click-outside instead
+        });
+    }
+    
+    // Show preview box - using improved positioning logic
+    function showPreview(button, content) {
+        
+        // Remove existing preview box
+        hidePreview();
+        
+        // Create preview box
+        const previewBox = document.createElement('div');
+        previewBox.className = 'toggle-preview-box';
+        
+        // Extract header text from button
+        const headerText = button.textContent.trim();
+        
+        // Create preview content
+        previewBox.innerHTML = `<div class="preview-header">${headerText}</div><div class="preview-content">${content}</div>`;
+        
+        // Add the preview box to the DOM temporarily to get its actual dimensions
+        document.body.appendChild(previewBox);
+        const previewRect = previewBox.getBoundingClientRect();
+        const previewWidth = previewRect.width;
+        const previewHeight = previewRect.height;
+        
+        // Remove it temporarily for positioning calculations
+        previewBox.remove();
+        
+        // Verify button is visible and has valid dimensions
+        const buttonRect = button.getBoundingClientRect();
+        if (buttonRect.width === 0 || buttonRect.height === 0) {
+            console.error('Button has zero dimensions, cannot position preview box');
+            return;
+        }
+        
+        // Ensure minimum width of 500px
+        const minWidth = 500;
+        const actualWidth = Math.max(previewWidth, minWidth);
+        
+        // Position the preview box
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+        
+        // Calculate viewport boundaries
+        const maxLeft = window.innerWidth + scrollLeft - actualWidth - 10;
+        const maxTop = window.innerHeight + scrollTop - previewHeight - 10;
+        
+        // Final check: ensure the button remains visible with safety margin
+        const buttonBottom = buttonRect.bottom + scrollTop;
+        const buttonTop = buttonRect.top + scrollTop;
+        const buttonLeft = buttonRect.left + scrollLeft;
+        const buttonRight = buttonRect.right + scrollLeft;
+        
+        // Add safety margin to ensure button is never covered
+        const safetyMargin = 10;
+        
+        // Force positioning to always be adjacent to the button
+        // This is a more aggressive approach to ensure the button is never covered
+        
+        // Check available space to the right and left
+        const spaceToRight = window.innerWidth + scrollLeft - buttonRight - safetyMargin;
+        const spaceToLeft = buttonLeft - scrollLeft - safetyMargin;
+        
+        // Determine preferred horizontal position based on available space
+        let preferLeft = false;
+        if (spaceToRight < actualWidth && spaceToLeft >= actualWidth) {
+            preferLeft = true;
+        }
+        
+        // Calculate all possible positions with smart ordering
+        const positions = preferLeft ? [
+            // Prefer left side when there's not enough room to the right
+            { left: buttonLeft - actualWidth - safetyMargin, top: buttonBottom + safetyMargin, name: 'below-left' },
+            { left: buttonLeft - actualWidth - safetyMargin, top: buttonTop - previewHeight - safetyMargin, name: 'above-left' },
+            { left: buttonRight + safetyMargin, top: buttonBottom + safetyMargin, name: 'below-right' },
+            { left: buttonRight + safetyMargin, top: buttonTop - previewHeight - safetyMargin, name: 'above-right' }
+        ] : [
+            // Default order: prefer right side
+            { left: buttonRight + safetyMargin, top: buttonBottom + safetyMargin, name: 'below-right' },
+            { left: buttonLeft - actualWidth - safetyMargin, top: buttonBottom + safetyMargin, name: 'below-left' },
+            { left: buttonRight + safetyMargin, top: buttonTop - previewHeight - safetyMargin, name: 'above-right' },
+            { left: buttonLeft - actualWidth - safetyMargin, top: buttonTop - previewHeight - safetyMargin, name: 'above-left' }
+        ];
+        
+        // Find the first position that works
+        let foundPosition = null;
+        for (const pos of positions) {
+            // Check if this position is within viewport
+            if (pos.left >= scrollLeft + 10 && 
+                pos.left + actualWidth <= window.innerWidth + scrollLeft - 10 &&
+                pos.top >= scrollTop + 10 && 
+                pos.top + previewHeight <= window.innerHeight + scrollTop - 10) {
+                
+                // Check if this position doesn't cover the button
+                const coversVertically = (pos.top < buttonBottom + safetyMargin && pos.top + previewHeight > buttonTop - safetyMargin);
+                const coversHorizontally = (pos.left < buttonRight + safetyMargin && pos.left + actualWidth > buttonLeft - safetyMargin);
+                
+                if (!coversVertically && !coversHorizontally) {
+                    foundPosition = pos;
+                    break;
+                }
+            }
+        }
+        
+        // If no position works, use the first one and adjust to viewport
+        if (!foundPosition) {
+            foundPosition = positions[0];
+        }
+        
+        let left = foundPosition.left;
+        let top = foundPosition.top;
+        
+        // Ensure within viewport bounds
+        left = Math.max(scrollLeft + 10, Math.min(left, maxLeft));
+        top = Math.max(scrollTop + 10, Math.min(top, maxTop));
+        
+
+        
+        previewBox.style.left = left + 'px';
+        previewBox.style.top = top + 'px';
+        previewBox.style.minWidth = minWidth + 'px';
+        
+
+        
+        // Add the preview box back to the DOM
+        document.body.appendChild(previewBox);
+        
+        // Add event listeners to the preview box
+        previewBox.addEventListener('mouseenter', function() {
+            // Keep the preview visible when hovering over it
+        });
+        
+        // Explicitly prevent any mouseleave behavior
+        previewBox.addEventListener('mouseleave', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        });
+        
+        // Add a flag to track if this is our preview box
+        previewBox.setAttribute('data-toggle-preview', 'true');
+        
+        // Show with a small delay for smooth appearance
+        setTimeout(() => {
+            previewBox.classList.add('show');
+        }, 100);
+    }
+
+    // Hide preview box
+    function hidePreview() {
+        const existingPreview = document.querySelector('.toggle-preview-box[data-toggle-preview="true"]');
+        if (existingPreview) {
+            existingPreview.remove();
+        }
+    }
+
+
+
+    // Function to initialize all functionality
+    function initializeAllFunctionality() {
+        // Initialize toggles
+        initializeToggles();
+        
+        // Initialize hyperlink hover from external script
+        if (typeof initializeHyperlinkHover === 'function') {
+            initializeHyperlinkHover();
+        } else {
+            // Fallback: wait a bit and try again
+            setTimeout(() => {
+                if (typeof initializeHyperlinkHover === 'function') {
+                    initializeHyperlinkHover();
+                }
+            }, 500);
+        }
+        
+        // Add a simple test to verify hover functionality is working
+        setTimeout(() => {
+            const linkedNames = document.querySelectorAll('.linked-name-below');
+            if (linkedNames.length > 0) {
+                // Add a simple hover effect to test
+                linkedNames.forEach(link => {
+                    link.addEventListener('mouseenter', function() {
+                        this.style.backgroundColor = '#ffeb3b';
+                        this.style.color = '#000';
+                    });
+                    link.addEventListener('mouseleave', function() {
+                        this.style.backgroundColor = '';
+                        this.style.color = '';
+                    });
+                });
+            }
+        }, 1000);
+        
+        // Initialize column resizing
+        if (typeof initializeColumnResizing === 'function') {
+            initializeColumnResizing();
+        }
+        
+        // Initialize action toggle
+        initializeActionToggle();
+    }
+    
+    // Initialize toggle functionality after HTMX update
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeAllFunctionality();
+    });
+    
+    // Also initialize immediately for HTMX updates
+    initializeAllFunctionality();
+    
+
+    
+    // Re-initialize paginator functionality for HTMX updates
+    if (window.bindHTMXPageSizeSelectors) {
+        window.bindHTMXPageSizeSelectors();
+    }
+    if (window.initializePageSizeSync) {
+        window.initializePageSizeSync();
+    }
+    
+    // Update paginator URLs to match current browser URL
+    function updatePaginatorUrls() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        
+        // Get all paginator links
+        const paginatorLinks = document.querySelectorAll('.filter-paginator a[href="#"]');
+        
+        paginatorLinks.forEach(link => {
+            const hxGet = link.getAttribute('hx-get');
+            if (hxGet) {
+                // Parse the existing hx-get URL
+                const url = new URL(hxGet, window.location.origin);
+                
+                // Update with current parameters
+                url.searchParams.set('p', url.searchParams.get('p') || '1');
+                url.searchParams.set('_list_per_page', currentParams.get('_list_per_page') || '25');
+                
+                // Clear existing filter parameters
+                url.searchParams.delete('name_filter');
+                url.searchParams.delete('tag_filter');
+                
+                // Add current filter parameters
+                currentParams.getAll('name_filter').forEach(filter => {
+                    url.searchParams.append('name_filter', filter);
+                });
+                currentParams.getAll('tag_filter').forEach(filter => {
+                    url.searchParams.append('tag_filter', filter);
+                });
+
+                // Preserve date parameters
+                const dateFrom = currentParams.get('date_from');
+                const dateTo = currentParams.get('date_to');
+                if (dateFrom) url.searchParams.set('date_from', dateFrom);
+                if (dateTo) url.searchParams.set('date_to', dateTo);
+                
+                // Update the hx-get attribute
+                link.setAttribute('hx-get', url.toString());
+            }
+        });
+    }
+    
+    // Call the function immediately
+    updatePaginatorUrls();
+    
+    // Set up paginator links to use current URL parameters
+    function setupPaginatorLinks() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        console.log('Template baseUrl from Django:', baseUrl);
+        console.log('Current window.location.pathname:', window.location.pathname);
+        // Ensure we don't double up the URL if already on the hxfilter-with-tags page
+        if (baseUrl.includes('/hxfilter-with-tags') && window.location.pathname.includes('/hxfilter-with-tags')) {
+            // Use current path instead to avoid double URL construction
+            baseUrl = window.location.pathname.replace(/\/$/, '');
+            console.log('Using current path as baseUrl:', baseUrl);
+        }
+        
+        // Only update filter paginator links (not main paginator)
+        const filterPaginator = document.querySelector('.filter-paginator');
+        if (!filterPaginator) {
+            return;
+        }
+        
+        const paginatorLinks = filterPaginator.querySelectorAll('.paginator-link');
+        
+        paginatorLinks.forEach(link => {
+            const pageNum = link.getAttribute('data-page');
+            const url = new URL(baseUrl, window.location.origin);
+            
+            // Set page number
+            url.searchParams.set('p', pageNum);
+            
+            // Copy current parameters
+            currentParams.forEach((value, key) => {
+                if (key !== 'p') { // Don't override the page number
+                    url.searchParams.set(key, value);
+                }
+            });
+            
+            // Set the hx-get attribute
+            link.setAttribute('hx-get', url.toString());
+        });
+    }
+    
+    // Call setup function
+    setupPaginatorLinks();
+    
+    // Set up page size selector with correct endpoint
+    function setupPageSizeSelector() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+        
+        // Determine the correct endpoint
+        let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        // Ensure we don't double up the URL if already on the hxfilter-with-tags page
+        if (baseUrl.includes('/hxfilter-with-tags') && window.location.pathname.includes('/hxfilter-with-tags')) {
+            // Use current path instead to avoid double URL construction
+            baseUrl = window.location.pathname.replace(/\/$/, '');
+        }
+        
+        const pageSizeSelects = document.querySelectorAll('.filter-paginator .page-size-select');
+        pageSizeSelects.forEach(select => {
+            const url = new URL(baseUrl, window.location.origin);
+            
+            // Set page to 1 when page size changes
+            url.searchParams.set('p', '1');
+            
+            // Copy current parameters
+            currentParams.forEach((value, key) => {
+                if (key !== 'p' && key !== '_list_per_page') { // Don't override page or page size
+                    url.searchParams.set(key, value);
+                }
+            });
+            
+            // Set the hx-get attribute
+            select.setAttribute('hx-get', url.toString());
+        });
+    }
+    
+    // Call setup function
+    setupPageSizeSelector();
+    
+    // Initialize action toggle functionality
+    function initializeActionToggle() {
+        const actionToggle = document.getElementById('action-toggle');
+        const actionSelects = document.querySelectorAll('.action-select');
+        
+        if (actionToggle) {
+            actionToggle.addEventListener('change', function() {
+                actionSelects.forEach(checkbox => {
+                    checkbox.checked = actionToggle.checked;
+                });
+            });
+        }
+        
+        // Update action toggle state based on individual checkboxes
+        actionSelects.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const checkedBoxes = document.querySelectorAll('.action-select:checked');
+                const totalBoxes = actionSelects.length;
+                actionToggle.checked = checkedBoxes.length === totalBoxes;
+                actionToggle.indeterminate = checkedBoxes.length > 0 && checkedBoxes.length < totalBoxes;
+            });
+        });
+    }
+    
+    // Click-outside handler for preview box
+    document.addEventListener('click', function(e) {
+        const previewBox = document.querySelector('.toggle-preview-box[data-toggle-preview="true"]');
+        if (previewBox) {
+            // Check if click is outside the preview box and not on any toggle button
+            const clickedButton = e.target.closest('.toggle-header-btn');
+            const clickedInsidePreview = previewBox.contains(e.target);
+            
+            if (!clickedInsidePreview && !clickedButton) {
+                hidePreview();
+            }
+        }
+    });
+
+    // Also handle ESC key to close preview
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const previewBox = document.querySelector('.toggle-preview-box[data-toggle-preview="true"]');
+            if (previewBox) {
+                hidePreview();
+            }
+        }
+    });
+
+    // Make functions globally available
+    window.toggleContent = toggleContent;
+    window.initializeToggles = initializeToggles;
+    window.showPreview = showPreview;
+    window.hidePreview = hidePreview;
+    
+    // Initialize button fix for HTMX content
+    if (typeof initializeButtonFix === 'function') {
+        initializeButtonFix();
+    }
+    
+    // Error handling for HTMX responses
+    try {
+        // Initialize all functionality
+        initializeAllFunctionality();
+    } catch (error) {
+        console.error('Error initializing HTMX response functionality:', error);
+    }
+</script>
+
+{% if cl.result_list %}
+    <!-- HTMX Response Fragment - This will replace the existing htmx-results-container -->
+    {% include "admin/core/ps/paginator.html" with page_obj=cl.page_obj paginator=cl.paginator list_per_page=list_per_page name_filters=name_filters tag_filters=tag_filters current_name_filters=name_filters current_tag_filters=tag_filters is_htmx=True htmx_url=request.path page_range=page_range %}
+        
+        <!-- Use the same structure as Django's result_list template -->
+        <div class="results">
+            <table id="result_list">
+                <thead>
+                    <tr>
+                        <th scope="col" class="column-checkbox">
+                            <div class="text"><span><input type="checkbox" id="action-toggle"></span></div>
+                        </th>
+                        <th scope="col" class="column-name_display">
+                            <div class="text">Name</div>
+                        </th>
+                        <th scope="col" class="column-content_text_preview">
+                            <div class="text">Text</div>
+                        </th>
+                        
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for obj in cl.result_list %}
+                    <tr class="{% cycle 'row1' 'row2' %}" data-ps-id="{{ obj.id }}">
+                        <td class="field-checkbox">
+                            <input type="checkbox" name="_selected_action" value="{{ obj.id }}" class="action-select">
+                        </td>
+                        <th class="field-name_display">
+                            {{ obj.name_display|safe }}
+                        </th>
+                        <td class="field-content_text_preview">
+                            {% if obj.content_text_preview %}{% spaceless %}{{ obj.content_text_preview|safe }}{% endspaceless %}{% else %}<span class="empty">-</span>{% endif %}
+                        </td>
+                        
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% include "admin/core/ps/paginator.html" with page_obj=cl.page_obj paginator=cl.paginator list_per_page=list_per_page name_filters=name_filters tag_filters=tag_filters current_name_filters=name_filters current_tag_filters=tag_filters is_htmx=True htmx_url=request.path page_range=page_range %}
+{% else %}
+    <!-- HTMX Response Fragment - No results -->
+    {% if not name_filters and not tag_filters and not author_title_pairs %}
+        {% if show_no_filters_message %}
+        <div class="results" style="padding: 12px 16px; text-align: center;">
+            <p style="color: #888; font-size: 1.1em; margin: 2em 0;">
+                No filters are selected.
+            </p>
+        </div>
+        {% elif unique_rows %}
+        <div class="results" style="padding: 12px 16px;">
+            <table id="unique-rows-table" class="minimal-list" style="width:100%; border-collapse: collapse; font-size: 12px;">
+                <thead>
+                    <tr>
+                        <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                            Language
+                        </th>
+                        <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                            {% if current_sort == 'author' %}
+                                <a href="?sort=author&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                    Author {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                </a>
+                            {% else %}
+                                <a href="?sort=author&order=asc" style="text-decoration: none; color: #666;">
+                                    Author ↕
+                                </a>
+                            {% endif %}
+                        </th>
+                        <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                            Title
+                        </th>
+                        <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                            {% if current_sort == 'date' %}
+                                <a href="?sort=date&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                    Date {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                </a>
+                            {% else %}
+                                <a href="?sort=date&order=asc" style="text-decoration: none; color: #666;">
+                                    Date ↕
+                                </a>
+                            {% endif %}
+                        </th>
+                        <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                            Source
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in unique_rows %}
+                    <tr>
+                        <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.lang }}</td>
+                        <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.author }}</td>
+                        <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.title }}</td>
+                        <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.date }}</td>
+                        <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.source }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="results" style="padding: 12px 16px;">
+<pre style="white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 12px; line-height: 1.5; margin: 0;">
+{{ markdown_listing|default:"# Languages\n## —\n### —" }}
+</pre>
+        </div>
+        {% endif %}
+    {% else %}
+        {% include "admin/core/ps/paginator.html" with page_obj=cl.page_obj paginator=cl.paginator list_per_page=list_per_page name_filters=name_filters tag_filters=tag_filters current_name_filters=name_filters current_tag_filters=tag_filters is_htmx=True htmx_url=request.path page_range=page_range %}
+        <p style="text-align:center; margin: 2em 0; color: #888; font-size: 1.1em;">
+            {% if cl.full_result_count %}
+                {% blocktrans count cl.full_result_count as total_count %}
+                    {{ total_count }} result
+                {% plural %}
+                    {{ total_count }} results
+                {% endblocktrans %}
+            {% else %}
+                No results found.
+            {% endif %}
+        </p>
+    {% endif %}
+{% endif %}
+<!-- End HTMX Response Fragment --> 
+<!-- End HTMX Response Fragment --> 

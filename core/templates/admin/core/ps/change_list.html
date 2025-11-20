@@ -1,0 +1,2627 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_list %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="{% static 'admin/js/ps_column_resize.js' %}"></script>
+    <script src="{% static 'admin/js/ps_toggle.js' %}"></script>
+    <script src="{% static 'admin/js/tag_hierarchy_filter.js' %}?v=2.7&t={{ timestamp|default:'' }}"></script>
+    <script src="{% static 'admin/js/button_fix.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'admin/css/tag_hierarchy_filter.css' %}?v=2.0">
+    <link rel="stylesheet" href="{% static 'admin/css/annotation_editing.css' %}">
+    <!-- PS Hover Preview -->
+    <script src="{% static 'admin/js/ps_hover_preview.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'admin/css/ps_hover_preview.css' %}">
+    <style>
+    /* TEST: Make all pagination links bright red to see if CSS is working */
+    #main-paginator-top a,
+    #main-paginator-bottom a,
+    .main-paginator a {
+        background: red !important;
+        color: yellow !important;
+        border: 3px solid black !important;
+        font-size: 20px !important;
+        padding: 10px !important;
+    }
+    
+    /* TEST: Make current page bright green */
+    #main-paginator-top .this-page,
+    #main-paginator-bottom .this-page,
+    .main-paginator .this-page,
+    .main-paginator span.this-page {
+        background: white !important;
+        color: #333 !important;
+        border: 1px solid #ddd !important;
+        font-size: 0.8125rem !important;
+        padding: 2px 6px !important;
+        font-weight: bold !important;
+        text-decoration: none !important;
+    }
+    </style>
+    <script>
+        // Helper function to get CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        // Enhanced function to remove main paginators (define early)
+        function removeMainPaginators() {
+            // Only remove main paginators if filters are actually active
+            const hasActiveFilters = document.querySelectorAll('.filter-btn.active').length > 0;
+            const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+            
+            if (hasActiveFilters || hasTagFilters) {
+                var paginators = document.querySelectorAll('.main-paginator');
+                paginators.forEach(el => {
+                    el.remove();
+                });
+            }
+        }
+        
+        // Global popup manager to handle HTMX interference
+        window.popupManager = {
+            activePopup: null,
+            
+            setActivePopup: function(popup) {
+                this.activePopup = popup;
+            },
+            
+            clearActivePopup: function() {
+                this.activePopup = null;
+            },
+            
+            preservePopup: function() {
+                if (this.activePopup && document.body.contains(this.activePopup)) {
+                    this.activePopup.setAttribute('data-htmx-preserve', 'true');
+                }
+            },
+            
+            restorePopup: function() {
+                if (this.activePopup && document.body.contains(this.activePopup)) {
+                    this.activePopup.setAttribute('data-htmx-preserve', 'true');
+                }
+            }
+        };
+        
+        // Configure HTMX to include CSRF token and session cookies
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            // Wait for HTMX to be available
+            if (typeof htmx !== 'undefined' && htmx.config) {
+                // Configure HTMX to include CSRF token in all requests
+                const csrfToken = getCookie('csrftoken');
+                if (csrfToken) {
+                    // Ensure headers object exists
+                    if (!htmx.config.headers) {
+                        htmx.config.headers = {};
+                    }
+                    htmx.config.headers['X-CSRFToken'] = csrfToken;
+                }
+                
+                // Configure HTMX to include credentials (cookies) in all requests
+                htmx.config.includeIndicatorStyles = false;
+                htmx.config.withCredentials = true;
+            } else {
+                // HTMX not loaded yet, try again after a short delay
+                setTimeout(function() {
+                    if (typeof htmx !== 'undefined' && htmx.config) {
+                        const csrfToken = getCookie('csrftoken');
+                        if (csrfToken) {
+                            if (!htmx.config.headers) {
+                                htmx.config.headers = {};
+                            }
+                            htmx.config.headers['X-CSRFToken'] = csrfToken;
+                        }
+                        htmx.config.includeIndicatorStyles = false;
+                        htmx.config.withCredentials = true;
+                    }
+                }, 100);
+            }
+            
+            // Initialize the tag hierarchy filter
+            if (typeof initTagHierarchyFilter === 'function') {
+                initTagHierarchyFilter();
+            }
+        });
+        
+        // Add HTMX event listeners to re-initialize functionality after updates
+        document.addEventListener('htmx:afterSwap', function(event) {
+            // Preserve any active popups during HTMX updates
+            if (window.popupManager && window.popupManager.activePopup) {
+                window.popupManager.preservePopup();
+            }
+            
+            setTimeout(() => {
+                initializeToggles();
+                bindHTMXPageSizeSelectors();
+                initializePageSizeSync();
+                updatePageSizeSelectorsFromURL();
+                
+                // Restore the popup if it still exists
+                if (window.popupManager && window.popupManager.activePopup) {
+                    window.popupManager.restorePopup();
+                }
+            }, 100);
+        });
+        
+        document.addEventListener('htmx:afterRequest', function(event) {
+            setTimeout(() => {
+                try {
+                    initializeToggles();
+                    bindHTMXPageSizeSelectors();
+                    initializePageSizeSync();
+                    updatePageSizeSelectorsFromURL();
+                } catch (error) {
+                    console.error('Error in afterRequest handlers:', error);
+                }
+            }, 200);
+        });
+        
+        // Bind page size selector in HTMX container
+        function bindHTMXPageSizeSelectors() {
+            // Look for both main and HTMX-specific selectors
+            var mainSelects = document.querySelectorAll('.page-size-select:not(.htmx-page-size-select)');
+            var htmxSelects = document.querySelectorAll('.htmx-page-size-select');
+            var allSelects = document.querySelectorAll('.page-size-select');
+            
+            // Convert NodeLists to Arrays for compatibility
+            var mainSelectsArray = Array.from(mainSelects);
+            var htmxSelectsArray = Array.from(htmxSelects);
+            var allSelectsArray = Array.from(allSelects);
+            
+            // Sync all selectors to the first value if multiple exist
+            if (allSelectsArray.length >= 2) {
+                var firstValue = allSelectsArray[0].value;
+                allSelectsArray.forEach(function(select) {
+                    select.value = firstValue;
+                });
+            }
+            
+            // Bind main paginator selectors
+            mainSelectsArray.forEach(function(select, index) {
+                // Remove any existing event listeners to prevent duplicates
+                if (select._mainBound) {
+                    select.removeEventListener('change', select._mainChangeHandler);
+                }
+                
+                // Create new event handler for main paginator
+                select._mainChangeHandler = function(e) {
+                    e.preventDefault();
+                    
+                    var selectedValue = e.target.value;
+                    if (!selectedValue) return;
+                    
+                    // Sync all other selectors to this value
+                    allSelectsArray.forEach(function(s) {
+                        if (s !== e.target) {
+                            s.value = selectedValue;
+                        }
+                    });
+                    
+                    // Update URL and reload page for main paginator
+                    var currentUrl = new URL(window.location.href);
+                    currentUrl.searchParams.set('_list_per_page', selectedValue);
+                    currentUrl.searchParams.delete('p'); // Reset to first page
+                    window.location.href = currentUrl.toString();
+                };
+                
+                // Add the event listener
+                select.addEventListener('change', select._mainChangeHandler);
+                select._mainBound = true;
+            });
+            
+            // Bind HTMX paginator selectors
+            htmxSelectsArray.forEach(function(select, index) {
+                // Remove any existing event listeners to prevent duplicates
+                if (select._htmxBound) {
+                    select.removeEventListener('change', select._htmxChangeHandler);
+                }
+                
+                // Create new event handler for HTMX paginator
+                select._htmxChangeHandler = function(e) {
+                    e.preventDefault();
+                    
+                    // Set flag to prevent duplicate requests
+                    window.paginationInProgress = true;
+                    
+                    var selectedValue = e.target.value;
+                    if (!selectedValue) return;
+                    
+                    // Sync all other selectors to this value
+                    allSelectsArray.forEach(function(s) {
+                        if (s !== e.target) {
+                            s.value = selectedValue;
+                        }
+                    });
+                    
+                    // Determine the appropriate endpoint based on active filters
+                    var activeTextButtons = document.querySelectorAll('.texts-filter-btn.active');
+                    var textFilters = Array.from(activeTextButtons).map(b => b.getAttribute('data-filter'));
+                    var hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+                    var hasTextFilters = textFilters.length > 0;
+                    
+                    var baseUrl = "{% url 'custom_admin:core_ps_hxfilter_with_tags' %}";
+                    
+                    var params = '?p=1&_list_per_page=' + selectedValue;
+                    
+                    // Add text filters
+                    textFilters.forEach(function(f) {
+                        params += '&name_filter=' + encodeURIComponent(f);
+                    });
+                    
+                    // Add tag filters if they exist
+                    if (hasTagFilters) {
+                        var tagFiltersArray = Array.from(window.activeTagFilters);
+                        tagFiltersArray.slice(0, 15).forEach(tagName => {
+                            params += '&tag_filter=' + encodeURIComponent(tagName);
+                        });
+                    }
+                    
+                    var url = baseUrl + params;
+                    
+                    // Fallback to clear pagination flag after 5 seconds
+                    setTimeout(() => {
+                        if (window.paginationInProgress) {
+                            window.paginationInProgress = false;
+                    
+                        }
+                    }, 5000);
+                    
+                    if (typeof htmx !== 'undefined' && htmx.ajax) {
+                                            // Update the browser URL to reflect the new page size
+                    const urlObj = new URL(url, window.location.origin);
+                    window.history.replaceState({}, '', urlObj.toString());
+                    
+                    // Check if target element exists
+                    const targetElement = document.getElementById('htmx-results-container');
+                    if (!targetElement) {
+                        console.error('Target element #htmx-results-container not found');
+                        window.paginationInProgress = false;
+                        window.location.href = url;
+                        return;
+                    }
+                    
+                    // Use standard HTMX approach with better error handling
+                    htmx.ajax('GET', url, {
+                        target: '#htmx-results-container', 
+                        swap: 'innerHTML',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRFToken': getCookie('csrftoken')
+                        },
+                        withCredentials: true,
+                        beforeRequest: function(xhr) {
+                            // Ensure target element is visible and ready
+                            if (targetElement) {
+                                targetElement.style.display = 'block';
+                            }
+                        },
+                        afterRequest: function(xhr) {
+                            // Clear pagination flag after request completes
+                            window.paginationInProgress = false;
+                    
+                        }
+                    }).then(function(response) {
+                        // HTMX request successful
+                    }).catch(function(error) {
+                        console.error('HTMX request failed:', error);
+                        // Clear pagination flag on error
+                        window.paginationInProgress = false;
+                        // Fallback to page redirect
+                        window.location.href = url;
+                    });
+                    } else {
+                        window.paginationInProgress = false;
+                        window.location.href = url;
+                    }
+                };
+                
+                // Add the event listener
+                select.addEventListener('change', select._htmxChangeHandler);
+                select._htmxBound = true;
+            });
+        }
+        
+        // Make bindHTMXPageSizeSelectors globally available
+        // Initialize page size synchronization
+        function initializePageSizeSync() {
+            // Get current page size from URL or default to 25
+            const urlParams = new URLSearchParams(window.location.search);
+            const currentPageSize = urlParams.get('_list_per_page') || '25';
+            
+            // Set all page size selectors to the current value
+            const allPageSizeSelects = document.querySelectorAll('.page-size-select');
+            allPageSizeSelects.forEach(select => {
+                select.value = currentPageSize;
+            });
+        }
+        
+        // Update page size selectors from URL after HTMX updates
+        function updatePageSizeSelectorsFromURL() {
+            // Get the current URL from the browser
+            const currentUrl = new URL(window.location.href);
+            const currentPageSize = currentUrl.searchParams.get('_list_per_page') || '25';
+            
+            // Update all page size selectors to match the current URL
+            const allPageSizeSelects = document.querySelectorAll('.page-size-select');
+            
+            allPageSizeSelects.forEach(select => {
+                if (select.value !== currentPageSize) {
+                    select.value = currentPageSize;
+                }
+            });
+        }
+        
+        window.bindHTMXPageSizeSelectors = bindHTMXPageSizeSelectors;
+        window.initializePageSizeSync = initializePageSizeSync;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+    
+            // Initialize page size synchronization
+            initializePageSizeSync();
+            
+            // Initialize filter state from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            const activeFilters = urlParams.getAll('name_filter');
+    
+            
+            // Set initial button states
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const filterValue = btn.getAttribute('data-filter');
+                if (activeFilters.includes(filterValue)) {
+                    btn.classList.add('active');
+    
+                }
+            });
+            
+            // Handle filter button clicks
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    // Set flag to prevent MutationObserver interference
+                    window.filterButtonChangeInProgress = true;
+                    
+                    // Set a timeout to ensure the flag is cleared even if something goes wrong
+                    setTimeout(() => {
+                        window.filterButtonChangeInProgress = false;
+                    }, 5000);
+                    
+                    // Toggle button state
+                    if (this.classList.contains('active')) {
+                        this.classList.remove('active');
+                    } else {
+                        this.classList.add('active');
+                    }
+                    
+                    // Check if tag hierarchy filter is initialized and has active tag filters
+                    const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+                    
+                    // Build filter parameters
+                    const activeButtons = document.querySelectorAll('.filter-btn.active');
+                    const filters = Array.from(activeButtons).map(b => b.getAttribute('data-filter'));
+                    
+                    // Build URL with current filters
+                    if (filters.length > 0 || hasTagFilters) {
+                        // Use unified endpoint for both texts and tags
+                        const baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+                        const url = new URL(baseUrl, window.location.origin);
+                        filters.forEach(filter => {
+                            url.searchParams.append('name_filter', filter);
+                        });
+                        
+                        // Add tag filters if they exist
+                        if (hasTagFilters) {
+                            const tagFiltersArray = Array.from(window.activeTagFilters);
+                            tagFiltersArray.slice(0, 15).forEach(tagName => {
+                                url.searchParams.append('tag_filter', tagName);
+                            });
+                        }
+                        
+                        // Preserve current page size when switching to filtered mode
+                        const currentPageSize = document.querySelector('.page-size-select')?.value || '25';
+                        url.searchParams.set('_list_per_page', currentPageSize);
+            
+                        // Update the browser URL to reflect the new filters and preserve history
+                        const urlObj = new URL(url.toString(), window.location.origin);
+                        window.history.pushState({}, '', urlObj.toString());
+                        
+                        // Trigger HTMX request
+                        htmx.ajax('GET', url.toString(), {
+                            target: '#htmx-results-container',
+                            swap: 'innerHTML',
+                            timeout: 10000, // 10 second timeout
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRFToken': getCookie('csrftoken'),
+                                'Accept': 'text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8'
+                            },
+                            withCredentials: true,
+                            beforeRequest: function(xhr) {
+                                // HTMX request starting
+                            },
+                            afterRequest: function(xhr) {
+                                if (xhr.status === 302) {
+                                    console.error('Authentication required, redirecting to login');
+                                    window.location.href = '/admin/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+                                } else if (xhr.status >= 400) {
+                                    console.error('HTMX request failed');
+                                }
+                                
+                                // Clear flag to allow MutationObserver to work again
+                                window.filterButtonChangeInProgress = false;
+                            }
+                        });
+                        
+                        // Fallback: If HTMX request doesn't start within 1 second, clear flag
+                        setTimeout(() => {
+                            if (window.filterButtonChangeInProgress) {
+                                // Force clear the flag and try a fallback
+                                window.filterButtonChangeInProgress = false;
+                            }
+                        }, 1000);
+                    } else {
+                        // No filters active - redirect to main PS page
+                        const mainUrl = new URL("{% url 'admin:core_ps_changelist' %}", window.location.origin);
+                        
+                        // Preserve current page size
+                        const currentPageSize = document.querySelector('.page-size-select')?.value || '25';
+                        mainUrl.searchParams.set('_list_per_page', currentPageSize);
+                        
+                        // Clear HTMX container and show main results
+                        const htmxContainer = document.getElementById('htmx-results-container');
+                        
+                        if (htmxContainer) {
+                            htmxContainer.innerHTML = '';
+                            htmxContainer.style.display = 'none';
+                            htmxContainer.classList.remove('htmx-active');
+                        }
+                        
+                        window.location.href = mainUrl.toString();
+                        
+                        // Clear flag to allow MutationObserver to work again
+                        window.filterButtonChangeInProgress = false;
+                    }
+                    
+                    // Remove main paginators when filters are active
+                    if (filters.length > 0 || hasTagFilters) {
+                        document.body.classList.add('filters-active');
+                        removeMainPaginators();
+                    } else {
+                        document.body.classList.remove('filters-active');
+                    }
+                    
+                            // Re-initialize functionality after HTMX update
+        setTimeout(() => {
+            if (window.initializeColumnResizing) {
+                window.initializeColumnResizing();
+            }
+            initializeToggles();
+            
+            // Re-bind paginator event handlers
+            if (window.bindHTMXPageSizeSelectors) {
+                window.bindHTMXPageSizeSelectors();
+            }
+            if (window.initializePageSizeSync) {
+                window.initializePageSizeSync();
+            }
+            
+            // Set up paginator links with current URL parameters
+            if (window.setupPaginatorLinks) {
+                window.setupPaginatorLinks();
+            }
+            
+            // Set up page size selector with correct endpoint
+            if (window.setupPageSizeSelector) {
+                window.setupPageSizeSelector();
+            }
+            
+
+            
+            // Ensure flag is cleared
+            window.filterButtonChangeInProgress = false;
+        }, 100);
+                });
+            });
+            
+            // Initial state - remove main paginators if filters are active
+            const initialActiveFilters = document.querySelectorAll('.filter-btn.active');
+            const hasInitialTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+            if (initialActiveFilters.length > 0 || hasInitialTagFilters) {
+                document.body.classList.add('filters-active');
+                removeMainPaginators();
+            } else {
+                // Ensure HTMX container is not active on main page
+                const htmxContainer = document.getElementById('htmx-results-container');
+                if (htmxContainer) {
+                    htmxContainer.classList.remove('htmx-active');
+                }
+                // Ensure main paginators are visible when no filters are active
+                document.body.classList.remove('filters-active');
+            }
+            
+            // Initialize toggles on main page load
+    
+            initializeToggles();
+            
+            // Initialize main pagination page size selectors
+            const mainPageSizeSelects = document.querySelectorAll('.main-paginator .page-size-select');
+            mainPageSizeSelects.forEach(function(select) {
+                select.addEventListener('change', function(e) {
+                    e.preventDefault();
+                    
+                    const selectedValue = e.target.value;
+                    if (!selectedValue) return;
+                    
+                    // Update URL and reload page for main paginator
+                    const currentUrl = new URL(window.location.href);
+                    currentUrl.searchParams.set('_list_per_page', selectedValue);
+                    currentUrl.searchParams.delete('p'); // Reset to first page
+                    window.location.href = currentUrl.toString();
+                });
+            });
+            
+            // Also initialize after a delay to catch any late-loading content
+            setTimeout(initializeToggles, 500);
+            setTimeout(initializeToggles, 1000);
+        });
+        
+        // Make functions globally available
+        window.toggleContent = toggleContent;
+        window.initializeToggles = initializeToggles;
+        window.showPreview = showPreview;
+        window.hidePreview = hidePreview;
+        
+        // Main pagination navigation functions
+        function goToPage(pageNum) {
+            const currentUrl = new URL(window.location.href);
+            currentUrl.searchParams.set('p', pageNum);
+            window.location.href = currentUrl.toString();
+        }
+        
+        function goToFilterPage(pageNum) {
+            // This function is used by filter pagination
+    
+            
+            // Set flag to prevent duplicate requests
+            window.paginationInProgress = true;
+            
+            // Get all active filters properly
+            const activeTextButtons = document.querySelectorAll('.texts-filter-btn.active');
+            const textFilters = Array.from(activeTextButtons).map(b => b.getAttribute('data-filter'));
+            const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+            const hasTextFilters = textFilters.length > 0;
+            
+            // Determine the appropriate endpoint based on active filters
+            let baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+            
+            const url = new URL(baseUrl, window.location.origin);
+            url.searchParams.set('p', pageNum);
+            
+            // Add current page size
+            const currentPageSize = document.querySelector('.page-size-select')?.value || '25';
+            url.searchParams.set('_list_per_page', currentPageSize);
+            
+            // Add text filters
+            textFilters.forEach(function(f) {
+                url.searchParams.append('name_filter', f);
+            });
+            
+            // Add tag filters if they exist
+            if (hasTagFilters) {
+                const tagFiltersArray = Array.from(window.activeTagFilters);
+                tagFiltersArray.slice(0, 15).forEach(tagName => {
+                    url.searchParams.append('tag_filter', tagName);
+                });
+            }
+            
+            // Update the browser URL and preserve history
+            window.history.pushState({}, '', url.toString());
+            
+            // Trigger HTMX request
+    
+            
+            // Fallback to clear pagination flag after 5 seconds
+            setTimeout(() => {
+                if (window.paginationInProgress) {
+                    window.paginationInProgress = false;
+            
+                }
+            }, 5000);
+            if (typeof htmx !== 'undefined' && htmx.ajax) {
+        
+                
+                // Check if target element exists
+                const targetElement = document.getElementById('htmx-results-container');
+                if (!targetElement) {
+                    console.error('Target element #htmx-results-container not found');
+                    window.paginationInProgress = false;
+                    window.location.href = url.toString();
+                    return;
+                }
+                
+                htmx.ajax('GET', url.toString(), {
+                    target: '#htmx-results-container',
+                    swap: 'innerHTML',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    withCredentials: true,
+                    beforeRequest: function(xhr) {
+                        // Ensure target element is visible and ready
+                        if (targetElement) {
+                            targetElement.style.display = 'block';
+                        }
+                    },
+                    afterRequest: function(xhr) {
+                        // Clear pagination flag after request completes
+                        window.paginationInProgress = false;
+                
+                    }
+                });
+            } else {
+        
+                window.paginationInProgress = false;
+                window.location.href = url.toString();
+            }
+        }
+        
+        // Make URLs available to JavaScript
+        window.hxfilterWithTagsUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        window.hxfilterUrl = window.hxfilterWithTagsUrl; // Canonical unified endpoint
+        
+        // Inline editing functionality - define globally
+        function startEdit(button) {
+            const cell = button.closest('.editable-cell');
+            const content = cell.querySelector('.editable-content');
+            const originalHtml = content.innerHTML;
+            
+            // Store original HTML content for cancel functionality
+            content.setAttribute('data-original', originalHtml);
+            
+            // Get the original text with hyperlink formatting from the data attribute
+            const originalText = cell.dataset.originalText || '';
+            
+            // Create textarea
+            const textarea = document.createElement('textarea');
+            textarea.className = 'editable-textarea';
+            textarea.value = originalText;
+            
+            // If the textarea is empty, add a placeholder
+            if (!originalText.trim()) {
+                textarea.placeholder = 'Enter text here... (You can add hyperlinks by selecting text and clicking "Add Link")';
+            }
+            
+            // Create controls
+            const controls = document.createElement('div');
+            controls.className = 'edit-controls';
+            controls.innerHTML = `
+                <button type="button" class="save-btn" onclick="saveEdit(this)">Save</button>
+                <button type="button" class="cancel-btn" onclick="cancelEdit(this)">Cancel</button>
+                <button type="button" class="edit-btn" onclick="addHyperlink(this)">Add Link</button>
+                <button type="button" class="remove-link-btn" onclick="removeHyperlink(this)">Remove Link</button>
+            `;
+            
+            // Replace content with textarea
+            content.innerHTML = '';
+            content.appendChild(textarea);
+            content.appendChild(controls);
+            content.classList.add('editing');
+            
+            // Auto-resize textarea to fit content
+            autoResizeTextarea(textarea);
+            
+            // Focus textarea and position cursor at the beginning
+            textarea.focus();
+            textarea.setSelectionRange(0, 0);
+        }
+        
+        function saveEdit(button) {
+            const cell = button.closest('.editable-cell');
+            const content = cell.querySelector('.editable-content');
+            const textarea = cell.querySelector('.editable-textarea');
+            const psId = cell.dataset.psId;
+            const field = cell.dataset.field;
+            
+            const newValue = textarea.value;
+            
+            // Show loading state
+            cell.classList.add('loading');
+            
+            // Send AJAX request to save
+            fetch('{% url "admin:core_ps_save_inline" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    ps_id: psId,
+                    field: field,
+                    value: newValue
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // The server returns the complete HTML with linked names, so we just need to add the edit controls
+                    // Create a wrapper div to hold both the content and edit controls
+                    const wrapper = document.createElement('div');
+                    wrapper.innerHTML = data.html;
+                    
+                    // Add the edit controls
+                    const editControls = document.createElement('div');
+                    editControls.className = 'edit-controls';
+                    editControls.innerHTML = '<button type="button" class="edit-btn" onclick="startEdit(this)">Edit</button>';
+                    wrapper.appendChild(editControls);
+                    
+                    // Replace the content
+                    content.innerHTML = wrapper.innerHTML;
+                    
+                    // Update the original text data attribute for future edits
+                    cell.dataset.originalText = newValue;
+                    
+                    // Check if tags were added (look for hyperlink patterns in the new value)
+                    const tagPattern = /\[object=Tag_[^\]]+\]/g;
+                    const oldValue = cell.dataset.originalText || '';
+                    const oldTags = (oldValue.match(tagPattern) || []).length;
+                    const newTags = (newValue.match(tagPattern) || []).length;
+                    
+                    // If more tags were added, increment the chronometer
+                    if (newTags > oldTags) {
+                        const tagsAdded = newTags - oldTags;
+                        for (let i = 0; i < tagsAdded; i++) {
+                            incrementTagsAdded();
+                        }
+                    }
+                    
+                    content.classList.remove('editing');
+                    cell.classList.remove('loading');
+                } else {
+                    alert('Error saving: ' + data.error);
+                    cell.classList.remove('loading');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error saving changes');
+                cell.classList.remove('loading');
+            });
+        }
+        
+        function cancelEdit(button) {
+            const cell = button.closest('.editable-cell');
+            const content = cell.querySelector('.editable-content');
+            const originalText = content.getAttribute('data-original') || '';
+            
+            // Restore original content with edit controls
+            content.innerHTML = originalText + '<div class="edit-controls"><button class="edit-btn" onclick="startEdit(this)">Edit</button></div>';
+            content.classList.remove('editing');
+        }
+        
+        function autoResizeTextarea(textarea) {
+            // Reset height to auto first to get accurate scrollHeight
+            textarea.style.height = 'auto';
+            
+            // Get the computed styles
+            const computedStyle = window.getComputedStyle(textarea);
+            const lineHeight = parseInt(computedStyle.lineHeight) || 20;
+            const paddingTop = parseInt(computedStyle.paddingTop) || 8;
+            const paddingBottom = parseInt(computedStyle.paddingBottom) || 8;
+            const borderTop = parseInt(computedStyle.borderTopWidth) || 1;
+            const borderBottom = parseInt(computedStyle.borderBottomWidth) || 1;
+            
+            // Calculate the total padding and border
+            const totalPadding = paddingTop + paddingBottom;
+            const totalBorder = borderTop + borderBottom;
+            
+            // Get the scroll height (actual content height)
+            const scrollHeight = textarea.scrollHeight;
+            
+            // Calculate the required height: scrollHeight + padding + border
+            const requiredHeight = Math.max(100, scrollHeight + totalPadding + totalBorder);
+            
+            // Set the height
+            textarea.style.height = requiredHeight + 'px';
+            
+            // Add event listener for dynamic resizing as user types
+            textarea.addEventListener('input', function() {
+                // Reset height to auto to recalculate
+                this.style.height = 'auto';
+                const newScrollHeight = this.scrollHeight;
+                const newHeight = Math.max(100, newScrollHeight + totalPadding + totalBorder);
+                this.style.height = newHeight + 'px';
+            });
+            
+            // Also handle paste events
+            textarea.addEventListener('paste', function() {
+                // Small delay to ensure content is pasted before resizing
+                setTimeout(() => {
+                    this.style.height = 'auto';
+                    const newScrollHeight = this.scrollHeight;
+                    const newHeight = Math.max(100, newScrollHeight + totalPadding + totalBorder);
+                    this.style.height = newHeight + 'px';
+                }, 10);
+            });
+        }
+        
+        function incrementTagsAdded() {
+            if (window.chronometer) {
+                window.chronometer.incrementTagsAdded();
+            }
+        }
+        
+        function showSuccessMessage(message) {
+            // Create success message element
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success-message';
+            successDiv.textContent = message;
+            
+            // Add to page
+            document.body.appendChild(successDiv);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                if (successDiv.parentNode) {
+                    successDiv.parentNode.removeChild(successDiv);
+                }
+            }, 3000);
+        }
+        
+        function addHyperlink(button) {
+    
+            
+            const cell = button.closest('.editable-cell');
+            
+            let textarea;
+            if (cell) {
+                textarea = cell.querySelector('.editable-textarea');
+            } else {
+                // For testing, use the test textarea
+                textarea = document.getElementById('test-textarea');
+            }
+            
+            if (!textarea) {
+                console.error('No textarea found');
+                return;
+            }
+            
+            const selectedText = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+            
+            if (!selectedText) {
+                alert('Please select text to add a hyperlink');
+                return;
+            }
+            
+    
+            
+            // Create inline popup similar to regular admin interface
+            const fieldName = cell.dataset.field;
+            
+            // Remove any existing popup
+            const existingPopup = document.querySelector('.hyperlink-popup-overlay');
+            if (existingPopup) {
+                existingPopup.remove();
+            }
+            
+            // Create a simple modal dialog instead of a complex popup
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            `;
+            
+            const dialog = document.createElement('div');
+            dialog.style.cssText = `
+                background: white;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                width: 600px;
+                max-height: 80vh;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+            `;
+            
+            const header = document.createElement('div');
+            header.style.cssText = `
+                background: #007bff;
+                color: white;
+                padding: 15px 20px;
+                font-size: 18px;
+                font-weight: bold;
+                position: relative;
+            `;
+            header.textContent = 'Add Hyperlink';
+            
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '×';
+            closeBtn.style.cssText = `
+                position: absolute;
+                top: 10px;
+                right: 15px;
+                background: none;
+                border: none;
+                color: white;
+                font-size: 24px;
+                cursor: pointer;
+                font-weight: bold;
+            `;
+            closeBtn.onclick = () => {
+                if (modal._observer) {
+                    modal._observer.disconnect();
+                }
+                modal.remove();
+            };
+            header.appendChild(closeBtn);
+            
+            const content = document.createElement('div');
+            content.style.cssText = `
+                padding: 20px;
+                flex: 1;
+                overflow-y: auto;
+            `;
+            
+            // Add selected text display
+            const selectedTextDiv = document.createElement('div');
+            selectedTextDiv.style.cssText = `
+                background: #e9ecef;
+                padding: 10px;
+                border-radius: 4px;
+                margin-bottom: 20px;
+                font-style: italic;
+            `;
+            selectedTextDiv.innerHTML = `<strong>Selected text:</strong> "${selectedText}"`;
+            
+            // Add table filter
+            const filterDiv = document.createElement('div');
+            filterDiv.style.cssText = 'margin-bottom: 20px;';
+            filterDiv.innerHTML = `
+                <label for="table-filter" style="display: block; margin-bottom: 5px; font-weight: 500;">Filter by table:</label>
+                <select id="table-filter" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                    <option value="">All tables</option>
+                    <option value="PS">PS</option>
+                    <option value="Tag" selected>Tag</option>
+                    <option value="QU">QU</option>
+                </select>
+            `;
+            
+            // Add search input
+            const searchDiv = document.createElement('div');
+            searchDiv.style.cssText = 'margin-bottom: 20px;';
+            searchDiv.innerHTML = `
+                <label for="inline-search-input" style="display: block; margin-bottom: 5px; font-weight: 500;">Search:</label>
+                <input type="text" id="inline-search-input" class="search-input" placeholder="Search records..." style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; box-sizing: border-box;">
+            `;
+            
+            // Add options container
+            const optionsContainer = document.createElement('div');
+            optionsContainer.id = 'options-container';
+            optionsContainer.style.cssText = `
+                max-height: 400px;
+                overflow-y: auto;
+                border: 1px solid #dee2e6;
+                border-radius: 4px;
+            `;
+            
+            // Add create new button
+            const createNewBtn = document.createElement('button');
+            createNewBtn.textContent = 'Create New Record';
+            createNewBtn.style.cssText = `
+                background: #28a745;
+                color: white;
+                padding: 10px 15px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 14px;
+                margin-top: 15px;
+                margin-right: 10px;
+            `;
+            createNewBtn.onclick = () => {
+                showCreateForm(content, fieldName, selectedText);
+            };
+            
+            // Add Done button
+            const doneBtn = document.createElement('button');
+            doneBtn.textContent = 'Done';
+            doneBtn.style.cssText = `
+                background: #007bff;
+                color: white;
+                padding: 10px 15px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 14px;
+                margin-top: 15px;
+            `;
+            doneBtn.onclick = () => {
+                modal.remove();
+            };
+            
+            content.appendChild(selectedTextDiv);
+            content.appendChild(filterDiv);
+            content.appendChild(searchDiv);
+            content.appendChild(optionsContainer);
+            content.appendChild(createNewBtn);
+            content.appendChild(doneBtn);
+            
+            dialog.appendChild(header);
+            dialog.appendChild(content);
+            modal.appendChild(dialog);
+            
+            // Add to body
+            document.body.appendChild(modal);
+
+            
+            // Prevent modal from closing when clicking inside it
+            dialog.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+            
+            // Close modal when clicking outside
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+            
+
+            
+            // Load initial options with Tag filter by default
+            loadHyperlinkOptions(fieldName, selectedText, 'Tag', optionsContainer, textarea, modal);
+            
+
+            
+            // Add event listeners with debouncing to prevent rapid requests
+            setTimeout(() => {
+                const searchInput = document.getElementById('inline-search-input');
+                const tableFilterSelect = document.getElementById('table-filter');
+                
+                let searchTimeout;
+                let filterTimeout;
+                
+                if (tableFilterSelect) {
+                    tableFilterSelect.addEventListener('change', function() {
+                        clearTimeout(filterTimeout);
+                        filterTimeout = setTimeout(() => {
+                            const tableFilter = this.value;
+                            const searchTerm = searchInput ? searchInput.value : '';
+                            loadHyperlinkOptions(fieldName, selectedText, tableFilter, optionsContainer, textarea, modal, searchTerm);
+                        }, 300);
+                    });
+                }
+                
+                if (searchInput) {
+                    searchInput.addEventListener('input', function(e) {
+                        clearTimeout(searchTimeout);
+                        const searchTerm = this.value;
+                        searchTimeout = setTimeout(() => {
+                            const tableFilter = tableFilterSelect ? tableFilterSelect.value : 'Tag';
+                            loadHyperlinkOptions(fieldName, selectedText, tableFilter, optionsContainer, textarea, modal, searchTerm);
+                        }, 300);
+                    });
+                    
+                    searchInput.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter') {
+                            clearTimeout(searchTimeout);
+                            const searchTerm = this.value;
+                            const tableFilter = tableFilterSelect ? tableFilterSelect.value : 'Tag';
+                            loadHyperlinkOptions(fieldName, selectedText, tableFilter, optionsContainer, textarea, modal, searchTerm);
+                        }
+                    });
+                    
+                    searchInput.focus();
+                }
+            }, 100);
+        }
+        
+        function removeHyperlink(button) {
+    
+            
+            // Prevent any default button behavior
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const cell = button.closest('.editable-cell');
+            const textarea = cell.querySelector('.editable-textarea');
+            const selectedText = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+            
+            if (!selectedText) {
+                alert('Please select text to remove hyperlink');
+                return false; // Prevent form submission
+            }
+            
+            // Check if the selected text contains hyperlink formatting
+            const hyperlinkPattern = /\[object=[^\]]*\]([^[]*)\[\/object\]/g;
+            const matches = selectedText.match(hyperlinkPattern);
+            
+            if (!matches) {
+                alert('No hyperlink found in the selected text');
+                return false; // Prevent form submission
+            }
+            
+            // Remove hyperlink formatting from the selected text
+            let newValue = selectedText;
+            matches.forEach(match => {
+                // Extract the text content from the hyperlink
+                const textMatch = match.match(/\[object=[^\]]*\]([^[]*)\[\/object\]/);
+                if (textMatch) {
+                    const plainText = textMatch[1];
+                    newValue = newValue.replace(match, plainText);
+                }
+            });
+            
+            // Replace the selected text with the plain text
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const before = textarea.value.substring(0, start);
+            const after = textarea.value.substring(end);
+            textarea.value = before + newValue + after;
+            
+            // Set cursor position after the modified text
+            const newPosition = start + newValue.length;
+            textarea.setSelectionRange(newPosition, newPosition);
+            textarea.focus();
+            
+    
+            return false; // Prevent form submission
+        }
+        
+        
+
+        function loadHyperlinkOptions(fieldName, selectedText, tableFilter, container, textarea, overlay, searchTerm = '') {
+            // Show loading state
+            container.innerHTML = '<div style="padding: 15px; text-align: center; color: #6c757d;">Loading options...</div>';
+            
+            // Load real data from the tag API
+            fetch('/admin/core/tag/get_tag_list/')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.tags && data.tags.length > 0) {
+                        // Convert tag data to the expected format
+                        let options = data.tags.map(tag => ({
+                            'id': tag.code,
+                            'name': tag.name,
+                            'table_name': 'Tag',
+                            'instance': '1',
+                            'rgb': tag.rgb || '#666666'
+                        }));
+                        
+                        // Filter by table if specified
+                        if (tableFilter && tableFilter !== '') {
+                            options = options.filter(option => option.table_name === tableFilter);
+                        }
+                        
+                        // Filter by search term if provided
+                        if (searchTerm) {
+                            options = options.filter(option => 
+                                option.name.toLowerCase().includes(searchTerm.toLowerCase())
+                            );
+                        }
+                        
+                        displayHyperlinkOptions(options, container, textarea, overlay, selectedText);
+                    } else {
+                        container.innerHTML = '<div style="padding: 15px; text-align: center; color: #6c757d;">No tags found.</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading hyperlink options:', error);
+                    container.innerHTML = '<div style="padding: 15px; text-align: center; color: #6c757d;">Error loading options. Please try again.</div>';
+                });
+        }
+        
+        function displayHyperlinkOptions(options, container, textarea, overlay, selectedText) {
+            container.innerHTML = '';
+            
+            if (options.length === 0) {
+                container.innerHTML = '<div style="padding: 15px; text-align: center; color: #6c757d;">No options available. Try searching for a different term.</div>';
+                return;
+            }
+            
+            // Add instruction at the top
+            const instructionDiv = document.createElement('div');
+            instructionDiv.style.cssText = `
+                padding: 10px 15px;
+                background: #e3f2fd;
+                border-left: 4px solid #2196f3;
+                margin-bottom: 10px;
+                color: #1976d2;
+                font-size: 14px;
+            `;
+            instructionDiv.textContent = 'Click on an option below to select it, then click "Add" to create the hyperlink.';
+            container.appendChild(instructionDiv);
+            
+            options.forEach((option, index) => {
+                const item = document.createElement('div');
+                item.style.cssText = `
+                    padding: 10px 15px;
+                    border-bottom: 1px solid #f8f9fa;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    transition: background-color 0.2s ease;
+                `;
+                item.onmouseover = () => item.style.backgroundColor = '#f8f9fa';
+                item.onmouseout = () => item.style.backgroundColor = '';
+                item.onclick = () => {
+                    // Add visual feedback
+                    item.style.backgroundColor = '#007bff';
+                    item.style.color = 'white';
+                    setTimeout(() => {
+                        selectOptionForAdding(option, container, textarea, overlay, selectedText);
+                    }, 200);
+                };
+                
+                const colorDiv = document.createElement('div');
+                colorDiv.style.cssText = `
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 50%;
+                    border: 1px solid #ccc;
+                    background-color: ${option.rgb || '#666666'};
+                `;
+                
+                const nameDiv = document.createElement('div');
+                nameDiv.style.cssText = 'flex: 1; font-weight: 500;';
+                nameDiv.textContent = option.name;
+                
+                const tableDiv = document.createElement('div');
+                tableDiv.style.cssText = `
+                    color: #6c757d;
+                    font-size: 12px;
+                    background: #e9ecef;
+                    padding: 2px 6px;
+                    border-radius: 3px;
+                `;
+                tableDiv.textContent = option.table_name;
+                
+                item.appendChild(colorDiv);
+                item.appendChild(nameDiv);
+                item.appendChild(tableDiv);
+                container.appendChild(item);
+            });
+        }
+        
+        function selectOptionForAdding(option, container, textarea, overlay, selectedText) {
+            // Clear the container and show the selected option with Add button
+            container.innerHTML = '';
+            
+            const selectedItem = document.createElement('div');
+            selectedItem.style.cssText = `
+                padding: 15px;
+                border: 2px solid #007bff;
+                border-radius: 4px;
+                background: #f8f9fa;
+                margin-bottom: 15px;
+            `;
+            
+            selectedItem.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                    <div style="width: 16px; height: 16px; border-radius: 50%; border: 1px solid #ccc; background-color: ${option.rgb || '#666666'};"></div>
+                    <div style="flex: 1; font-weight: 500;">${option.name}</div>
+                    <div style="color: #6c757d; font-size: 12px; background: #e9ecef; padding: 2px 6px; border-radius: 3px;">${option.table_name}</div>
+                </div>
+                <div style="color: #6c757d; font-size: 14px;">Selected: "${selectedText}"</div>
+            `;
+            
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.cssText = `
+                display: flex;
+                gap: 10px;
+                margin-top: 10px;
+            `;
+            
+            const addButton = document.createElement('button');
+            addButton.textContent = 'Add';
+            addButton.style.cssText = `
+                background: #28a745;
+                color: white;
+                padding: 8px 16px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 14px;
+            `;
+            addButton.onclick = () => {
+                selectHyperlinkOption(option, textarea, overlay, selectedText);
+            };
+            
+            const backButton = document.createElement('button');
+            backButton.textContent = 'Back';
+            backButton.style.cssText = `
+                background: #6c757d;
+                color: white;
+                padding: 8px 16px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 14px;
+            `;
+            backButton.onclick = () => {
+                // Reload the options to go back to the list
+                const fieldName = 'content_text'; // This is always the field name in tagging mode
+                const tableFilter = document.getElementById('table-filter').value;
+                const searchTerm = document.getElementById('inline-search-input').value;
+                loadHyperlinkOptions(fieldName, selectedText, tableFilter, container, textarea, overlay, searchTerm);
+            };
+            
+            buttonContainer.appendChild(addButton);
+            buttonContainer.appendChild(backButton);
+            selectedItem.appendChild(buttonContainer);
+            container.appendChild(selectedItem);
+        }
+        
+        function selectHyperlinkOption(option, textarea, overlay, selectedText) {
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const before = textarea.value.substring(0, start);
+            const after = textarea.value.substring(end);
+            
+            // Check if there's already a hyperlink for this text
+            const existingPattern = new RegExp(`\\[object=[^\\]]*\\]${selectedText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\[/object\\]`, 'g');
+            const existingMatch = textarea.value.match(existingPattern);
+            
+            let newValue;
+            if (existingMatch) {
+                // There's already a hyperlink for this text, add to it
+                const existingHyperlink = existingMatch[0];
+                const objectMatch = existingHyperlink.match(/\[object=([^\]]+)\]/);
+                
+                if (objectMatch) {
+                    const existingObjects = objectMatch[1];
+                    const newObject = `${option.table_name}_${option.id}_${option.instance}`;
+                    
+                    // Check if this object is already in the list
+                    if (!existingObjects.includes(newObject)) {
+                        const newObjects = existingObjects + '|' + newObject;
+                        const newHyperlink = `[object=${newObjects}]${selectedText}[/object]`;
+                        newValue = textarea.value.replace(existingHyperlink, newHyperlink);
+                    } else {
+                        // Object already exists, don't add duplicate
+                        newValue = textarea.value;
+                    }
+                } else {
+                    newValue = textarea.value;
+                }
+            } else {
+                // No existing hyperlink, create new one
+                const hyperlinkText = `[object=${option.table_name}_${option.id}_${option.instance}]${selectedText}[/object]`;
+                newValue = before + hyperlinkText + after;
+            }
+            
+            textarea.value = newValue;
+            
+            // Set cursor position after the text
+            const newPosition = start + selectedText.length;
+            textarea.setSelectionRange(newPosition, newPosition);
+            textarea.focus();
+            
+            // Increment chronometer for tag addition
+            incrementTagsAdded();
+            
+            // Show success message
+            showSuccessMessage(`Added hyperlink for "${selectedText}" to ${option.name}`);
+            
+            // Don't close popup - allow adding more hyperlinks
+            // overlay.remove();
+        }
+        
+        function showCreateForm(content, fieldName, selectedText) {
+            // Remove existing create form if any
+            const existingForm = content.querySelector('.create-form');
+            if (existingForm) {
+                existingForm.remove();
+                return;
+            }
+            
+            const formDiv = document.createElement('div');
+            formDiv.className = 'create-form';
+            formDiv.style.cssText = `
+                padding: 20px;
+                background: #f8f9fa;
+                border-radius: 4px;
+                margin-bottom: 20px;
+            `;
+            
+            formDiv.innerHTML = `
+                <h3 style="margin-top: 0; color: #495057;">Create New Record</h3>
+                <p style="color: #6c757d; margin-bottom: 20px;">Selected text: "${selectedText}"</p>
+                
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 500;">Table Type:</label>
+                    <select id="create-table" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; box-sizing: border-box; background-color: #f8f9fa;" disabled>
+                        <option value="Tag" selected>Tag</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 500;">Name (Required):</label>
+                    <input type="text" id="create-name" placeholder="Enter name" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; box-sizing: border-box;">
+                </div>
+                <div id="create-extra-fields"></div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="button" id="create-submit-btn" style="background: #007bff; color: white; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Create</button>
+                    <button type="button" onclick="this.closest('.create-form').remove()" style="background: #6c757d; color: white; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
+                </div>
+            `;
+            
+            content.appendChild(formDiv);
+            
+            // Add event listeners
+            const submitBtn = document.getElementById('create-submit-btn');
+            
+            // Auto-fill name with selected text
+            const nameInput = document.getElementById('create-name');
+            if (nameInput) {
+                nameInput.value = selectedText;
+                nameInput.focus();
+            }
+            
+            // Handle create button click
+            submitBtn.addEventListener('click', function() {
+                createNewRecord(fieldName, selectedText);
+            });
+            
+            updateCreateFormFields();
+        }
+        
+        function updateCreateFormFields() {
+            // Table type is always Tag, so always show Tag fields
+            const extraFields = document.getElementById('create-extra-fields');
+            
+            extraFields.innerHTML = `
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 500;">Fileable Under:</label>
+                    <div class="fileable-under-container" style="display: flex; gap: 5px; align-items: center; position: relative;">
+                        <input type="text" id="create-fileable-under" placeholder="Select or type fileable under" readonly style="flex: 1; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; box-sizing: border-box;">
+                        <button type="button" id="fileable-under-btn" class="fileable-link-btn" style="background: #007bff; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">Select</button>
+                        <div id="fileable-dropdown-create" class="fileable-dropdown" style="display: none; position: absolute; top: 100%; left: 0; z-index: 1001; background: white; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); min-width: 200px; max-height: 300px; overflow-y: auto;">
+                            <div class="fileable-search" style="padding: 10px; border-bottom: 1px solid #eee;">
+                                <input type="text" placeholder="Search tags..." class="fileable-search-input" style="width: 100%; padding: 5px; border: 1px solid #ddd; border-radius: 3px; font-size: 12px;">
+                            </div>
+                            <div class="fileable-options" style="max-height: 200px; overflow-y: auto;"></div>
+                            <div class="fileable-create-new" style="padding: 10px; border-top: 1px solid #eee;">
+                                <button type="button" class="create-new-tag-btn" style="background: #28a745; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 11px; width: 100%;">+ Create New Tag</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 500;">RGB Color:</label>
+                    <div class="rgb-dropdown-container" style="display: flex; align-items: center; gap: 8px; position: relative;">
+                                                    <div class="rgb-color-square-clickable" 
+                                 onclick="toggleCreateFormColorDropdown('create-rgb')" 
+                                 onmousedown="event.preventDefault(); event.stopPropagation();"
+                             style="background-color: #ccc; 
+                                    width: 32px; 
+                                    height: 32px; 
+                                    border: 2px solid #ccc; 
+                                    border-radius: 4px; 
+                                    box-shadow: 0 1px 3px rgba(0,0,0,0.2); 
+                                    cursor: pointer; 
+                                    position: relative;
+                                    flex-shrink: 0;
+                                    transition: transform 0.2s ease;">
+                        </div>
+                        <span class="rgb-code-text" style="min-width: 90px; font-family: 'Courier New', monospace; font-size: 12px; color: #666; font-weight: 500;">None</span>
+                        <input type="hidden" id="create-rgb" value="">
+                        <div id="color-dropdown-create-rgb" 
+                             style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1001; box-shadow: 0 2px 8px rgba(0,0,0,0.2); min-width: 140px; max-height: 300px; overflow-y: auto;"
+                             onmousedown="event.preventDefault(); event.stopPropagation();">
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-bottom: 10px; padding: 8px; background: #e3f2fd; border-left: 4px solid #2196f3; color: #1976d2; font-size: 12px;">
+                    <strong>Note:</strong> Object ID will be automatically generated as a unique value.
+                </div>
+            `;
+            
+            // Initialize fileable under functionality
+            setTimeout(() => {
+                initCreateFormFileableUnderWidget();
+                // Initialize RGB dropdown
+                initCreateFormRGBDropdown();
+            }, 200);
+        }
+        
+        function createNewRecord(fieldName, selectedText) {
+            // Table type is always Tag
+            const table = 'Tag';
+            
+            // Get form elements with safety checks
+            const nameInput = document.getElementById('create-name');
+            const fileableUnderInput = document.getElementById('create-fileable-under');
+            const rgbInput = document.getElementById('create-rgb');
+            
+            // Check if all required elements exist
+            if (!nameInput) {
+                console.error('create-name input not found');
+                alert('Error: Form elements not found. Please try again.');
+                return;
+            }
+            
+            const name = nameInput.value;
+            
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('table_name', table);
+            formData.append('name', name);
+            formData.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+            
+            // Always Tag fields - with safety checks
+            const fileableUnder = fileableUnderInput ? fileableUnderInput.value : '';
+            const rgb = rgbInput ? rgbInput.value : '#000000';
+            if (fileableUnder) formData.append('fileable_under', fileableUnder);
+            formData.append('rgb', rgb);
+            
+            fetch('/admin/create-record/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    // Show success message
+                    showSuccessMessage(`Tag "${data.name}" created successfully!`);
+                    
+                    // Insert the new hyperlink directly
+                    const textarea = document.querySelector('.editable-textarea');
+                    if (!textarea) {
+                        console.error('Textarea not found');
+                        alert('Error: Textarea not found. Please try again.');
+                        return;
+                    }
+                    
+                    const start = textarea.selectionStart;
+                    const end = textarea.selectionEnd;
+                    const hyperlinkText = `[object=${table}_${data.code}_${data.instance}]${selectedText}[/object]`;
+                    
+                    // Replace selected text with hyperlink
+                    const before = textarea.value.substring(0, start);
+                    const after = textarea.value.substring(end);
+                    textarea.value = before + hyperlinkText + after;
+                    
+                    // Set cursor position after hyperlink
+                    const newPosition = start + hyperlinkText.length;
+                    textarea.setSelectionRange(newPosition, newPosition);
+                    textarea.focus();
+                    
+                    // Show message to user that they need to save manually
+                    showSuccessMessage('Tag created! Please click "Save" to persist the changes.');
+                    
+                    // Don't auto-save - let user save manually to avoid timing issues
+                    // setTimeout(() => {
+                    //     const cell = textarea.closest('.editable-cell');
+                    //     if (cell) {
+                    //         const saveBtn = cell.querySelector('.save-btn');
+                    //         if (saveBtn) {
+        
+                    //             saveBtn.click();
+                    //         } else {
+                    //             console.error('Save button not found');
+                    //         }
+                    //     } else {
+                    //         console.error('Editable cell not found');
+                    //     }
+                    // }, 100); // Small delay to ensure textarea value is updated
+                    
+                    // Don't close popup - keep user in the popup to see the newly created tag
+                    // The user can manually close it when done
+                    // const overlay = document.querySelector('.hyperlink-popup-overlay');
+                    // if (overlay) {
+                    //     overlay.remove();
+                    // }
+                    
+                    // Increment chronometer for new tag creation
+                    incrementTagsAdded();
+                    
+                    // Reload the hyperlink options to include the newly created tag
+                    const optionsContainer = document.querySelector('.hyperlink-popup .popup-content');
+                    if (optionsContainer) {
+                        // Remove the create form
+                        const createForm = optionsContainer.querySelector('.create-form');
+                        if (createForm) {
+                            createForm.remove();
+                        }
+                        
+                        // Reload options with the newly created tag
+                        loadHyperlinkOptions(fieldName, selectedText, 'Tag', optionsContainer, textarea, document.querySelector('.hyperlink-popup-overlay'));
+                    }
+                } else {
+                    alert('Error creating record: ' + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error creating record:', error);
+                alert('Error creating record: ' + error.message);
+            });
+        }
+        
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        function incrementTagsAdded() {
+            if (window.chronometer) {
+                window.chronometer.incrementTagsAdded();
+            }
+        }
+        
+        function showSuccessMessage(message) {
+            // Create success message element
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success-message';
+            successDiv.textContent = message;
+            
+            // Add to page
+            document.body.appendChild(successDiv);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                if (successDiv.parentNode) {
+                    successDiv.parentNode.removeChild(successDiv);
+                }
+            }, 3000);
+        }
+        
+        // Fileable Under Widget Functions for Create Form
+        function initCreateFormFileableUnderWidget() {
+            const btn = document.getElementById('fileable-under-btn');
+            const dropdown = document.getElementById('fileable-dropdown-create');
+            const input = document.getElementById('create-fileable-under');
+            
+            if (!btn || !dropdown || !input) {
+                return;
+            }
+            
+            const searchInput = dropdown.querySelector('.fileable-search-input');
+            const optionsContainer = dropdown.querySelector('.fileable-options');
+            const createNewBtn = dropdown.querySelector('.create-new-tag-btn');
+            
+            if (btn) {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleCreateFormFileableDropdown();
+                });
+            }
+            
+            if (searchInput) {
+                searchInput.addEventListener('input', function() {
+                    filterCreateFormFileableOptions(this.value);
+                });
+            }
+            
+            if (createNewBtn) {
+                createNewBtn.addEventListener('click', function() {
+                    openCreateFormTagDialog();
+                });
+            }
+            
+            // Load initial options
+            loadCreateFormFileableOptions();
+            
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
+                    dropdown.style.display = 'none';
+                }
+            });
+        }
+        
+        function toggleCreateFormFileableDropdown() {
+            const dropdown = document.getElementById('fileable-dropdown-create');
+            if (dropdown.style.display === 'none') {
+                dropdown.style.display = 'block';
+                loadCreateFormFileableOptions();
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+        
+        function loadCreateFormFileableOptions() {
+            const optionsContainer = document.getElementById('fileable-dropdown-create').querySelector('.fileable-options');
+            
+            // Show loading
+            optionsContainer.innerHTML = '<div class="fileable-option" style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; font-size: 12px;">Loading tags...</div>';
+            
+            // Fetch tags from server
+            fetch('/admin/core/tag/get_tag_list/')
+                .then(response => response.json())
+                .then(data => {
+                    optionsContainer.innerHTML = '';
+                    
+                    if (data.tags && data.tags.length > 0) {
+                        data.tags.forEach(function(tag) {
+                            const optionHtml = `
+                                <div class="fileable-option" 
+                                     data-code="${tag.code}" 
+                                     data-name="${tag.name}"
+                                     data-rgb="${tag.rgb || ''}"
+                                     onclick="selectCreateFormFileableOption('${tag.code}', '${tag.name}')"
+                                     style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; font-size: 12px;">
+                                    <span class="tag-name" style="flex: 1;">${tag.name}</span>
+                                    ${tag.rgb ? `<div class="tag-rgb" style="width: 16px; height: 16px; border: 1px solid #ccc; border-radius: 2px; background-color: ${tag.rgb};"></div>` : ''}
+                                </div>
+                            `;
+                            optionsContainer.innerHTML += optionHtml;
+                        });
+                    } else {
+                        optionsContainer.innerHTML = '<div class="fileable-option" style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; font-size: 12px;">No tags found</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading tags:', error);
+                    optionsContainer.innerHTML = '<div class="fileable-option" style="padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; font-size: 12px;">Error loading tags</div>';
+                });
+        }
+        
+        function selectCreateFormFileableOption(code, name) {
+            const input = document.getElementById('create-fileable-under');
+            // Store as hyperlink object like the Tag admin does
+            const hyperlinkText = `[object=tag_${code}_1]${name}[/object]`;
+            input.value = hyperlinkText;
+            document.getElementById('fileable-dropdown-create').style.display = 'none';
+        }
+        
+        function filterCreateFormFileableOptions(searchTerm) {
+            const options = document.querySelectorAll('.fileable-option');
+            options.forEach(option => {
+                const tagName = option.querySelector('.tag-name').textContent.toLowerCase();
+                if (tagName.includes(searchTerm.toLowerCase())) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        }
+        
+        function openCreateFormTagDialog() {
+            // Create a modal for creating new tags
+            const modalHtml = `
+                <div id="create-form-tag-modal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.5);
+                    z-index: 10000;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                ">
+                    <div style="
+                        background: white;
+                        padding: 20px;
+                        border-radius: 5px;
+                        min-width: 400px;
+                    ">
+                        <h3>Create New Tag</h3>
+                        <form id="create-form-tag-form">
+                            <div style="margin-bottom: 10px;">
+                                <label>Name (Required):</label>
+                                <input type="text" name="name" required style="width: 100%; padding: 5px;">
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <label>RGB Color:</label>
+                                <input type="text" name="rgb" placeholder="#ff0000" style="width: 100%; padding: 5px;">
+                            </div>
+                            <div style="text-align: right;">
+                                <button type="button" onclick="closeCreateFormTagModal()" style="margin-right: 10px;">Cancel</button>
+                                <button type="submit">Create</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            
+            // Handle form submission
+            document.getElementById('create-form-tag-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                createNewFormTag();
+            });
+        }
+        
+        function closeCreateFormTagModal() {
+            const modal = document.getElementById('create-form-tag-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        function createNewFormTag() {
+            const form = document.getElementById('create-form-tag-form');
+            const formData = new FormData(form);
+            
+            fetch('/admin/create-tag/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    closeCreateFormTagModal();
+                    loadCreateFormFileableOptions();
+                    // Auto-select the newly created tag
+                    selectCreateFormFileableOption(data.code, data.name);
+                } else {
+                    alert('Error creating tag: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error creating tag');
+            });
+        }
+        
+        // RGB Dropdown Functions for Create Form
+        function initCreateFormRGBDropdown() {
+            const dropdown = document.getElementById('color-dropdown-create-rgb');
+            if (dropdown) {
+                populateCreateFormRGBDropdown(dropdown);
+            }
+        }
+        
+        function toggleCreateFormColorDropdown(elementId) {
+            const dropdown = document.getElementById(`color-dropdown-${elementId}`);
+            if (dropdown) {
+                if (dropdown.style.display === 'none') {
+                    dropdown.style.display = 'block';
+                } else {
+                    dropdown.style.display = 'none';
+                }
+            }
+        }
+        
+        function populateCreateFormRGBDropdown(dropdown) {
+            const colors = [
+                { code: '#FF0000', name: 'Red' },
+                { code: '#00FF00', name: 'Green' },
+                { code: '#0000FF', name: 'Blue' },
+                { code: '#FFFF00', name: 'Yellow' },
+                { code: '#FF00FF', name: 'Magenta' },
+                { code: '#00FFFF', name: 'Cyan' },
+                { code: '#FFA500', name: 'Orange' },
+                { code: '#800080', name: 'Purple' },
+                { code: '#008000', name: 'Dark Green' },
+                { code: '#000080', name: 'Navy' },
+                { code: '#800000', name: 'Maroon' },
+                { code: '#808000', name: 'Olive' },
+                { code: '#008080', name: 'Teal' },
+                { code: '#C0C0C0', name: 'Silver' },
+                { code: '#808080', name: 'Gray' },
+                { code: '#000000', name: 'Black' },
+                { code: '#FFFFFF', name: 'White' },
+                { code: '#FF4500', name: 'Orange Red' },
+                { code: '#FF6347', name: 'Tomato' },
+                { code: '#FF7F50', name: 'Coral' },
+                { code: '#FF8C00', name: 'Dark Orange' },
+                { code: '#FFD700', name: 'Gold' },
+                { code: '#FFC0CB', name: 'Pink' },
+                { code: '#FFB6C1', name: 'Light Pink' },
+                { code: '#F0E68C', name: 'Khaki' },
+                { code: '#F5F5DC', name: 'Beige' },
+                { code: '#E6E6FA', name: 'Lavender' },
+                { code: '#DDA0DD', name: 'Plum' },
+                { code: '#D3D3D3', name: 'Light Gray' },
+                { code: '#A9A9A9', name: 'Dark Gray' }
+            ];
+            
+            let dropdownHtml = '';
+            colors.forEach(color => {
+                dropdownHtml += `
+                    <div class="color-option" 
+                         onclick="selectCreateFormColor('create-rgb', '${color.code}')"
+                         style="padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; transition: background-color 0.2s;">
+                        <div style="width: 20px; height: 20px; background-color: ${color.code}; border: 1px solid #ccc; border-radius: 3px;"></div>
+                        <span style="font-weight: bold; font-size: 12px;">${color.name}</span>
+                    </div>
+                `;
+            });
+            dropdown.innerHTML = dropdownHtml;
+        }
+        
+        function selectCreateFormColor(elementId, color) {
+            const colorSquare = document.querySelector(`#${elementId}`).closest('.rgb-dropdown-container').querySelector('.rgb-color-square-clickable');
+            const rgbText = document.querySelector(`#${elementId}`).closest('.rgb-dropdown-container').querySelector('.rgb-code-text');
+            const hiddenInput = document.getElementById(elementId);
+            
+            if (colorSquare) {
+                colorSquare.style.backgroundColor = color;
+            }
+            if (rgbText) {
+                rgbText.textContent = color;
+            }
+            if (hiddenInput) {
+                hiddenInput.value = color;
+            }
+            
+            // Close the dropdown
+            const dropdown = document.getElementById(`color-dropdown-${elementId}`);
+            if (dropdown) {
+                dropdown.style.display = 'none';
+            }
+        }
+        
+        
+    </script>
+{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    {{ media.css }}
+    <style>
+        /* Filter panel moved to sliding panel */
+        /* No fixed filter panel needed */
+        
+        /* Content margin adjusted */
+        #content-main {
+            margin-top: 20px;
+        }
+        
+        /* Ensure parent containers don't interfere */
+        body {
+            overflow-x: hidden;
+        }
+        
+        .changelist-form-container {
+            overflow: visible;
+        }
+        
+        .filter-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .filter-btn:hover {
+            background: #0056b3;
+        }
+        
+        .filter-btn.active {
+            background: #28a745;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .filter-btn.active::after {
+            content: "✓";
+            margin-left: 8px;
+            font-weight: bold;
+        }
+        
+
+        /* Hide main paginators when HTMX results are present */
+        #htmx-results-container ~ #main-paginator-top,
+        #htmx-results-container ~ #main-paginator-bottom,
+        #htmx-results-container + #main-paginator-top,
+        #htmx-results-container + #main-paginator-bottom,
+        #htmx-results-container ~ .module #main-paginator-top,
+        #htmx-results-container ~ .module #main-paginator-bottom {
+            display: none !important;
+        }
+        
+        /* Additional CSS to ensure main paginators are hidden when filters are active */
+        .main-paginator.hidden {
+            display: none !important;
+        }
+        
+        /* Hide main paginators when HTMX results are present */
+        #htmx-results-container:not(:empty) ~ .main-paginator,
+        #htmx-results-container:not(:empty) + .main-paginator {
+            display: none !important;
+        }
+        
+        /* Hide main results table when HTMX results are present */
+        #htmx-results-container:not(:empty) ~ .results {
+            display: none !important;
+        }
+        
+        /* Hide main paginators when filters are active */
+        body.filters-active .main-paginator {
+            display: none !important;
+        }
+        
+        /* Ensure filter paginator is always visible when filters are active */
+        body.filters-active .filter-paginator {
+            display: block !important;
+        }
+        
+        /* Additional rule to hide main paginators when filters are active */
+        body.filters-active #main-paginator-top,
+        body.filters-active #main-paginator-bottom {
+            display: none !important;
+        }
+        
+        /* Success message styling */
+        .success-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 10001;
+            font-size: 14px;
+            max-width: 300px;
+            word-wrap: break-word;
+        }
+    </style>
+{% endblock %}
+
+{% block content_title %}
+    <!-- Filter panel moved to sliding panel -->
+{% endblock %}
+
+{% block content %}
+  <!-- Sticky Chronometer Box -->
+  <div class="sticky-chronometer" style="position: fixed; top: 70px; right: 20px; z-index: 1000; background: #fff; border: 2px solid #007bff; border-radius: 8px; padding: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); min-width: 200px; max-width: 250px;">
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+          <!-- Timer Display -->
+          <div style="text-align: center; border-bottom: 1px solid #e9ecef; padding-bottom: 8px;">
+              <div class="timer-display" style="font-size: 18px; font-weight: bold; color: #007bff; font-family: monospace;">
+                  <span id="hours">00</span>:<span id="minutes">00</span>:<span id="seconds">00</span>
+              </div>
+          </div>
+          
+          <!-- Stats Row -->
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+              <span style="color: #6c757d;">Tags: <span id="tags-added" style="font-weight: bold; color: #28a745;">0</span></span>
+              <span style="color: #6c757d; font-size: 10px;">Session: <span id="session-start" style="font-weight: bold;">Not started</span></span>
+          </div>
+          
+          <!-- Controls Row -->
+          <div style="display: flex; gap: 4px; justify-content: center;">
+              <button id="start-timer" class="btn btn-success" style="padding: 4px 8px; border: none; border-radius: 3px; cursor: pointer; font-size: 11px; background: #28a745; color: white;">Start</button>
+              <button id="pause-timer" class="btn btn-warning" style="padding: 4px 8px; border: none; border-radius: 3px; cursor: pointer; font-size: 11px; background: #ffc107; color: #212529; display: none;">Pause</button>
+              <button id="reset-timer" class="btn btn-danger" style="padding: 4px 8px; border: none; border-radius: 3px; cursor: pointer; font-size: 11px; background: #dc3545; color: white;">Reset</button>
+          </div>
+      </div>
+  </div>
+  
+  
+  <div id="content-main">
+    {% block object-tools %}
+        <ul class="object-tools">
+          {% block object-tools-items %}
+            <!-- Hide Add PS button - no object-tools displayed -->
+          {% endblock %}
+        </ul>
+    {% endblock %}
+    {% if cl.formset and cl.formset.errors %}
+        <p class="errornote">
+        {% blocktranslate count counter=cl.formset.total_error_count %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}
+        </p>
+        {{ cl.formset.non_form_errors }}
+    {% endif %}
+    <div class="module{% if cl.has_filters %} filtered{% endif %}" id="changelist">
+        {% block search %}{% search_form cl %}{% endblock %}
+        {% block date_hierarchy %}{% if cl.date_hierarchy %}{% date_hierarchy cl %}{% endif %}{% endblock %}
+
+        <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
+        {% if cl.formset %}
+          <div>{{ cl.formset.management_form }}</div>
+        {% endif %}
+
+        {% if action_form and actions_on_top and cl.show_admin_actions %}{% admin_actions %}{% endif %}
+        
+        <!-- Pagination controls above the list -->
+        {% block pagination_top %}
+          {% if show_main_paginator %}
+            <div id="main-paginator-top" class="main-paginator">
+              {% include "admin/core/ps/paginator.html" with page_obj=cl.page_obj paginator=cl.paginator list_per_page=cl.list_per_page name_filters=name_filters|default:"" tag_filters=tag_filters|default:"" is_htmx=False %}
+            </div>
+          {% endif %}
+        {% endblock %}
+        
+        {% block result_list %}
+          <!-- HTMX results container for filtered content -->
+          <div id="htmx-results-container"></div>
+          <!-- Main results list for unfiltered content -->
+          {% result_list cl %}
+        {% endblock %}
+        
+
+          
+          <!-- Pagination controls below the list -->
+          {% block pagination_bottom %}
+            {% if show_main_paginator %}
+              <div id="main-paginator-bottom" class="main-paginator">
+                {% include "admin/core/ps/paginator.html" with page_obj=cl.page_obj paginator=cl.paginator list_per_page=cl.list_per_page name_filters=name_filters|default:"" tag_filters=tag_filters|default:"" is_htmx=False %}
+              </div>
+            {% endif %}
+          {% endblock %}
+          
+          {% if action_form and actions_on_bottom and cl.show_admin_actions %}{% admin_actions %}{% endif %}
+        </form>
+      {% block filters %}
+        <!-- Override Django's filter block to hide it completely -->
+        <!-- Custom filters are handled in content_title block -->
+      {% endblock %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block extrajs %}
+    {{ block.super }}
+    {{ media.js }}
+    <script>
+    
+    
+    // Enhanced function to remove main paginators (already defined in extrahead)
+    // function removeMainPaginators() {
+    //     var paginators = document.querySelectorAll('.main-paginator');
+
+    //     paginators.forEach(el => {
+    //         el.remove();
+    //     });
+    // }
+    
+    // Remove main paginators when HTMX results are present (filtered mode)
+    if (document.body) {
+        document.body.addEventListener('htmx:afterSwap', function(event) {
+        try {
+            removeMainPaginators();
+            document.body.classList.add('filters-active');
+            
+            // Show HTMX container when content is loaded
+            const htmxContainer = document.getElementById('htmx-results-container');
+            
+            if (htmxContainer && htmxContainer.children.length > 0) {
+                htmxContainer.style.display = 'block';
+                htmxContainer.classList.add('htmx-active');
+            }
+        } catch (error) {
+            console.error('Error in afterSwap paginator removal:', error);
+        }
+        });
+    }
+    
+    // Also remove main paginators when HTMX content is loaded
+    if (document.body) {
+        document.body.addEventListener('htmx:afterRequest', function(event) {
+        setTimeout(function() {
+            try {
+                removeMainPaginators();
+                document.body.classList.add('filters-active');
+            } catch (error) {
+                console.error('Error in afterRequest paginator removal:', error);
+            }
+        }, 100); // Small delay to ensure DOM is updated
+        });
+    }
+    
+    // Manual test function - call this in console to test
+    window.testPageSizeSelectors = function() {
+
+        var selects = document.querySelectorAll('.page-size-select');
+        selects.forEach(function(select, index) {
+            // Debug info removed
+        });
+        
+        // Test clicking a filter button
+        var filterBtn = document.querySelector('.filter-btn');
+        if (filterBtn) {
+
+        } else {
+
+        }
+    };
+    
+    // Auto-test on page load
+    document.addEventListener('DOMContentLoaded', function() {
+
+        setTimeout(function() {
+            var selects = document.querySelectorAll('.page-size-select');
+            var htmxSelects = document.querySelectorAll('.htmx-page-size-select');
+
+
+            
+        
+            htmxSelects.forEach(function(select, index) {
+
+            });
+        }, 1000);
+    });
+    
+    // Simple test function that's always available
+    window.testSelectors = function() {
+        var selects = document.querySelectorAll('.page-size-select');
+        selects.forEach(function(select, index) {
+            // Debug info removed
+        });
+        return selects.length;
+    };
+    
+
+    
+    // Basic debugging
+    
+
+    
+
+
+
+    
+
+    
+
+    
+    // Chronometer functionality
+    class Chronometer {
+        constructor() {
+            this.isRunning = false;
+            this.startTime = 0;
+            this.elapsedTime = 0;
+            this.timerInterval = null;
+            this.tagsAdded = 0;
+            this.sessionStartTime = null;
+            
+            this.initializeElements();
+            this.loadSessionData();
+            this.setupEventListeners();
+        }
+        
+        initializeElements() {
+            this.hoursElement = document.getElementById('hours');
+            this.minutesElement = document.getElementById('minutes');
+            this.secondsElement = document.getElementById('seconds');
+            this.tagsAddedElement = document.getElementById('tags-added');
+            this.sessionStartElement = document.getElementById('session-start');
+            this.startButton = document.getElementById('start-timer');
+            this.pauseButton = document.getElementById('pause-timer');
+            this.resetButton = document.getElementById('reset-timer');
+        }
+        
+        loadSessionData() {
+            const savedData = localStorage.getItem('taggingSession');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                this.tagsAdded = data.tagsAdded || 0;
+                this.elapsedTime = data.elapsedTime || 0;
+                this.sessionStartTime = data.sessionStartTime;
+                this.updateDisplay();
+                this.updateSessionInfo();
+            }
+        }
+        
+        saveSessionData() {
+            const data = {
+                tagsAdded: this.tagsAdded,
+                elapsedTime: this.elapsedTime,
+                sessionStartTime: this.sessionStartTime
+            };
+            localStorage.setItem('taggingSession', JSON.stringify(data));
+        }
+        
+        setupEventListeners() {
+            this.startButton.addEventListener('click', () => this.start());
+            this.pauseButton.addEventListener('click', () => this.pause());
+            this.resetButton.addEventListener('click', () => this.reset());
+        }
+        
+        start() {
+            if (!this.isRunning) {
+                this.isRunning = true;
+                this.startTime = Date.now() - this.elapsedTime;
+                if (!this.sessionStartTime) {
+                    this.sessionStartTime = new Date().toISOString();
+                }
+                this.timerInterval = setInterval(() => this.updateTimer(), 1000);
+                this.startButton.style.display = 'none';
+                this.pauseButton.style.display = 'inline-block';
+                this.updateSessionInfo();
+                this.saveSessionData();
+            }
+        }
+        
+        pause() {
+            if (this.isRunning) {
+                this.isRunning = false;
+                clearInterval(this.timerInterval);
+                this.startButton.style.display = 'inline-block';
+                this.pauseButton.style.display = 'none';
+                this.saveSessionData();
+            }
+        }
+        
+        reset() {
+            this.isRunning = false;
+            clearInterval(this.timerInterval);
+            this.elapsedTime = 0;
+            this.tagsAdded = 0;
+            this.sessionStartTime = null;
+            this.startTime = 0;
+            this.updateDisplay();
+            this.updateSessionInfo();
+            this.startButton.style.display = 'inline-block';
+            this.pauseButton.style.display = 'none';
+            localStorage.removeItem('taggingSession');
+        }
+        
+        updateTimer() {
+            this.elapsedTime = Date.now() - this.startTime;
+            this.updateDisplay();
+        }
+        
+        updateDisplay() {
+            const totalSeconds = Math.floor(this.elapsedTime / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            
+            this.hoursElement.textContent = hours.toString().padStart(2, '0');
+            this.minutesElement.textContent = minutes.toString().padStart(2, '0');
+            this.secondsElement.textContent = seconds.toString().padStart(2, '0');
+            this.tagsAddedElement.textContent = this.tagsAdded;
+        }
+        
+        updateSessionInfo() {
+            if (this.sessionStartTime) {
+                const startDate = new Date(this.sessionStartTime);
+                this.sessionStartElement.textContent = startDate.toLocaleString();
+            } else {
+                this.sessionStartElement.textContent = 'Not started';
+            }
+        }
+        
+        incrementTagsAdded() {
+            this.tagsAdded++;
+            this.updateDisplay();
+            this.saveSessionData();
+        }
+    }
+    
+    // Initialize chronometer when page loads
+    let chronometer;
+    document.addEventListener('DOMContentLoaded', function() {
+        chronometer = new Chronometer();
+    });
+    
+    // Function to increment tags added (call this when a tag is added)
+    function incrementTagsAdded() {
+        if (chronometer) {
+            chronometer.incrementTagsAdded();
+        }
+    }
+    
+    // Success message function
+    function showSuccessMessage(message) {
+        // Create success message element
+        const successDiv = document.createElement('div');
+        successDiv.className = 'success-message';
+        successDiv.textContent = message;
+        
+        // Add to page
+        document.body.appendChild(successDiv);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            if (successDiv.parentNode) {
+                successDiv.parentNode.removeChild(successDiv);
+            }
+        }, 3000);
+    }
+    
+
+    
+    // HTMX event handlers
+    document.addEventListener('htmx:afterSwap', function(event) {
+        // Set up paginator links with current URL parameters
+        if (window.setupPaginatorLinks) {
+            window.setupPaginatorLinks();
+        }
+    });
+    
+    document.addEventListener('htmx:responseError', function(event) {
+        console.error('HTMX responseError:', event.detail);
+        if (event.detail.xhr.status === 302) {
+            console.error('Authentication required, redirecting to login');
+            window.location.href = '/admin/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+        }
+    });
+    
+
+    
+    // Test if filter buttons exist
+    document.addEventListener('DOMContentLoaded', function() {
+
+        var filterButtons = document.querySelectorAll('.filter-btn');
+
+        filterButtons.forEach(function(btn, index) {
+
+        });
+        
+        // Check if HTMX is loaded
+        if (typeof htmx !== 'undefined') {
+    
+        } else {
+
+        }
+    });
+    
+
+    
+    // Function to update paginator URLs to match current browser URL
+    window.updatePaginatorUrls = function() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        
+        // Only update filter paginator links (not main paginator)
+        const filterPaginator = document.querySelector('.filter-paginator');
+        if (!filterPaginator) {
+            return;
+        }
+        
+        // Get all paginator links in filter paginator
+        const paginatorLinks = filterPaginator.querySelectorAll('a[href="#"]');
+        
+        paginatorLinks.forEach(link => {
+            const hxGet = link.getAttribute('hx-get');
+            if (hxGet) {
+                // Parse the existing hx-get URL
+                const url = new URL(hxGet, window.location.origin);
+                
+                // Update with current parameters
+                url.searchParams.set('p', url.searchParams.get('p') || '1');
+                url.searchParams.set('_list_per_page', currentParams.get('_list_per_page') || '25');
+                
+                // Clear existing filter parameters
+                url.searchParams.delete('name_filter');
+                url.searchParams.delete('tag_filter');
+                
+                // Add current filter parameters
+                currentParams.getAll('name_filter').forEach(filter => {
+                    url.searchParams.append('name_filter', filter);
+                });
+                currentParams.getAll('tag_filter').forEach(filter => {
+                    url.searchParams.append('tag_filter', filter);
+                });
+                
+                // Update the hx-get attribute
+                link.setAttribute('hx-get', url.toString());
+            }
+        });
+        
+        // Also update page size selector in filter paginator
+        const pageSizeSelects = filterPaginator.querySelectorAll('.page-size-select');
+        pageSizeSelects.forEach(select => {
+            const currentPageSize = currentParams.get('_list_per_page') || '25';
+            if (select.value !== currentPageSize) {
+                select.value = currentPageSize;
+            }
+        });
+    };
+    
+    // Function to fix paginator URLs after any HTMX update
+    window.fixPaginatorUrls = function() {
+        setTimeout(() => {
+            if (window.updatePaginatorUrls) {
+                window.updatePaginatorUrls();
+            }
+        }, 50);
+    };
+    
+
+    
+    // Function to set up paginator links with current URL parameters
+    window.setupPaginatorLinks = function() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        const baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        
+        // Only update filter paginator links (not main paginator)
+        const filterPaginator = document.querySelector('.filter-paginator');
+        if (!filterPaginator) {
+            return;
+        }
+        
+        const paginatorLinks = filterPaginator.querySelectorAll('.paginator-link');
+        
+        paginatorLinks.forEach(link => {
+            const pageNum = link.getAttribute('data-page');
+            const url = new URL(baseUrl, window.location.origin);
+            
+            // Set page number
+            url.searchParams.set('p', pageNum);
+            
+            // Copy current parameters
+            currentParams.forEach((value, key) => {
+                if (key !== 'p') { // Don't override the page number
+                    url.searchParams.set(key, value);
+                }
+            });
+            
+            // Set the hx-get attribute
+            link.setAttribute('hx-get', url.toString());
+        });
+    };
+    
+    // Function to set up page size selector with correct endpoint
+    window.setupPageSizeSelector = function() {
+        const currentUrl = new URL(window.location.href);
+        const currentParams = new URLSearchParams(currentUrl.search);
+        const hasTagFilters = window.activeTagFilters && window.activeTagFilters.size > 0;
+        
+        // Determine the correct endpoint
+        const baseUrl = "{% url 'admin:core_ps_hxfilter_with_tags' %}";
+        
+        const pageSizeSelects = document.querySelectorAll('.filter-paginator .page-size-select');
+        pageSizeSelects.forEach(select => {
+            const url = new URL(baseUrl, window.location.origin);
+            
+            // Set page to 1 when page size changes
+            url.searchParams.set('p', '1');
+            
+            // Copy current parameters
+            currentParams.forEach((value, key) => {
+                if (key !== 'p' && key !== '_list_per_page') { // Don't override page or page size
+                    url.searchParams.set(key, value);
+                }
+            });
+            
+            // Set the hx-get attribute
+            select.setAttribute('hx-get', url.toString());
+        });
+    };
+    
+
+    
+    
+    </script>
+{% endblock %} 

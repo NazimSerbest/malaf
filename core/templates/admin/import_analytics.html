@@ -1,0 +1,360 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:enhanced_import' %}">Enhanced Import</a>
+&rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="import-analytics-container">
+  <h1>{{ title }}</h1>
+  
+  <!-- Navigation Links -->
+  <div class="analytics-nav">
+    <a href="{% url 'admin:import_log_list' %}" class="nav-link">View Import Logs</a>
+    <a href="{% url 'admin:enhanced_import' %}" class="nav-link">Enhanced Import</a>
+  </div>
+  
+  <!-- Statistics Overview -->
+  <div class="analytics-stats">
+    <div class="stat-card">
+      <div class="stat-value">{{ statistics.total_imports }}</div>
+      <div class="stat-label">Total Imports</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ statistics.successful_imports }}</div>
+      <div class="stat-label">Successful Imports</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ statistics.success_rate }}%</div>
+      <div class="stat-label">Success Rate</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ statistics.recent_activity }}</div>
+      <div class="stat-label">Recent Activity (30 days)</div>
+    </div>
+  </div>
+
+  <!-- Model Distribution -->
+  <div class="analytics-section">
+    <h2>Model Distribution</h2>
+    <div class="model-distribution">
+      {% for item in model_distribution %}
+      <div class="model-item">
+        <span class="model-name">{{ item.model_name|title }}</span>
+        <span class="model-count">{{ item.count }} imports</span>
+      </div>
+      {% empty %}
+      <p>No import data available.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent Import Sessions -->
+  <div class="analytics-section">
+    <h2>Recent Import Sessions</h2>
+    <div class="import-sessions">
+      {% for session in recent_sessions %}
+      <div class="session-card">
+        <div class="session-header">
+          <div class="session-id">{{ session.import_id }}</div>
+          <div class="session-status status-{{ session.status }}">{{ session.get_status_display }}</div>
+        </div>
+        <div class="session-details">
+          <div class="session-info">
+            <span class="session-model">{{ session.model_name|title }}</span>
+            <span class="session-file">{{ session.file_name }}</span>
+            <span class="session-date">{{ session.started_at|date:"M d, Y H:i" }}</span>
+          </div>
+          <div class="session-stats">
+            <div class="stat">
+              <span class="stat-label">Total:</span>
+              <span class="stat-value">{{ session.total_records }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Created:</span>
+              <span class="stat-value">{{ session.created_records }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Updated:</span>
+              <span class="stat-value">{{ session.updated_records }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Skipped:</span>
+              <span class="stat-value">{{ session.skipped_records }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Errors:</span>
+              <span class="stat-value">{{ session.error_count }}</span>
+            </div>
+          </div>
+          {% if session.duration %}
+          <div class="session-duration">
+            Duration: {{ session.duration }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <p>No import sessions found.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="analytics-actions">
+    <a href="{% url 'admin:enhanced_import' %}" class="button">New Import</a>
+    <a href="{% url 'admin:import_templates' %}" class="button secondary">Manage Templates</a>
+  </div>
+</div>
+
+<style>
+.import-analytics-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.analytics-nav {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 5px;
+}
+
+.analytics-nav .nav-link {
+  display: inline-block;
+  margin-right: 15px;
+  padding: 8px 16px;
+  background: #007cba;
+  color: white;
+  text-decoration: none;
+  border-radius: 4px;
+  transition: background-color 0.3s ease;
+}
+
+.analytics-nav .nav-link:hover {
+  background: #005a87;
+  color: white;
+}
+
+.analytics-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 2em;
+  font-weight: bold;
+  color: #007bff;
+  margin-bottom: 5px;
+}
+
+.stat-label {
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.analytics-section {
+  margin-bottom: 30px;
+}
+
+.analytics-section h2 {
+  color: #343a40;
+  border-bottom: 2px solid #007bff;
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+}
+
+.model-distribution {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 15px;
+}
+
+.model-item {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  padding: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.model-name {
+  font-weight: bold;
+  color: #495057;
+}
+
+.model-count {
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.import-sessions {
+  display: grid;
+  gap: 15px;
+}
+
+.session-card {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.session-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.session-id {
+  font-family: monospace;
+  font-weight: bold;
+  color: #495057;
+}
+
+.session-status {
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8em;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.status-completed {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-failed {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.status-processing {
+  background: #d1ecf1;
+  color: #0c5460;
+}
+
+.status-pending {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.session-info {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.session-info span {
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.session-stats {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.stat {
+  display: flex;
+  gap: 5px;
+}
+
+.stat-label {
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.stat-value {
+  font-weight: bold;
+  color: #495057;
+}
+
+.session-duration {
+  color: #6c757d;
+  font-size: 0.9em;
+  font-style: italic;
+}
+
+.analytics-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+}
+
+.button {
+  display: inline-block;
+  padding: 10px 20px;
+  background: #007bff;
+  color: white;
+  text-decoration: none;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+
+.button:hover {
+  background: #0056b3;
+}
+
+.button.secondary {
+  background: #6c757d;
+}
+
+.button.secondary:hover {
+  background: #545b62;
+}
+
+@media (max-width: 768px) {
+  .analytics-stats {
+    grid-template-columns: 1fr;
+  }
+  
+  .model-distribution {
+    grid-template-columns: 1fr;
+  }
+  
+  .session-info {
+    flex-direction: column;
+    gap: 5px;
+  }
+  
+  .session-stats {
+    flex-direction: column;
+    gap: 5px;
+  }
+  
+  .analytics-actions {
+    flex-direction: column;
+  }
+}
+</style>
+{% endblock %}

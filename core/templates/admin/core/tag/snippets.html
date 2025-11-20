@@ -1,0 +1,875 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:core_tag_changelist' %}">{% trans 'Tags' %}</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="module">
+    <h2>{{ title }}</h2>
+
+    {% if results %}
+        <table id="result_list" class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Fileable Under</th>
+                    <th>
+                        Parents Hierarchy
+                        <div class="tag-selector-container" style="margin-top: 5px;">
+                            <div class="search-input-wrapper">
+                                <input type="text" class="tag-search-input" id="parents-filter" placeholder="Filter by parent tags..." autocomplete="off">
+                                <div class="search-dropdown" id="parents-dropdown"></div>
+                            </div>
+                        </div>
+                    </th>
+                    <th>
+                        Tag
+                        <div class="tag-selector-container" style="margin-top: 5px;">
+                            <div class="search-input-wrapper">
+                                <input type="text" class="tag-search-input" id="tag-filter" placeholder="Filter by tags..." autocomplete="off">
+                                <div class="search-dropdown" id="tag-dropdown"></div>
+                            </div>
+                        </div>
+                    </th>
+                    <th>Snippets</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for result in results %}
+                <tr>
+                    <td>{{ result.fileable_under|default:"-" }}</td>
+                    <td>
+                        <div class="tag-hierarchy-canvas" data-tag-id="{{ result.tag_id }}" title="Interactive tag inheritance hierarchy with connected nodes" style="min-height: 90px; border: 1px solid #ddd; border-radius: 4px; padding: 8px; background: #f9f9f9;">
+                            <!-- Tag hierarchy visualization will be rendered here -->
+                        </div>
+                    </td>
+                    <td>{{ result.tag }}</td>
+                    <td>
+                        {% if result.has_auto %}
+                            <div style="margin-bottom: 15px;">
+                                <strong style="font-size: 14px; color: #28a745;">Auto:</strong>
+                                {% for column in result.snippets_by_type_sorted.auto %}
+                                    <div style="display: inline-block; vertical-align: top; margin-right: 20px; margin-top: 5px; min-width: 200px;">
+                                        {% for snippet_data in column %}
+                                            <div style="margin-bottom: 2px;">
+                                                <span class="snippet-link" style="cursor: pointer; color: #007cba; text-decoration: underline;" data-tag-id="{{ result.tag_id }}" data-snippet-text="{{ snippet_data.text }}" data-annotation-type="Auto">
+                                                    {{ snippet_data.text }} ({{ snippet_data.count }})
+                                                </span>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if result.has_semi_auto %}
+                            <div style="margin-bottom: 15px;">
+                                <strong style="font-size: 14px; color: #ffc107;">Semi-Auto:</strong>
+                                {% for column in result.snippets_by_type_sorted.semi_auto %}
+                                    <div style="display: inline-block; vertical-align: top; margin-right: 20px; margin-top: 5px; min-width: 200px;">
+                                        {% for snippet_data in column %}
+                                            <div style="margin-bottom: 2px;">
+                                                <span class="snippet-link" style="cursor: pointer; color: #007cba; text-decoration: underline;" data-tag-id="{{ result.tag_id }}" data-snippet-text="{{ snippet_data.text }}" data-annotation-type="Semi-Auto">
+                                                    {{ snippet_data.text }} ({{ snippet_data.count }})
+                                                </span>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if result.has_manual %}
+                            <div style="margin-bottom: 15px;">
+                                <strong style="font-size: 14px; color: #dc3545;">Manual:</strong>
+                                {% for column in result.snippets_by_type_sorted.manual %}
+                                    <div style="display: inline-block; vertical-align: top; margin-right: 20px; margin-top: 5px; min-width: 200px;">
+                                        {% for snippet_data in column %}
+                                            <div style="margin-bottom: 2px;">
+                                                <span class="snippet-link" style="cursor: pointer; color: #007cba; text-decoration: underline;" data-tag-id="{{ result.tag_id }}" data-snippet-text="{{ snippet_data.text }}" data-annotation-type="Manual">
+                                                    {{ snippet_data.text }} ({{ snippet_data.count }})
+                                                </span>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if not result.has_auto and not result.has_semi_auto and not result.has_manual %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    {% else %}
+        <p>No snippets found for this tag.</p>
+    {% endif %}
+</div>
+
+<!-- Preview Modal -->
+<div id="snippet-preview-modal" class="modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div class="modal-content" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 5px; max-width: 600px; max-height: 80%; overflow-y: auto;">
+        <div class="modal-header" style="border-bottom: 1px solid #ccc; margin-bottom: 15px; padding-bottom: 10px;">
+            <h3 id="modal-title">Snippet Preview</h3>
+            <button id="close-modal" style="float: right; background: none; border: none; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <div id="modal-body">
+            <!-- Content will be loaded here -->
+        </div>
+    </div>
+</div>
+
+<style>
+.snippet-link:hover {
+    color: #0056b3 !important;
+}
+
+.modal-content {
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table th, .table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+
+.table th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+}
+
+.table-striped tbody tr:nth-child(odd) {
+    background-color: #f9f9f9;
+}
+
+/* Tag selector styles */
+.tag-selector-container {
+    position: relative;
+}
+
+.search-input-wrapper {
+    position: relative;
+}
+
+.tag-search-input {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    background: white;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.tag-search-input:focus {
+    outline: none;
+    border-color: #007cba;
+    box-shadow: 0 0 0 2px rgba(0, 123, 186, 0.25);
+}
+
+.search-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #ccc;
+    border-top: none;
+    border-radius: 0 0 3px 3px;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 1000;
+    display: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.search-dropdown-item {
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 12px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.search-dropdown-item:hover,
+.search-dropdown-item.selected {
+    background-color: #f8f9fa;
+}
+
+.search-dropdown-item:last-child {
+    border-bottom: none;
+}
+
+.selected-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+    min-height: 24px;
+}
+
+.selected-tag {
+    display: inline-flex;
+    align-items: center;
+    background: #e3f2fd;
+    color: #1565c0;
+    padding: 2px 6px;
+    border-radius: 12px;
+    font-size: 11px;
+    border: 1px solid #2196f3;
+}
+
+.selected-tag-remove {
+    margin-left: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    color: #1565c0;
+}
+
+.selected-tag-remove:hover {
+    color: #0d47a1;
+}
+
+/* Tag hierarchy visualization styles */
+.tag-hierarchy-canvas {
+    position: relative;
+    overflow: visible;
+}
+
+.tag-hierarchy-canvas .hierarchy-text-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+}
+
+.tag-hierarchy-canvas svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 90px;
+}
+
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('snippet-preview-modal');
+    const modalBody = document.getElementById('modal-body');
+    const modalTitle = document.getElementById('modal-title');
+    const closeModal = document.getElementById('close-modal');
+
+    // Handle snippet clicks
+    document.querySelectorAll('.snippet-link').forEach(link => {
+        link.addEventListener('click', function() {
+            const tagId = this.getAttribute('data-tag-id');
+            const snippetText = this.getAttribute('data-snippet-text');
+            const annotationType = this.getAttribute('data-annotation-type');
+
+
+            // Set modal title
+            modalTitle.textContent = 'Snippet Preview: ' + snippetText;
+
+            // Show loading
+            modalBody.innerHTML = '<p>Loading...</p>';
+            modal.style.display = 'block';
+
+            // Fetch annotation details
+            fetch('{% url "admin:core_tag_snippet_preview" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    tag_id: tagId,
+                    snippet_text: snippetText,
+                    annotation_type: annotationType
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    let html = '<div>';
+                    data.annotations.forEach(annotation => {
+                        html += `
+                            <div style="margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 3px;">
+                                <p><strong>Source Name:</strong> <span class="modal-source-name-link" style="cursor: pointer; color: #007cba; text-decoration: underline;" data-source-name="${annotation.source_name}" data-snippet-text="${snippetText}" data-annotation-id="${annotation.id}">${annotation.source_name || 'N/A'}</span></p>
+                                <p><strong>Ambi Lemma:</strong> ${annotation.ambi_lemma || 'N/A'}</p>
+                                <p><strong>Disambiguated Lemma:</strong> ${annotation.disambiguated_lemma || 'N/A'}</p>
+                                <p><strong>Annotator:</strong> ${annotation.annotator || 'N/A'}</p>
+                                <p><strong>Updated By:</strong> ${annotation.updated_by || 'N/A'}</p>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    modalBody.innerHTML = html;
+
+                    // Attach event listeners to newly created modal source name links
+                    attachModalSourceNameListeners();
+                } else {
+                    modalBody.innerHTML = '<p>Error loading preview: ' + data.error + '</p>';
+                }
+            })
+            .catch(error => {
+                modalBody.innerHTML = '<p>Error loading preview</p>';
+                console.error('Error:', error);
+            });
+        });
+    });
+
+    // Function to handle source name clicks (reusable for both static and dynamic elements)
+    function handleSourceNameClick(psName, snippetText = '', annotationId = null) {
+        // Set modal title
+        let title = `PS Content Preview: ${psName}`;
+        if (snippetText) {
+            title += ` (highlighting: "${snippetText}")`;
+        }
+        modalTitle.textContent = title;
+
+        // Show loading
+        modalBody.innerHTML = '<p>Loading PS content...</p>';
+        modal.style.display = 'block';
+
+        // Fetch PS content
+        fetch('{% url "admin:core_tag_ps_content_preview" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                ps_name: psName,
+                snippet_text: snippetText,
+                annotation_id: annotationId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Truncate content if too long for preview
+                let content = data.content_text;
+                if (content.length > 2000) {
+                    content = content.substring(0, 2000) + '...';
+                }
+
+                let highlightedContent = content;
+
+                // Use offset-based highlighting if available, otherwise fall back to string matching
+                if (data.start_offset !== undefined && data.end_offset !== undefined && data.start_offset >= 0 && data.end_offset > data.start_offset) {
+                    // Offset-based highlighting
+                    const beforeHighlight = content.substring(0, data.start_offset);
+                    const highlightText = content.substring(data.start_offset, data.end_offset);
+                    const afterHighlight = content.substring(data.end_offset);
+
+                    highlightedContent = `${beforeHighlight}<mark style="background-color: #ffff00; font-weight: bold;">${highlightText}</mark>${afterHighlight}`;
+                } else if (snippetText && content.includes(snippetText)) {
+                    // Fallback to string matching
+                    highlightedContent = content.replace(
+                        new RegExp(snippetText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
+                        `<mark style="background-color: #ffff00; font-weight: bold;">${snippetText}</mark>`
+                    );
+                }
+
+                // Add remove button if annotation_id is provided
+                let removeButton = '';
+                if (annotationId) {
+                    removeButton = `
+                        <div style="margin-bottom: 10px; text-align: right;">
+                            <button id="remove-annotation-btn" style="background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;" data-annotation-id="${annotationId}">
+                                Remove Annotation
+                            </button>
+                        </div>
+                    `;
+                }
+
+                modalBody.innerHTML = `
+                    ${removeButton}
+                    <div style="max-height: 400px; overflow-y: auto;">
+                        <pre style="white-space: pre-wrap; font-family: monospace; font-size: 12px;">${highlightedContent}</pre>
+                    </div>
+                `;
+
+                // Attach event listener to remove button if it exists
+                const removeBtn = document.getElementById('remove-annotation-btn');
+                if (removeBtn) {
+                    removeBtn.addEventListener('click', function() {
+                        const annId = this.getAttribute('data-annotation-id');
+                        removeAnnotation(annId);
+                    });
+                }
+            } else {
+                modalBody.innerHTML = '<p>Error loading PS content: ' + data.error + '</p>';
+            }
+        })
+        .catch(error => {
+            modalBody.innerHTML = '<p>Error loading PS content</p>';
+            console.error('Error:', error);
+        });
+    }
+
+    // Function to remove an annotation
+    function removeAnnotation(annotationId) {
+        if (confirm('Are you sure you want to remove this annotation?')) {
+            fetch('{% url "admin:remove_annotation" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    annotation_id: annotationId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Annotation removed successfully!');
+                    // Close modal and redirect to same page with cache busting
+                    modal.style.display = 'none';
+                    const currentUrl = new URL(window.location);
+                    currentUrl.searchParams.set('_cache_bust', Date.now());
+                    window.location.href = currentUrl.toString();
+                } else {
+                    alert('Error removing annotation: ' + data.error);
+                }
+            })
+            .catch(error => {
+                alert('Error removing annotation');
+                console.error('Error:', error);
+            });
+        }
+    }
+
+    // Function to attach event listeners to modal source name links
+    function attachModalSourceNameListeners() {
+        document.querySelectorAll('.modal-source-name-link').forEach(link => {
+            link.addEventListener('click', function() {
+                const psName = this.getAttribute('data-source-name');
+                const snippetText = this.getAttribute('data-snippet-text') || '';
+                const annotationId = this.getAttribute('data-annotation-id');
+                handleSourceNameClick(psName, snippetText, annotationId);
+            });
+        });
+    }
+
+    // Attach event listeners to static source name links (in main table)
+    document.querySelectorAll('.source-name-link').forEach(link => {
+        link.addEventListener('click', function() {
+            const psName = this.getAttribute('data-source-name');
+            handleSourceNameClick(psName);
+        });
+    });
+
+    // Close modal
+    closeModal.addEventListener('click', function() {
+        modal.style.display = 'none';
+    });
+
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(event) {
+        if (event.target === modal) {
+            modal.style.display = 'none';
+        }
+    });
+
+    // Tag hierarchy and filtering functionality
+    initializeTagHierarchy();
+    initializeColumnWidths();
+    initializeTagSelectors();
+
+    function initializeColumnWidths() {
+        // Override inline styles set by Django admin for our custom column widths
+        const table = document.querySelector('#result_list');
+        if (table) {
+            // Parents Hierarchy column (nth-child(2)) - 450px
+            const parentsHeaders = table.querySelectorAll('thead th:nth-child(2)');
+            const parentsCells = table.querySelectorAll('tbody td:nth-child(2)');
+            [...parentsHeaders, ...parentsCells].forEach(cell => {
+                cell.style.width = '450px';
+                cell.style.minWidth = '450px';
+                cell.style.maxWidth = '450px';
+                cell.style.setProperty('width', '450px', 'important');
+                cell.style.setProperty('min-width', '450px', 'important');
+                cell.style.setProperty('max-width', '450px', 'important');
+            });
+
+            // Tag column (nth-child(3)) - 150px
+            const tagHeaders = table.querySelectorAll('thead th:nth-child(3)');
+            const tagCells = table.querySelectorAll('tbody td:nth-child(3)');
+            [...tagHeaders, ...tagCells].forEach(cell => {
+                cell.style.width = '150px';
+                cell.style.minWidth = '150px';
+                cell.style.maxWidth = '150px';
+                cell.style.setProperty('width', '150px', 'important');
+                cell.style.setProperty('min-width', '150px', 'important');
+                cell.style.setProperty('max-width', '150px', 'important');
+            });
+
+            // Snippets column (nth-child(4)) - 1350px
+            const snippetsHeaders = table.querySelectorAll('thead th:nth-child(4)');
+            const snippetsCells = table.querySelectorAll('tbody td:nth-child(4)');
+            [...snippetsHeaders, ...snippetsCells].forEach(cell => {
+                cell.style.width = '1350px';
+                cell.style.minWidth = '1350px';
+                cell.style.maxWidth = '1350px';
+                cell.style.setProperty('width', '1350px', 'important');
+                cell.style.setProperty('min-width', '1350px', 'important');
+                cell.style.setProperty('max-width', '1350px', 'important');
+            });
+        }
+    }
+
+    function initializeTagHierarchy() {
+        // Render tag hierarchy for each canvas
+        document.querySelectorAll('.tag-hierarchy-canvas').forEach(canvas => {
+            const tagId = canvas.getAttribute('data-tag-id');
+            renderTagHierarchy(canvas, tagId);
+        });
+    }
+
+    function renderTagHierarchy(canvas, tagId) {
+        // Fetch tag hierarchy data
+        const url = '/admin/core/tag/tag_hierarchy/?tag_id=' + encodeURIComponent(tagId);
+        console.log('Fetching hierarchy for tag', tagId, 'from URL:', url);
+
+        fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin'
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success && data.hierarchy && data.hierarchy.length > 0) {
+                try {
+                    if (data.hierarchy && Array.isArray(data.hierarchy) && data.hierarchy.length > 0) {
+                        canvas.innerHTML = buildHierarchyHTML(data.hierarchy);
+                    } else {
+                        canvas.innerHTML = '<span style="color: #999; font-size: 11px;">No hierarchy</span>';
+                    }
+                } catch (renderError) {
+                    console.error('Error rendering hierarchy for tag', tagId, ':', renderError);
+                    canvas.innerHTML = '<span style="color: #999; font-size: 11px;">Render error: ' + renderError.message + '</span>';
+                }
+            } else {
+                canvas.innerHTML = '<span style="color: #999; font-size: 11px;">No parents</span>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading tag hierarchy for tag', tagId, ':', error);
+            canvas.innerHTML = '<span style="color: #999; font-size: 11px;">Error loading</span>';
+        });
+    }
+
+    function buildHierarchyHTML(hierarchy) {
+        if (!hierarchy || hierarchy.length === 0) {
+            return '<div style="color: #999; font-size: 11px; padding: 10px;">No parents</div>';
+        }
+
+        let html = '<div style="position: relative; width: 100%; height: 100%; min-height: 90px;">';
+
+        // Create SVG for node visualization (only for nodes and lines)
+        const svgHeight = Math.max(120, hierarchy.length * 40 + 40);
+        // Calculate required width based on maximum nodes per level
+        let maxNodesPerLevel = 0;
+        try {
+            if (Array.isArray(hierarchy)) {
+                maxNodesPerLevel = hierarchy.length > 0 ? Math.max(...hierarchy.map(level => Array.isArray(level) ? level.length : 0)) : 0;
+            }
+        } catch (e) {
+            console.error('Error calculating maxNodesPerLevel:', e);
+            maxNodesPerLevel = 2; // fallback
+        }
+        const viewBoxWidth = Math.max(400, 10 + maxNodesPerLevel * 120 + 20); // Ensure minimum 400px, add padding
+        html += `<svg width="100%" height="100%" viewBox="0 0 ${viewBoxWidth} ${svgHeight}" style="overflow: visible; position: absolute; top: 0; left: 0; z-index: 1;">`;
+
+        // Layout constants
+        const levelHeight = 40;
+        const initialX = 10;
+        const nodeRadius = 15;
+        // First pass: draw all connection lines (drawn first so they appear behind nodes)
+        try {
+            for (let levelIndex = 1; levelIndex < hierarchy.length; levelIndex++) {
+                const levelY = levelIndex * levelHeight + 15;
+                const prevLevelY = (levelIndex - 1) * levelHeight + 15;
+
+                // Draw vertical lines connecting corresponding nodes between levels
+                const prevLevel = hierarchy[levelIndex - 1];
+                const currentLevel = hierarchy[levelIndex];
+
+                if (!Array.isArray(prevLevel) || !Array.isArray(currentLevel)) continue;
+
+                const maxNodes = Math.max(prevLevel.length, currentLevel.length);
+
+                for (let i = 0; i < maxNodes; i++) {
+                    const x = initialX + i * 120 + nodeRadius;
+                    if (i < prevLevel.length && i < currentLevel.length) {
+                        const y1 = prevLevelY + nodeRadius;
+                        const y2 = levelY - nodeRadius;
+
+                        // Draw connection line between nodes
+                        html += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"
+                                     stroke="#666" stroke-width="3" opacity="0.8" stroke-linecap="round"/>`;
+                    }
+                }
+            }
+        } catch (e) {
+            console.error('Error drawing connection lines:', e);
+        }
+
+        // Second pass: draw all nodes
+        let nodeX = initialX;
+
+        try {
+            hierarchy.forEach((level, levelIndex) => {
+                const levelY = levelIndex * levelHeight + 15;
+
+                if (!Array.isArray(level)) return;
+
+                level.forEach((tag, tagIndex) => {
+                    if (!tag || typeof tag !== 'object') return;
+
+                    const nodeRadius = 15;
+                    const nodeColor = tag.rgb || (levelIndex === 0 ? '#4caf50' : levelIndex === 1 ? '#2196f3' : '#9c27b0');
+
+                    // Draw node circle
+                    html += `<circle cx="${nodeX + nodeRadius}" cy="${levelY}" r="${nodeRadius}"
+                                   fill="${nodeColor}" stroke="#fff" stroke-width="2"
+                                   style="cursor: pointer;"
+                                   onmouseover="this.setAttribute('stroke', '#ffc107'); this.setAttribute('stroke-width', '3')"
+                                   onmouseout="this.setAttribute('stroke', '#fff'); this.setAttribute('stroke-width', '2')"
+                                   title="${tag.name || 'Unknown'} (${levelIndex === 0 ? 'Parent' : levelIndex === 1 ? 'Grandparent' : 'Ancestor'})" />`;
+
+                    nodeX += 120; // Space between nodes (increased for larger nodes)
+                });
+
+                nodeX = 10; // Reset X for next level
+            });
+        } catch (e) {
+            console.error('Error drawing nodes:', e);
+        }
+
+        html += '</svg>';
+
+        // Add HTML text labels positioned over the SVG
+        nodeX = initialX;
+        try {
+            hierarchy.forEach((level, levelIndex) => {
+                const levelY = levelIndex * levelHeight + 15;
+
+                if (!Array.isArray(level)) return;
+
+                level.forEach((tag, tagIndex) => {
+                    if (!tag || typeof tag !== 'object') return;
+
+                    const nodeRadius = 15;
+                    const textX = nodeX + nodeRadius * 2 + 8;
+                    const textAnchor = textX + 60 > (viewBoxWidth - 10) ? 'end' : 'start';
+                    const textXPos = textAnchor === 'end' ? nodeX - 5 : textX;
+
+                    // Convert SVG coordinates to percentage positions
+                    const percentX = (textXPos / viewBoxWidth) * 100;
+                    const percentY = (levelY + 6) / svgHeight * 100;
+
+                    html += `<div class="hierarchy-text-label" style="position: absolute; left: ${percentX}%; top: ${percentY}%; transform: translate(-50%, -50%);">${tag.name || 'Unknown'}</div>`;
+
+                    nodeX += 120; // Space between nodes (increased for larger nodes)
+                });
+
+                nodeX = 10; // Reset X for next level
+            });
+        } catch (e) {
+            console.error('Error drawing text labels:', e);
+        }
+
+        html += '</div>';
+        return html;
+    }
+
+    let allTags = []; // Store all tags for filtering
+    let selectedParents = new Set();
+    let selectedTags = new Set();
+
+    function initializeTagSelectors() {
+        // Fetch all available tags for the selectors
+        fetch('{% url "admin:core_tag_list" %}', {
+            method: 'GET',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                allTags = data.tags;
+                setupSearchInputs();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading tags:', error);
+        });
+    }
+
+    function setupSearchInputs() {
+        // Setup parents filter
+        const parentsInput = document.getElementById('parents-filter');
+        const parentsDropdown = document.getElementById('parents-dropdown');
+
+        // Setup tag filter
+        const tagInput = document.getElementById('tag-filter');
+        const tagDropdown = document.getElementById('tag-dropdown');
+
+        setupSearchInput(parentsInput, parentsDropdown, selectedParents, 'parents');
+        setupSearchInput(tagInput, tagDropdown, selectedTags, 'tags');
+
+        // Add selected tags display containers
+        parentsInput.parentNode.insertBefore(createSelectedTagsContainer(selectedParents, 'parents'), parentsInput);
+        tagInput.parentNode.insertBefore(createSelectedTagsContainer(selectedTags, 'tags'), tagInput);
+    }
+
+    function setupSearchInput(input, dropdown, selectedSet, type) {
+        input.addEventListener('input', function() {
+            const query = this.value.toLowerCase();
+            updateDropdown(dropdown, query, selectedSet);
+        });
+
+        input.addEventListener('focus', function() {
+            const query = this.value.toLowerCase();
+            updateDropdown(dropdown, query, selectedSet);
+        });
+
+        input.addEventListener('blur', function() {
+            // Delay hiding to allow clicks on dropdown items
+            setTimeout(() => {
+                dropdown.style.display = 'none';
+            }, 200);
+        });
+
+        // Prevent form submission on enter
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+            }
+        });
+    }
+
+    function updateDropdown(dropdown, query, selectedSet) {
+        dropdown.innerHTML = '';
+
+        const filteredTags = allTags.filter(tag =>
+            tag.name.toLowerCase().includes(query) && !selectedSet.has(tag.id)
+        ).slice(0, 10); // Limit to 10 results
+
+        if (filteredTags.length > 0) {
+            filteredTags.forEach(tag => {
+                const item = document.createElement('div');
+                item.className = 'search-dropdown-item';
+                item.textContent = tag.name;
+                item.addEventListener('click', () => {
+                    selectedSet.add(tag.id);
+                    updateSelectedTagsDisplay(selectedSet, dropdown.dataset.type);
+                    applyFilters();
+                    dropdown.style.display = 'none';
+                    // Clear input
+                    const input = dropdown.previousElementSibling;
+                    input.value = '';
+                });
+                dropdown.appendChild(item);
+            });
+            dropdown.style.display = 'block';
+        } else {
+            dropdown.style.display = 'none';
+        }
+    }
+
+    function createSelectedTagsContainer(selectedSet, type) {
+        const container = document.createElement('div');
+        container.className = 'selected-tags';
+        container.dataset.type = type;
+        return container;
+    }
+
+    function updateSelectedTagsDisplay(selectedSet, type) {
+        const container = document.querySelector(`.selected-tags[data-type="${type}"]`);
+        container.innerHTML = '';
+
+        selectedSet.forEach(tagId => {
+            const tag = allTags.find(t => t.id == tagId);
+            if (tag) {
+                const tagElement = document.createElement('span');
+                tagElement.className = 'selected-tag';
+                tagElement.textContent = tag.name;
+
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'selected-tag-remove';
+                removeBtn.textContent = '×';
+                removeBtn.addEventListener('click', () => {
+                    selectedSet.delete(tagId);
+                    updateSelectedTagsDisplay(selectedSet, type);
+                    applyFilters();
+                });
+
+                tagElement.appendChild(removeBtn);
+                container.appendChild(tagElement);
+            }
+        });
+    }
+
+    function applyFilters() {
+        const rows = document.querySelectorAll('tbody tr');
+
+        rows.forEach(row => {
+            const tagCanvas = row.querySelector('.tag-hierarchy-canvas');
+            const tagCell = row.querySelector('td:nth-child(4)'); // Tag column
+
+            if (!tagCanvas || !tagCell) return;
+
+            const tagId = tagCanvas.getAttribute('data-tag-id');
+            let showRow = true;
+
+            // Filter by parents - check if any selected parent tag appears in the hierarchy
+            if (selectedParents.size > 0) {
+                const parentTagNames = Array.from(selectedParents).map(id => getTagNameById(id));
+                const hierarchyTags = Array.from(tagCanvas.querySelectorAll('.tag-node')).map(node =>
+                    node.getAttribute('title') || node.textContent.trim()
+                );
+                showRow = parentTagNames.some(parentName =>
+                    hierarchyTags.includes(parentName)
+                );
+            }
+
+            // Filter by tag - check if current tag is selected
+            if (showRow && selectedTags.size > 0) {
+                showRow = selectedTags.has(parseInt(tagId));
+            }
+
+            row.style.display = showRow ? '' : 'none';
+        });
+    }
+
+    function getTagNameById(tagId) {
+        const tag = allTags.find(t => t.id == tagId);
+        return tag ? tag.name : tagId;
+    }
+});
+</script>
+{% endblock %}

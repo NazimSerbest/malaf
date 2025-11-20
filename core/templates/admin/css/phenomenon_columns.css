@@ -1,0 +1,176 @@
+/* Column width constraints for Phenomenon admin table */
+/* Target all possible Django admin selectors with maximum specificity */
+
+/* Force all containers to full width */
+.content,
+.content-main,
+.module,
+.changelist,
+.main,
+.results {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Ensure the changelist form takes full width */
+#changelist-form {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Object ID column - 80px */
+#result_list th.column-code,
+#result_list td.field-code,
+.changelist #result_list th.column-code,
+.changelist #result_list td.field-code,
+.changelist #result_list th:nth-child(1),
+.changelist #result_list td:nth-child(1),
+.admin #result_list th.column-code,
+.admin #result_list td.field-code,
+.admin .changelist #result_list th.column-code,
+.admin .changelist #result_list td.field-code,
+.admin .changelist #result_list th:nth-child(1),
+.admin .changelist #result_list td:nth-child(1) {
+    width: 80px !important;
+    max-width: 80px !important;
+    min-width: 80px !important;
+}
+
+/* Name column - 200px */
+#result_list th.column-name,
+#result_list td.field-name,
+.changelist #result_list th.column-name,
+.changelist #result_list td.field-name,
+.changelist #result_list th:nth-child(2),
+.changelist #result_list td:nth-child(2),
+.admin #result_list th.column-name,
+.admin #result_list td.field-name,
+.admin .changelist #result_list th.column-name,
+.admin .changelist #result_list td.field-name,
+.admin .changelist #result_list th:nth-child(2),
+.admin .changelist #result_list td:nth-child(2) {
+    width: 200px !important;
+    max-width: 200px !important;
+    min-width: 200px !important;
+}
+
+/* Fileable-under column - 60% of remaining space */
+#result_list th.column-fileable_under_display,
+#result_list td.field-fileable_under_display,
+.changelist #result_list th.column-fileable_under_display,
+.changelist #result_list td.field-fileable_under_display,
+.changelist #result_list th:nth-child(3),
+.changelist #result_list td:nth-child(3),
+.admin #result_list th.column-fileable_under_display,
+.admin #result_list td.field-fileable_under_display,
+.admin .changelist #result_list th.column-fileable_under_display,
+.admin .changelist #result_list td.field-fileable_under_display,
+.admin .changelist #result_list th:nth-child(3),
+.admin .changelist #result_list td:nth-child(3) {
+    width: 60% !important;
+    max-width: none !important;
+    min-width: 300px !important;
+}
+
+/* RGB column - 120px (fixed width) */
+#result_list th.column-rgb,
+#result_list td.field-rgb,
+.changelist #result_list th.column-rgb,
+.changelist #result_list td.field-rgb,
+.changelist #result_list th:nth-child(4),
+.changelist #result_list td:nth-child(4),
+.admin #result_list th.column-rgb,
+.admin #result_list td.field-rgb,
+.admin .changelist #result_list th.column-rgb,
+.admin .changelist #result_list td.field-rgb,
+.admin .changelist #result_list th:nth-child(4),
+.admin .changelist #result_list td:nth-child(4) {
+    width: 120px !important;
+    max-width: 120px !important;
+    min-width: 120px !important;
+}
+
+/* Force table to use our column widths */
+#result_list,
+.changelist #result_list,
+.admin #result_list,
+.admin .changelist #result_list {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+}
+
+/* Ensure all cells respect the layout */
+#result_list th,
+#result_list td,
+.changelist #result_list th,
+.changelist #result_list td,
+.admin #result_list th,
+.admin #result_list td,
+.admin .changelist #result_list th,
+.admin .changelist #result_list td {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+    padding: 8px !important;
+}
+
+/* Allow fileable-under column to wrap text */
+#result_list th.column-fileable_under_display,
+#result_list td.field-fileable_under_display,
+.changelist #result_list th.column-fileable_under_display,
+.changelist #result_list td.field-fileable_under_display,
+.changelist #result_list th:nth-child(3),
+.changelist #result_list td:nth-child(3),
+.admin #result_list th.column-fileable_under_display,
+.admin #result_list td.field-fileable_under_display,
+.admin .changelist #result_list th.column-fileable_under_display,
+.admin .changelist #result_list td.field-fileable_under_display,
+.admin .changelist #result_list th:nth-child(3),
+.admin .changelist #result_list td:nth-child(3) {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+}
+
+/* Override any Django admin responsive styles */
+@media (max-width: 767px) {
+    .changelist #result_list th:nth-child(1),
+    .changelist #result_list td:nth-child(1),
+    .admin .changelist #result_list th:nth-child(1),
+    .admin .changelist #result_list td:nth-child(1) {
+        width: 80px !important;
+        max-width: 80px !important;
+        min-width: 80px !important;
+    }
+    
+    .changelist #result_list th:nth-child(2),
+    .changelist #result_list td:nth-child(2),
+    .admin .changelist #result_list th:nth-child(2),
+    .admin .changelist #result_list td:nth-child(2) {
+        width: 200px !important;
+        max-width: 200px !important;
+        min-width: 200px !important;
+    }
+    
+    .changelist #result_list th:nth-child(3),
+    .changelist #result_list td:nth-child(3),
+    .admin .changelist #result_list th:nth-child(3),
+    .admin .changelist #result_list td:nth-child(3) {
+        width: 60% !important;
+        max-width: none !important;
+        min-width: 300px !important;
+    }
+    
+    .changelist #result_list th:nth-child(4),
+    .changelist #result_list td:nth-child(4),
+    .admin .changelist #result_list th:nth-child(4),
+    .admin .changelist #result_list td:nth-child(4) {
+        width: 120px !important;
+        max-width: 120px !important;
+        min-width: 120px !important;
+    }
+} 

@@ -1,0 +1,90 @@
+{% extends "admin/login.html" %}
+{% load static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    /* Hide the navigation sidebar and its toggle button on ALL admin pages */
+    #nav-sidebar,
+    #toggle-nav-sidebar {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+        position: absolute !important;
+        left: -9999px !important;
+    }
+    
+    /* Reset login page specific styling - allow Django's default login styles */
+    body.login .main > .content {
+        max-width: 28em !important;
+        width: auto !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    
+    body.login #content {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    
+    /* Center the login form */
+    body.login #content-main {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        min-height: 50vh !important;
+    }
+    
+    body.login .login-form,
+    body.login form {
+        width: 100% !important;
+        max-width: 28em !important;
+        margin: 0 auto !important;
+    }
+    
+    /* Center form elements */
+    body.login .form-row {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        margin-bottom: 15px !important;
+    }
+    
+    body.login .form-row label {
+        width: 100% !important;
+        text-align: center !important;
+        margin-bottom: 5px !important;
+    }
+    
+    /* Ensure login form fields are properly sized and centered */
+    body.login input[type="text"],
+    body.login input[type="password"] {
+        width: 100% !important;
+        max-width: 300px !important;
+        box-sizing: border-box !important;
+        padding: 8px 12px !important;
+        margin: 0 auto !important;
+        display: block !important;
+    }
+    
+    /* Center the submit button */
+    body.login .submit-row {
+        display: flex !important;
+        justify-content: center !important;
+        padding-top: 10px !important;
+    }
+    
+    body.login input[type="submit"] {
+        margin: 0 auto !important;
+        padding: 10px 30px !important;
+    }
+</style>
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+{% endblock %} 

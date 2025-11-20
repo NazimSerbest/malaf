@@ -1,0 +1,1411 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls static admin_list %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        /* Simple Tag-specific styling - inherit global styles like QU */
+
+        /* RGB color square styling */
+        .rgb-color-square {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+
+        /* Batch tag form styling */
+        .tag-row {
+            transition: all 0.2s ease;
+        }
+
+        .tag-row:hover {
+            border-color: #007cba;
+            box-shadow: 0 2px 4px rgba(0,123,186,0.1);
+        }
+
+        .fileable-dropdown, .color-dropdown {
+            z-index: 1001;
+        }
+
+        .fileable-option:hover, .color-dropdown > div:hover {
+            background-color: #f8f9fa !important;
+        }
+
+        .wikidata-suggestions {
+            z-index: 1002;
+        }
+
+        .wikidata-suggestions > div:hover {
+            background-color: #f8f9fa;
+        }
+
+        /* Target tag dropdown styling */
+        .target-tag-dropdown {
+            z-index: 1001;
+        }
+
+        .target-tag-option:hover {
+            background-color: #f8f9fa !important;
+        }
+        
+
+        
+
+        
+
+        
+        /* Fileable-under buttons styling */
+        .field-fileable_under_display {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+        }
+        
+        .field-fileable_under_display button {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 18px !important;
+            height: 18px !important;
+            border: none !important;
+            border-radius: 3px !important;
+            cursor: pointer !important;
+            font-size: 12px !important;
+            font-weight: bold !important;
+            line-height: 1 !important;
+            min-width: 18px !important;
+            min-height: 18px !important;
+            background: #007cba !important;
+            color: white !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            position: static !important;
+            z-index: 9999 !important;
+        }
+        
+        .field-fileable_under_display button[onclick*="addTagLink"] {
+            background: #007cba !important;
+            color: white !important;
+            content: "+" !important;
+        }
+        
+        .field-fileable_under_display button[onclick*="removeTagLink"] {
+            background: #dc3545 !important;
+            color: white !important;
+            content: "-" !important;
+        }
+        
+
+    </style>
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script>
+        // Function to update Tag RGB color via AJAX
+        function updateTagRGB(tagId, newColor) {
+            if (!newColor) return; // Don't update if no color selected
+            
+            fetch('/admin/core/tag/update_rgb/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    tag_code: tagId,
+                    rgb: newColor
+                }),
+                keepalive: true
+            })
+            .then(async response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    // Update the color square
+                    const colorSquare = document.querySelector(`[data-tag-id="${tagId}"] .rgb-color-square-clickable`);
+                    if (colorSquare) {
+                        colorSquare.style.backgroundColor = newColor;
+                    }
+                    
+                    // Update the RGB text
+                    const rgbText = document.querySelector(`[data-tag-id="${tagId}"] .rgb-code-text`);
+                    if (rgbText) {
+                        rgbText.textContent = newColor;
+                    }
+    
+                } else {
+                    console.error('Error updating RGB:', data.error);
+                    alert('Error updating RGB: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error updating RGB color');
+            });
+        }
+        
+        // Custom color dropdown functions
+        function toggleColorDropdown(tagId) {
+
+            const dropdown = document.getElementById(`color-dropdown-${tagId}`);
+            const allDropdowns = document.querySelectorAll('[id^="color-dropdown-"]');
+            
+            // Close all other dropdowns
+            allDropdowns.forEach(d => {
+                if (d.id !== `color-dropdown-${tagId}`) {
+                    d.style.display = 'none';
+                }
+            });
+            
+            // Toggle current dropdown with delay to prevent race conditions
+            setTimeout(() => {
+                if (dropdown.style.display === 'none' || dropdown.style.display === '') {
+                    dropdown.style.display = 'block';
+    
+                } else {
+                    dropdown.style.display = 'none';
+
+                }
+            }, 50);
+        }
+        
+        function selectColor(tagId, color) {
+            const colorNames = {
+                '#FF0000': 'Red', '#00FF00': 'Green', '#0000FF': 'Blue', '#FFFF00': 'Yellow',
+                '#FF00FF': 'Magenta', '#00FFFF': 'Cyan', '#FFA500': 'Orange', '#800080': 'Purple',
+                '#008000': 'Dark Green', '#000080': 'Navy', '#800000': 'Maroon', '#808000': 'Olive',
+                '#008080': 'Teal', '#C0C0C0': 'Silver', '#808080': 'Gray', '#000000': 'Black', '#FFFFFF': 'White',
+                '#FF4500': 'Orange Red', '#FF6347': 'Tomato', '#FF7F50': 'Coral', '#FF8C00': 'Dark Orange',
+                '#FFD700': 'Gold', '#FFC0CB': 'Pink', '#FFB6C1': 'Light Pink', '#F0E68C': 'Khaki',
+                '#F5F5DC': 'Beige', '#E6E6FA': 'Lavender', '#DDA0DD': 'Plum', '#D3D3D3': 'Light Gray',
+                '#A9A9A9': 'Dark Gray'
+            };
+            
+            // Update the color square background
+            const colorSquare = document.querySelector(`[data-tag-id="${tagId}"] .rgb-color-square-clickable`);
+            if (colorSquare) {
+                colorSquare.style.backgroundColor = color;
+            }
+            
+            // Update the RGB text
+            const rgbText = document.querySelector(`[data-tag-id="${tagId}"] .rgb-code-text`);
+            if (rgbText) {
+                rgbText.textContent = color;
+            }
+            
+            // Close the dropdown
+            const dropdown = document.getElementById(`color-dropdown-${tagId}`);
+            if (dropdown) {
+                dropdown.style.display = 'none';
+            }
+            
+            // Update the RGB value via AJAX
+            updateTagRGB(tagId, color);
+        }
+        
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function(event) {
+
+            
+            // Don't close if clicking on the dropdown itself or the toggle button
+            if (!event.target.closest('[id^="color-dropdown-"]') && 
+                !event.target.closest('button[onclick*="toggleColorDropdown"]')) {
+
+                const allDropdowns = document.querySelectorAll('[id^="color-dropdown-"]');
+                allDropdowns.forEach(dropdown => {
+                    dropdown.style.display = 'none';
+                });
+            } else {
+
+            }
+        });
+        
+        // Tag popup functionality
+        function openTagPopup(objectId) {
+                            const url = `/admin/core/ps/search-by-hyperlink/?table=Tag&code=${objectId}`;
+            window.open(url, '_blank');
+        }
+
+        // Batch Tag Modal functionality
+        function openBatchTagModal() {
+            // Create the modal
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+            `;
+
+            const modalContent = document.createElement('div');
+            modalContent.style.cssText = `
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                min-width: 600px;
+                max-width: 900px;
+                max-height: 80vh;
+                overflow-y: auto;
+            `;
+
+            modalContent.innerHTML = `
+                <h3 style="margin-top: 0;">Batch Add/Edit Tags</h3>
+                <div style="margin-bottom: 20px;">
+                    <p>This tool allows you to:</p>
+                    <ul>
+                        <li><strong>Add multiple tags at once</strong> - Create new tag records in bulk</li>
+                        <li><strong>Edit tag hierarchies</strong> - Add or remove tags from fileable_under relationships in bulk</li>
+                    </ul>
+                </div>
+
+                <div style="border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 4px;">
+                    <h4>Add New Tags</h4>
+
+                    <!-- Method Selection -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="font-weight: bold; margin-right: 15px;">Input Method:</label>
+                        <label style="margin-right: 15px;">
+                            <input type="radio" name="inputMethod" value="form" checked onchange="switchInputMethod('form')"> Form Interface
+                        </label>
+                        <label>
+                            <input type="radio" name="inputMethod" value="textarea" onchange="switchInputMethod('textarea')"> Text Area
+                        </label>
+                    </div>
+
+                    <!-- Form Interface -->
+                    <div id="formInterface" style="display: block;">
+                        <div style="margin-bottom: 10px;">
+                            <div id="newTagsContainer">
+                                <!-- Dynamic tag rows will be added here -->
+                            </div>
+                            <button type="button" onclick="addNewTagRow()" style="margin-top: 10px; padding: 6px 12px; background: #007cba; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Tag</button>
+                        </div>
+                        <div style="margin-bottom: 10px;">
+                            <small style="color: #666;">
+                                Use the form above to create new tags. Fileable Under and RGB fields have dropdown selectors. URL field includes Wikidata suggestions.
+                            </small>
+                        </div>
+                    </div>
+
+                    <!-- Textarea Interface -->
+                    <div id="textareaInterface" style="display: none;">
+                        <div style="margin-bottom: 10px;">
+                            <textarea id="newTagsTextarea" placeholder="Enter new tags, one per line.&#10;&#10;Simple format:&#10;Tag Name 1&#10;Tag Name 2&#10;&#10;Full format:&#10;Tag Name|Parent Tag|#FF0000|https://example.com&#10;Another Tag|123|#00FF00|" rows="5" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: monospace; resize: vertical;"></textarea>
+                        </div>
+                        <div style="margin-bottom: 10px;">
+                            <small style="color: #666;">
+                                <strong>Formats supported:</strong><br>
+                                • Simple: <code>Tag Name</code> (creates tag with no parent)<br>
+                                • Full: <code>Name|Parent Tag|Color|URL</code> (all fields optional except name)<br>
+                                • Parent by ID: <code>Name|123|#FF0000|https://example.com</code> (use tag ID for uniqueness)<br>
+                                • Parent by name: <code>Name|Parent Tag Name|#FF0000|https://example.com</code><br>
+                                One tag per line. Separate fields with pipes |.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 4px;">
+                    <h4>Edit Tag Relationships (Fileable Under)</h4>
+                    <div style="margin-bottom: 10px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold;">Operation:</label>
+                        <select id="relationshipOperation" style="width: 200px; padding: 5px; border: 1px solid #ccc; border-radius: 4px;">
+                            <option value="add">Add tags to fileable_under</option>
+                            <option value="remove">Remove tags from fileable_under</option>
+                        </select>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold;">Target Tag (to add/remove from relationships):</label>
+                        <div style="position: relative; display: inline-block;">
+                            <input type="text" id="targetTagInput" placeholder="Select target tag" style="width: 200px; padding: 5px; border: 1px solid #ccc; border-radius: 4px;" onclick="showTargetTagDropdown()" onfocus="showTargetTagDropdown()" readonly>
+                            <button type="button" onclick="showTargetTagDropdown(); event.stopPropagation();" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 12px; z-index: 10;">▼</button>
+                            <div id="targetTagDropdown" class="target-tag-dropdown" style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1000; min-width: 200px; max-height: 300px; overflow-y: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <div style="padding: 8px; border-bottom: 1px solid #eee;">
+                                    <input type="text" placeholder="Search tags..." style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 3px;" oninput="filterTargetTags(this.value)">
+                                </div>
+                                <div class="target-tag-options" style="max-height: 250px; overflow-y: auto;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold;">Apply to tags:</label>
+                        <textarea id="affectedTagsTextarea" placeholder="Enter tag names to modify, one per line" rows="3" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: monospace; resize: vertical;"></textarea>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <small style="color: #666;">
+                            Enter the names of tags whose fileable_under field you want to modify.<br>
+                            One tag name per line.
+                        </small>
+                    </div>
+                </div>
+
+                <div style="text-align: right; margin-top: 20px;">
+                    <button onclick="closeBatchTagModal()" style="padding: 8px 16px; margin-right: 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer;">Cancel</button>
+                    <button onclick="submitBatchTagOperation()" style="padding: 8px 16px; background: #007cba; color: white; border: none; border-radius: 4px; cursor: pointer;">Execute Batch Operation</button>
+                </div>
+            `;
+
+            modal.className = 'modal-overlay';
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+
+            // Initialize form interface (default selection)
+            switchInputMethod('form');
+
+            // Initialize target tag dropdown
+            initializeTargetTagDropdown();
+
+            // Focus on first name input
+            setTimeout(() => {
+                const firstNameInput = document.querySelector('#newTagsContainer input[name="tag_name_0"]');
+                if (firstNameInput) firstNameInput.focus();
+            }, 100);
+        }
+
+        // Counter for tag rows
+        let tagRowCounter = 0;
+
+        // Add a new tag row to the form
+        function addNewTagRow() {
+            const container = document.getElementById('newTagsContainer');
+            const rowId = tagRowCounter++;
+
+            const rowHtml = `
+                <div class="tag-row" id="tag-row-${rowId}" style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding: 8px; border: 1px solid #eee; border-radius: 4px; background: #f9f9f9;">
+                    <div style="flex: 2; position: relative;">
+                        <label style="display: block; font-size: 11px; color: #666; margin-bottom: 2px;">Name *</label>
+                        <input type="text" name="tag_name_${rowId}" placeholder="Tag name" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 14px;" required>
+                    </div>
+                    <div style="flex: 2; position: relative;">
+                        <label style="display: block; font-size: 11px; color: #666; margin-bottom: 2px;">Fileable Under</label>
+                        <input type="text" name="tag_fileable_${rowId}" placeholder="Parent category" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 14px;" onclick="showFileableDropdown('${rowId}')" onfocus="showFileableDropdown('${rowId}')" readonly>
+                        <button type="button" onclick="showFileableDropdown('${rowId}'); event.stopPropagation();" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 12px; z-index: 10;">▼</button>
+                        <div id="fileable-dropdown-${rowId}" class="fileable-dropdown" style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1000; min-width: 200px; max-height: 200px; overflow-y: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                            <div style="padding: 8px; border-bottom: 1px solid #eee;">
+                                <input type="text" placeholder="Search tags..." style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 3px;" oninput="filterFileableOptions('${rowId}', this.value)">
+                            </div>
+                            <div class="fileable-options" style="max-height: 150px; overflow-y: auto;"></div>
+                        </div>
+                    </div>
+                    <div style="width: 100px; position: relative;">
+                        <label style="display: block; font-size: 11px; color: #666; margin-bottom: 2px;">Color</label>
+                        <div style="display: flex; align-items: center; gap: 5px; position: relative;">
+                            <div class="rgb-color-square" style="width: 24px; height: 24px; border: 1px solid #ccc; border-radius: 3px; cursor: pointer;" onclick="showColorDropdown('${rowId}')"></div>
+                            <input type="text" name="tag_rgb_${rowId}" placeholder="#666666" style="flex: 1; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 14px;" onclick="showColorDropdown('${rowId}')" onfocus="showColorDropdown('${rowId}')" readonly>
+                            <button type="button" onclick="showColorDropdown('${rowId}'); event.stopPropagation();" style="position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 12px; z-index: 10; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;">▼</button>
+                        </div>
+                        <div id="color-dropdown-${rowId}" class="color-dropdown" style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1000; min-width: 180px; max-height: 200px; overflow-y: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1);"></div>
+                    </div>
+                    <div style="flex: 2; position: relative;">
+                        <label style="display: block; font-size: 11px; color: #666; margin-bottom: 2px;">URL</label>
+                        <div style="display: flex; gap: 5px;">
+                            <input type="url" name="tag_url_${rowId}" placeholder="https://example.com" style="flex: 1; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 14px;">
+                            <button type="button" onclick="getWikidataSuggestions('${rowId}')" style="padding: 6px 8px; background: #007cba; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px;">Wiki</button>
+                        </div>
+                        <div id="wikidata-suggestions-${rowId}" class="wikidata-suggestions" style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1000; min-width: 300px; max-width: 500px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);"></div>
+                    </div>
+                    <div style="flex-shrink: 0;">
+                        <button type="button" onclick="removeTagRow('${rowId}')" style="padding: 6px; background: #dc3545; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 14px;">×</button>
+                    </div>
+                </div>
+            `;
+
+            container.insertAdjacentHTML('beforeend', rowHtml);
+
+            // Initialize dropdowns for this row
+            initializeFileableDropdown(rowId);
+            initializeColorDropdown(rowId);
+
+            // Add click outside to close dropdowns (with null checks)
+            setTimeout(() => {
+                const closeDropdowns = function(event) {
+                    if (!event.target.closest(`#tag-row-${rowId}`)) {
+                        const fileableDropdown = document.getElementById(`fileable-dropdown-${rowId}`);
+                        const colorDropdown = document.getElementById(`color-dropdown-${rowId}`);
+                        const wikidataSuggestions = document.getElementById(`wikidata-suggestions-${rowId}`);
+
+                        if (fileableDropdown) fileableDropdown.style.display = 'none';
+                        if (colorDropdown) colorDropdown.style.display = 'none';
+                        if (wikidataSuggestions) wikidataSuggestions.style.display = 'none';
+                    }
+                };
+
+                document.addEventListener('click', closeDropdowns);
+
+                // Store reference to remove listener when row is removed
+                if (!window.tagRowListeners) window.tagRowListeners = {};
+                window.tagRowListeners[rowId] = closeDropdowns;
+            }, 100);
+        }
+
+        // Remove a tag row
+        function removeTagRow(rowId) {
+            const row = document.getElementById(`tag-row-${rowId}`);
+            if (row) {
+                row.remove();
+                // Clean up event listener
+                if (window.tagRowListeners && window.tagRowListeners[rowId]) {
+                    document.removeEventListener('click', window.tagRowListeners[rowId]);
+                    delete window.tagRowListeners[rowId];
+                }
+            }
+        }
+
+        // Initialize fileable dropdown for a row
+        function initializeFileableDropdown(rowId) {
+            const dropdown = document.getElementById(`fileable-dropdown-${rowId}`);
+            const optionsContainer = dropdown.querySelector('.fileable-options');
+
+            // Load tags for this dropdown
+            fetch('/admin/core/tag/get_tag_list/')
+            .then(response => response.json())
+            .then(data => {
+                optionsContainer.innerHTML = '';
+                if (data.tags && data.tags.length > 0) {
+                    data.tags.forEach(tag => {
+                        const option = document.createElement('div');
+                        option.className = 'fileable-option';
+                        option.style.cssText = 'padding: 8px; cursor: pointer; border-bottom: 1px solid #eee;';
+                        option.onclick = () => selectFileableOption(rowId, tag.name);
+                        option.innerHTML = `<span class="tag-name">${tag.name}</span>`;
+                        optionsContainer.appendChild(option);
+                    });
+                } else {
+                    optionsContainer.innerHTML = '<div style="padding: 8px; color: #666;">No tags found</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading tags:', error);
+                optionsContainer.innerHTML = '<div style="padding: 8px; color: #f00;">Error loading tags</div>';
+            });
+        }
+
+        // Show fileable dropdown
+        function showFileableDropdown(rowId) {
+            const dropdown = document.getElementById(`fileable-dropdown-${rowId}`);
+
+            // Hide all other dropdowns
+            document.querySelectorAll('.fileable-dropdown, .color-dropdown, .wikidata-suggestions, .target-tag-dropdown').forEach(d => {
+                if (d.id !== `fileable-dropdown-${rowId}`) {
+                    d.style.display = 'none';
+                }
+            });
+
+            // Toggle this dropdown
+            const isVisible = dropdown.style.display === 'block';
+            dropdown.style.display = isVisible ? 'none' : 'block';
+        }
+
+        // Filter fileable options
+        function filterFileableOptions(rowId, searchTerm) {
+            const dropdown = document.getElementById(`fileable-dropdown-${rowId}`);
+            const options = dropdown.querySelectorAll('.fileable-option');
+
+            options.forEach(option => {
+                const tagName = option.querySelector('.tag-name').textContent.toLowerCase();
+                if (tagName.includes(searchTerm.toLowerCase())) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        }
+
+        // Select fileable option
+        function selectFileableOption(rowId, tagName) {
+            const input = document.querySelector(`input[name="tag_fileable_${rowId}"]`);
+            input.value = tagName;
+            document.getElementById(`fileable-dropdown-${rowId}`).style.display = 'none';
+        }
+
+        // Initialize color dropdown for a row
+        function initializeColorDropdown(rowId) {
+            const colors = [
+                ['#FF0000', 'Red'], ['#00FF00', 'Green'], ['#0000FF', 'Blue'], ['#FFFF00', 'Yellow'],
+                ['#FF00FF', 'Magenta'], ['#00FFFF', 'Cyan'], ['#FFA500', 'Orange'], ['#800080', 'Purple'],
+                ['#008000', 'Dark Green'], ['#000080', 'Navy'], ['#800000', 'Maroon'], ['#808000', 'Olive'],
+                ['#008080', 'Teal'], ['#C0C0C0', 'Silver'], ['#808080', 'Gray'], ['#000000', 'Black'],
+                ['#FFFFFF', 'White'], ['#FF4500', 'Orange Red'], ['#FF6347', 'Tomato'], ['#FF7F50', 'Coral'],
+                ['#FF8C00', 'Dark Orange'], ['#FFD700', 'Gold'], ['#FFC0CB', 'Pink'], ['#FFB6C1', 'Light Pink'],
+                ['#F0E68C', 'Khaki'], ['#F5F5DC', 'Beige'], ['#E6E6FA', 'Lavender'], ['#DDA0DD', 'Plum'],
+                ['#D3D3D3', 'Light Gray'], ['#A9A9A9', 'Dark Gray']
+            ];
+
+            const dropdown = document.getElementById(`color-dropdown-${rowId}`);
+            dropdown.innerHTML = colors.map(([color, name]) => `
+                <div onclick="selectColorOption('${rowId}', '${color}')" style="background-color: ${color}; color: ${color === '#FFFF00' || color === '#FFFFFF' || color === '#F0E68C' || color === '#F5F5DC' || color === '#E6E6FA' || color === '#D3D3D3' ? 'black' : 'white'}; padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; font-weight: bold; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 16px; height: 16px; background-color: ${color}; border: 1px solid #ccc; border-radius: 2px;"></div>
+                    ${name}
+                </div>
+            `).join('');
+        }
+
+        // Show color dropdown
+        function showColorDropdown(rowId) {
+            const dropdown = document.getElementById(`color-dropdown-${rowId}`);
+
+            // Hide all other dropdowns
+            document.querySelectorAll('.fileable-dropdown, .color-dropdown, .wikidata-suggestions, .target-tag-dropdown').forEach(d => {
+                if (d.id !== `color-dropdown-${rowId}`) {
+                    d.style.display = 'none';
+                }
+            });
+
+            // Toggle this dropdown
+            const isVisible = dropdown.style.display === 'block';
+            dropdown.style.display = isVisible ? 'none' : 'block';
+        }
+
+        // Select color option
+        function selectColorOption(rowId, color) {
+            const input = document.querySelector(`input[name="tag_rgb_${rowId}"]`);
+            const square = document.querySelector(`#tag-row-${rowId} .rgb-color-square`);
+
+            input.value = color;
+            square.style.backgroundColor = color;
+            document.getElementById(`color-dropdown-${rowId}`).style.display = 'none';
+        }
+
+        // Get Wikidata suggestions
+        function getWikidataSuggestions(rowId) {
+            const nameInput = document.querySelector(`input[name="tag_name_${rowId}"]`);
+            const tagName = nameInput.value.trim();
+
+            if (!tagName) {
+                alert('Please enter a tag name first');
+                nameInput.focus();
+                return;
+            }
+
+            // Hide all other dropdowns first
+            document.querySelectorAll('.fileable-dropdown, .color-dropdown, .wikidata-suggestions, .target-tag-dropdown').forEach(d => {
+                if (d.id !== `wikidata-suggestions-${rowId}`) {
+                    d.style.display = 'none';
+                }
+            });
+
+            const suggestionsDiv = document.getElementById(`wikidata-suggestions-${rowId}`);
+            suggestionsDiv.innerHTML = '<div style="padding: 10px;">Loading Wikidata suggestions...</div>';
+            suggestionsDiv.style.display = 'block';
+
+            // Build URL with query parameters
+            const url = `/admin/core/tag/wikidata_suggestions/?name=${encodeURIComponent(tagName)}`;
+
+            fetch(url, {
+                method: 'GET'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.suggestions && data.suggestions.length > 0) {
+                    suggestionsDiv.innerHTML = `
+                        <div style="padding: 10px; border-bottom: 1px solid #eee; font-weight: bold;">Wikidata Suggestions:</div>
+                        ${data.suggestions.map(suggestion => `
+                            <div onclick="selectWikidataSuggestion('${rowId}', '${suggestion.url}')" style="padding: 10px; cursor: pointer; border-bottom: 1px solid #eee;">
+                                <div style="font-weight: bold; color: #007cba;">${suggestion.label}</div>
+                                <div style="font-size: 12px; color: #666;">${suggestion.description}</div>
+                                <div style="font-size: 11px; color: #999;">${suggestion.q_id}</div>
+                            </div>
+                        `).join('')}
+                        <div onclick="closeWikidataSuggestions('${rowId}')" style="padding: 10px; text-align: center; cursor: pointer; background: #f8f9fa;">Close</div>
+                    `;
+                } else {
+                    suggestionsDiv.innerHTML = '<div style="padding: 10px;">No Wikidata suggestions found</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching Wikidata suggestions:', error);
+                suggestionsDiv.innerHTML = '<div style="padding: 10px; color: red;">Error loading suggestions</div>';
+            });
+        }
+
+        // Select Wikidata suggestion
+        function selectWikidataSuggestion(rowId, url) {
+            const urlInput = document.querySelector(`input[name="tag_url_${rowId}"]`);
+            urlInput.value = url;
+            document.getElementById(`wikidata-suggestions-${rowId}`).style.display = 'none';
+        }
+
+        // Close Wikidata suggestions
+        function closeWikidataSuggestions(rowId) {
+            document.getElementById(`wikidata-suggestions-${rowId}`).style.display = 'none';
+        }
+
+        // Switch between input methods
+        function switchInputMethod(method) {
+            const formInterface = document.getElementById('formInterface');
+            const textareaInterface = document.getElementById('textareaInterface');
+
+            if (method === 'form') {
+                formInterface.style.display = 'block';
+                textareaInterface.style.display = 'none';
+                // Initialize with one tag row if container is empty
+                const container = document.getElementById('newTagsContainer');
+                if (container.children.length === 0) {
+                    addNewTagRow();
+                }
+            } else if (method === 'textarea') {
+                formInterface.style.display = 'none';
+                textareaInterface.style.display = 'block';
+            }
+        }
+
+        // Close batch tag modal and clean up
+        function closeBatchTagModal() {
+            // Clean up all tag row event listeners
+            if (window.tagRowListeners) {
+                Object.values(window.tagRowListeners).forEach(listener => {
+                    document.removeEventListener('click', listener);
+                });
+                window.tagRowListeners = {};
+            }
+
+            // Remove modal
+            const modal = document.querySelector('.modal-overlay');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // Initialize target tag dropdown
+        function initializeTargetTagDropdown() {
+            const dropdown = document.getElementById('targetTagDropdown');
+            const optionsContainer = dropdown.querySelector('.target-tag-options');
+
+            // Load all tags for this dropdown
+            fetch('/admin/core/tag/get_tag_list/')
+            .then(response => response.json())
+            .then(data => {
+                optionsContainer.innerHTML = '';
+                if (data.tags && data.tags.length > 0) {
+                    data.tags.forEach(tag => {
+                        const option = document.createElement('div');
+                        option.className = 'target-tag-option';
+                        option.style.cssText = 'padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px;';
+                        option.onclick = () => selectTargetTag(tag.name, tag.id);
+                        option.innerHTML = `
+                            <span class="tag-name">${tag.name}</span>
+                            <span style="font-size: 11px; color: #666; margin-left: auto;">ID: ${tag.id}</span>
+                        `;
+                        optionsContainer.appendChild(option);
+                    });
+                } else {
+                    optionsContainer.innerHTML = '<div style="padding: 8px; color: #666;">No tags found</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading tags:', error);
+                optionsContainer.innerHTML = '<div style="padding: 8px; color: #f00;">Error loading tags</div>';
+            });
+        }
+
+        // Show target tag dropdown
+        function showTargetTagDropdown() {
+            const dropdown = document.getElementById('targetTagDropdown');
+
+            // Hide all other dropdowns
+            document.querySelectorAll('.fileable-dropdown, .color-dropdown, .wikidata-suggestions, .target-tag-dropdown').forEach(d => {
+                if (d.id !== 'targetTagDropdown') {
+                    d.style.display = 'none';
+                }
+            });
+
+            // Toggle this dropdown
+            const isVisible = dropdown.style.display === 'block';
+            dropdown.style.display = isVisible ? 'none' : 'block';
+        }
+
+        // Filter target tags
+        function filterTargetTags(searchTerm) {
+            const dropdown = document.getElementById('targetTagDropdown');
+            const options = dropdown.querySelectorAll('.target-tag-option');
+
+            options.forEach(option => {
+                const tagName = option.querySelector('.tag-name').textContent.toLowerCase();
+                if (tagName.includes(searchTerm.toLowerCase())) {
+                    option.style.display = 'flex';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        }
+
+        // Select target tag
+        function selectTargetTag(tagName, tagId) {
+            const input = document.getElementById('targetTagInput');
+            input.value = tagName;
+            input.dataset.tagId = tagId; // Store the tag ID for backend processing
+            document.getElementById('targetTagDropdown').style.display = 'none';
+        }
+
+        // Submit batch tag operation
+        function submitBatchTagOperation() {
+            const operation = document.getElementById('relationshipOperation').value;
+            const targetTagInput = document.getElementById('targetTagInput');
+            const targetTag = targetTagInput.value.trim();
+            const targetTagId = targetTagInput.dataset.tagId; // Get the selected tag ID
+            const affectedTagsText = document.getElementById('affectedTagsTextarea').value.trim();
+
+            // Prepare the request data
+            const requestData = {};
+
+            // Check which input method is selected
+            const inputMethod = document.querySelector('input[name="inputMethod"]:checked').value;
+
+            if (inputMethod === 'form') {
+                // Handle new tags creation from form rows
+                const tagRows = document.querySelectorAll('.tag-row');
+                const newTags = [];
+
+                tagRows.forEach(row => {
+                    const nameInput = row.querySelector('input[name^="tag_name_"]');
+                    const fileableInput = row.querySelector('input[name^="tag_fileable_"]');
+                    const rgbInput = row.querySelector('input[name^="tag_rgb_"]');
+                    const urlInput = row.querySelector('input[name^="tag_url_"]');
+
+                    const name = nameInput ? nameInput.value.trim() : '';
+                    if (name) {  // Only include rows with a name
+                        newTags.push({
+                            name: name,
+                            fileable_under: fileableInput ? fileableInput.value.trim() : '',
+                            rgb: rgbInput ? rgbInput.value.trim() : '',
+                            url: urlInput ? urlInput.value.trim() : ''
+                        });
+                    }
+                });
+
+                if (newTags.length > 0) {
+                    requestData.new_tags = newTags;
+                }
+            } else if (inputMethod === 'textarea') {
+                // Handle new tags creation from textarea
+                const newTagsText = document.getElementById('newTagsTextarea').value.trim();
+
+                if (newTagsText) {
+                    const newTags = newTagsText.split('\n').filter(line => line.trim()).map(line => {
+                        const trimmedLine = line.trim();
+
+                        // Check if this is a simple tag name only (no pipes)
+                        if (!trimmedLine.includes('|')) {
+                            return {
+                                name: trimmedLine,
+                                fileable_under: '',
+                                rgb: '',
+                                url: ''
+                            };
+                        }
+
+                        // Parse pipe-separated format
+                        const parts = trimmedLine.split('|').map(p => p.trim());
+
+                        // Handle parent tag - could be name or ID
+                        let fileableUnder = parts[1] || '';
+
+                        // If it looks like "Name (ID: 123)", extract the ID
+                        const idMatch = fileableUnder.match(/\(ID:\s*(\d+)\)$/);
+                        if (idMatch) {
+                            fileableUnder = idMatch[1]; // Use the ID
+                        }
+
+                        return {
+                            name: parts[0] || '',
+                            fileable_under: fileableUnder,
+                            rgb: parts[2] || '',
+                            url: parts[3] || ''
+                        };
+                    }).filter(tag => tag.name); // Only include tags with names
+
+                    if (newTags.length > 0) {
+                        requestData.new_tags = newTags;
+                    }
+                }
+            }
+
+            // Handle relationship modifications
+            if (targetTag && affectedTagsText) {
+                const affectedTags = affectedTagsText.split('\n').filter(line => line.trim());
+                if (affectedTags.length > 0) {
+                    requestData.relationship_operation = operation;
+                    requestData.target_tag = targetTag;
+                    requestData.target_tag_id = targetTagId; // Include the tag ID for uniqueness
+                    requestData.affected_tags = affectedTags;
+                }
+            }
+
+            if (!requestData.new_tags && !requestData.affected_tags) {
+                alert('Please provide either new tags to create or tag relationships to modify.');
+                return;
+            }
+
+            // Show loading state
+            const submitButton = event.target;
+            const originalText = submitButton.textContent;
+            submitButton.textContent = 'Processing...';
+            submitButton.disabled = true;
+
+            // Submit the batch operation
+            fetch('/admin/core/tag/tag-batch-add-edit/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => {
+                // Check if response is OK and is JSON
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.text().then(text => {
+                    try {
+                        return JSON.parse(text);
+                    } catch (e) {
+                        console.error('Server response is not valid JSON. Response:', text.substring(0, 200) + '...');
+                        throw new Error('Server returned invalid response format');
+                    }
+                });
+            })
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    // Close modal and refresh page
+                    document.querySelector('.modal-overlay').remove();
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                    // Restore button
+                    submitButton.textContent = originalText;
+                    submitButton.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error executing batch operation');
+                // Restore button
+                submitButton.textContent = originalText;
+                submitButton.disabled = false;
+            });
+        }
+        
+        // Add tag link functionality
+        function addTagLink(tagId) {
+            // Get all available tags for selection
+            fetch('/admin/core/tag/get_tag_list/')
+            .then(response => response.json())
+            .then(data => {
+                if (data.tags && data.tags.length > 0) {
+                    // Create a simple dropdown for tag selection
+                    const tagNames = data.tags.map(tag => tag.name);
+                    const tagIds = data.tags.map(tag => tag.id);
+                    
+                    // Filter out the current tag from the list
+                    const currentTagIndex = tagIds.indexOf(Number(tagId));
+                    if (currentTagIndex !== -1) {
+                        tagNames.splice(currentTagIndex, 1);
+                        tagIds.splice(currentTagIndex, 1);
+                    }
+                    
+                    if (tagNames.length === 0) {
+                        alert('No other tags available to link to.');
+                        return;
+                    }
+                    
+                    // Create a modal with select dropdown and search
+                    const modal = document.createElement('div');
+                    modal.style.cssText = `
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        height: 100%;
+                        background: rgba(0,0,0,0.5);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        z-index: 10000;
+                    `;
+                    
+                    const modalContent = document.createElement('div');
+                    modalContent.style.cssText = `
+                        background: white;
+                        padding: 20px;
+                        border-radius: 8px;
+                        min-width: 400px;
+                        max-width: 600px;
+                    `;
+                    
+                    modalContent.innerHTML = `
+                        <h3 style="margin-top: 0;">Add Tag Link</h3>
+                        <p>Search and select a tag to link to:</p>
+                        <input type="text" id="tagSearch" placeholder="Search tags..." style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">
+                        <select id="tagSelect" size="15" style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; height: 300px;">
+                            ${tagNames.map((name, index) => `<option value="${tagIds[index]}">${name}</option>`).join('')}
+                        </select>
+                        <div style="text-align: right; margin-top: 20px;">
+                            <button onclick="this.closest('.modal-overlay').remove()" style="padding: 8px 16px; margin-right: 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer;">Cancel</button>
+                            <button onclick="confirmAddTagLink('${tagId}')" style="padding: 8px 16px; background: #007cba; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Link</button>
+                        </div>
+                    `;
+                    
+                    modal.className = 'modal-overlay';
+                    modal.appendChild(modalContent);
+                    document.body.appendChild(modal);
+                    
+                    // Store the tag data for the confirm function
+                    window.tempTagData = { tagNames, tagIds };
+                    
+                    // Add search functionality
+                    const searchInput = document.getElementById('tagSearch');
+                    const selectElement = document.getElementById('tagSelect');
+                    
+                    searchInput.addEventListener('input', function() {
+                        const searchTerm = this.value.toLowerCase();
+                        const options = selectElement.options;
+                        
+                        for (let i = 0; i < options.length; i++) {
+                            const option = options[i];
+                            const optionText = option.text.toLowerCase();
+                            
+                            if (optionText.includes(searchTerm)) {
+                                option.style.display = '';
+                            } else {
+                                option.style.display = 'none';
+                            }
+                        }
+                        
+                        // If search is empty, show all options
+                        if (searchTerm === '') {
+                            for (let i = 0; i < options.length; i++) {
+                                options[i].style.display = '';
+                            }
+                        }
+                    });
+                    
+                    // Focus on search input
+                    searchInput.focus();
+                    
+                } else {
+                    alert('No tags available to link to.');
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching tags:', error);
+                alert('Error fetching available tags');
+            });
+        }
+        
+        // Confirm add tag link function
+        function confirmAddTagLink(sourceTagId) {
+            // Ensure sourceTagId is treated as a string
+            sourceTagId = String(sourceTagId);
+            const select = document.getElementById('tagSelect');
+            const selectedTagId = select.value;
+            
+            if (!selectedTagId) {
+                alert('Please select a tag to link to.');
+                return;
+            }
+            
+            // Call the link_tag endpoint
+            fetch('/admin/core/tag/link_tag/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    source_tag_id: sourceTagId,
+                    target_tag_id: selectedTagId
+                }),
+                keepalive: true
+            })
+            .then(async response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    // Remove modal and refresh the page after a brief delay
+                    const modal = document.querySelector('.modal-overlay');
+                    if (modal) modal.remove();
+                    setTimeout(() => { window.location.reload(); }, 150);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error linking tags');
+            });
+        }
+        
+        // Add tag annotation functionality (new annotation system)
+        function addTagAnnotation(tagId) {
+            // Get all available tags for selection
+            fetch('/admin/core/tag/get_tag_list/')
+            .then(response => response.json())
+            .then(data => {
+                if (data.tags && data.tags.length > 0) {
+                    // Create a simple dropdown for tag selection
+                    const tagNames = data.tags.map(tag => tag.name);
+                    const tagIds = data.tags.map(tag => tag.id);
+                    
+                    // Filter out the current tag from the list
+                    const currentTagIndex = tagIds.indexOf(Number(tagId));
+                    if (currentTagIndex !== -1) {
+                        tagNames.splice(currentTagIndex, 1);
+                        tagIds.splice(currentTagIndex, 1);
+                    }
+                    
+                    if (tagNames.length === 0) {
+                        alert('No other tags available to link to.');
+                        return;
+                    }
+                    
+                    // Create a modal with select dropdown and search
+                    const modal = document.createElement('div');
+                    modal.style.cssText = `
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        height: 100%;
+                        background: rgba(0,0,0,0.5);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        z-index: 10000;
+                    `;
+                    
+                    const modalContent = document.createElement('div');
+                    modalContent.style.cssText = `
+                        background: white;
+                        padding: 20px;
+                        border-radius: 8px;
+                        min-width: 400px;
+                        max-width: 600px;
+                    `;
+                    
+                    modalContent.innerHTML = `
+                        <h3 style="margin-top: 0;">Add Tag Annotation</h3>
+                        <p>Search and select a tag to create annotation:</p>
+                        <input type="text" id="tagSearch" placeholder="Search tags..." style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">
+                        <select id="tagSelect" size="15" style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; height: 300px;">
+                            ${tagNames.map((name, index) => `<option value="${tagIds[index]}">${name}</option>`).join('')}
+                        </select>
+                        <div style="text-align: right; margin-top: 20px;">
+                            <button onclick="this.closest('.modal-overlay').remove()" style="padding: 8px 16px; margin-right: 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer;">Cancel</button>
+                            <button onclick="confirmAddTagAnnotation('${tagId}')" style="padding: 8px 16px; background: #007cba; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Annotation</button>
+                        </div>
+                    `;
+                    
+                    modal.className = 'modal-overlay';
+                    modal.appendChild(modalContent);
+                    document.body.appendChild(modal);
+                    
+                    // Store the tag data for the confirm function
+                    window.tempTagData = { tagNames, tagIds };
+                    
+                    // Add search functionality
+                    const searchInput = document.getElementById('tagSearch');
+                    const selectElement = document.getElementById('tagSelect');
+                    
+                    searchInput.addEventListener('input', function() {
+                        const searchTerm = this.value.toLowerCase();
+                        const options = selectElement.options;
+                        
+                        for (let i = 0; i < options.length; i++) {
+                            const option = options[i];
+                            const optionText = option.text.toLowerCase();
+                            
+                            if (optionText.includes(searchTerm)) {
+                                option.style.display = '';
+                            } else {
+                                option.style.display = 'none';
+                            }
+                        }
+                        
+                        // If search is empty, show all options
+                        if (searchTerm === '') {
+                            for (let i = 0; i < options.length; i++) {
+                                options[i].style.display = '';
+                            }
+                        }
+                    });
+                    
+                    // Focus on search input
+                    searchInput.focus();
+                    
+                } else {
+                    alert('No tags available to link to.');
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching tags:', error);
+                alert('Error fetching available tags');
+            });
+        }
+        
+        // Confirm add tag annotation function
+        function confirmAddTagAnnotation(sourceTagId) {
+            // Ensure sourceTagId is treated as a string
+            sourceTagId = String(sourceTagId);
+            const select = document.getElementById('tagSelect');
+            const selectedTagId = select.value;
+            
+            if (!selectedTagId) {
+                alert('Please select a tag to create annotation for.');
+                return;
+            }
+            
+            // Call the add_annotation endpoint
+            fetch('/admin/core/tag/add_annotation/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    source_tag_id: sourceTagId,
+                    target_tag_id: selectedTagId
+                }),
+                keepalive: true
+            })
+            .then(async response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    // Remove modal and refresh the page after a brief delay
+                    const modal = document.querySelector('.modal-overlay');
+                    if (modal) modal.remove();
+                    setTimeout(() => { window.location.reload(); }, 150);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error creating annotation');
+            });
+        }
+        
+        // Remove tag annotation functionality (new annotation system)
+        function removeTagAnnotation(tagId) {
+            // Get the current tag's annotations
+            const tagRow = document.querySelector(`[data-tag-id="${tagId}"]`).closest('tr');
+            const fileableUnderCell = tagRow.querySelector('.field-fileable_under_display');
+            const links = fileableUnderCell.querySelectorAll('a');
+            
+            if (links.length === 0) {
+                alert('No annotations to remove.');
+                return;
+            }
+            
+            // Create a list of available annotations to remove
+            const linkOptions = [];
+            const linkData = [];
+            
+            links.forEach((link, index) => {
+                const linkText = link.textContent;
+                const href = link.getAttribute('href');
+                // Extract code from href
+                const codeMatch = href.match(/code=([^&]+)/);
+                if (codeMatch) {
+                    linkOptions.push(`${linkText}`);
+                    linkData.push({ code: codeMatch[1], name: linkText });
+                }
+            });
+            
+            if (linkOptions.length === 0) {
+                alert('No valid annotations to remove.');
+                return;
+            }
+            
+            // Create a modal with select dropdown
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.style.cssText = `
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                min-width: 300px;
+                max-width: 500px;
+            `;
+            
+            modalContent.innerHTML = `
+                <h3 style="margin-top: 0;">Remove Tag Annotation</h3>
+                <p>Select an annotation to remove:</p>
+                <select id="linkSelect" style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px;">
+                    <option value="">-- Select an annotation --</option>
+                    ${linkOptions.map((name, index) => `<option value="${index}">${name}</option>`).join('')}
+                </select>
+                <div style="text-align: right; margin-top: 20px;">
+                    <button onclick="this.closest('.modal-overlay').remove()" style="padding: 8px 16px; margin-right: 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer;">Cancel</button>
+                    <button onclick="confirmRemoveTagAnnotation('${tagId}')" style="padding: 8px 16px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer;">Remove Annotation</button>
+                </div>
+            `;
+            
+            modal.className = 'modal-overlay';
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Store the link data for the confirm function
+            window.tempLinkData = { linkData };
+        }
+        
+        // Confirm remove tag annotation function
+        function confirmRemoveTagAnnotation(sourceTagId) {
+            // Ensure sourceTagId is treated as a string
+            sourceTagId = String(sourceTagId);
+            const select = document.getElementById('linkSelect');
+            const selectedIndex = select.value;
+            
+            if (selectedIndex === '') {
+                alert('Please select an annotation to remove.');
+                return;
+            }
+            
+            const linkIndex = parseInt(selectedIndex);
+            const linkData = window.tempLinkData.linkData;
+            
+            if (linkIndex >= 0 && linkIndex < linkData.length) {
+                const targetTagId = linkData[linkIndex].code;
+                const targetName = linkData[linkIndex].name;
+                
+                // Call the remove_tag_annotation endpoint
+                fetch('/admin/core/tag/remove_tag_annotation/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                    },
+                    body: JSON.stringify({
+                        source_tag_id: sourceTagId,
+                        target_tag_id: targetTagId
+                    }),
+                    keepalive: true
+                })
+                .then(async response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        // Remove modal and refresh the page after a brief delay
+                        const modal = document.querySelector('.modal-overlay');
+                        if (modal) modal.remove();
+                        setTimeout(() => { window.location.reload(); }, 150);
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error removing annotation');
+                });
+            }
+        }
+    </script>
+{% endblock %}
+
+{% block content %}
+  <div id="content-main">
+    {% block object-tools %}
+        <ul class="object-tools">
+          {% block object-tools-items %}
+            <li>
+                <a href="{% url 'admin:core_tag_add' %}" class="addlink">
+                    Add Tag
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin:core_tag_snippets' %}" class="addlink">
+                    Snippets
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'admin:tag_visualization' %}" class="addlink">
+                    Tag Map
+                </a>
+            </li>
+            <li>
+                <a href="#" onclick="openBatchTagModal()" class="addlink">
+                    Batch Add/Edit
+                </a>
+            </li>
+          {% endblock %}
+        </ul>
+    {% endblock %}
+    {% if cl.formset and cl.formset.errors %}
+        <p class="errornote">
+        {% blocktranslate count counter=cl.formset.total_error_count %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}
+        </p>
+        {{ cl.formset.non_form_errors }}
+    {% endif %}
+    <div class="module{% if cl.has_filters %} filtered{% endif %}" id="changelist">
+      <div class="changelist-form-container">
+        {% block search %}{% search_form cl %}{% endblock %}
+        {% block date_hierarchy %}{% if cl.date_hierarchy %}{% date_hierarchy cl %}{% endif %}{% endblock %}
+
+        <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
+        {% if cl.formset %}
+          <div>{{ cl.formset.management_form }}</div>
+        {% endif %}
+
+        {% block result_list %}
+          {% if action_form and actions_on_top and cl.show_admin_actions %}{% admin_actions %}{% endif %}
+          
+          <!-- Pagination controls above the list -->
+          {% block pagination_top %}{% pagination cl %}{% endblock %}
+          
+          {% result_list cl %}
+          
+          <!-- Pagination controls below the list -->
+          {% block pagination_bottom %}{% pagination cl %}{% endblock %}
+          
+          {% if action_form and actions_on_bottom and cl.show_admin_actions %}{% admin_actions %}{% endif %}
+        {% endblock %}
+        </form>
+      </div>
+      {% block filters %}
+        {% if cl.has_filters %}
+          <div id="changelist-filter">
+            <h2>{% translate 'Filter' %}</h2>
+            {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
+          </div>
+        {% endif %}
+      {% endblock %}
+    </div>
+  </div>
+{% endblock %} 

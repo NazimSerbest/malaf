@@ -1,0 +1,64 @@
+<div style="text-align: center; padding: 40px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; margin: 20px 0;">
+    <div style="margin-bottom: 20px;">
+        <i class="fa fa-cog fa-spin" style="font-size: 48px; color: #007bff;"></i>
+    </div>
+    <h3 style="color: #495057; margin-bottom: 15px;">Processing Complex Filter</h3>
+    <p style="color: #6c757d; margin-bottom: 20px;">
+        Your filter combination is quite complex and is taking longer than usual to process.
+        Initial filtering took {{ filter_time|floatformat:1 }} seconds.
+    </p>
+
+    <div style="background: white; padding: 20px; border-radius: 5px; margin: 20px 0; border: 1px solid #e9ecef;">
+        <div style="margin-bottom: 10px;">
+            <strong>Active Filters:</strong>
+        </div>
+        <ul style="text-align: left; display: inline-block; color: #495057;">
+            {% for key, values in filter_params.items %}
+                {% if values and key not in 'p,_list_per_page' %}
+                    <li><strong>{{ key|title }}:</strong>
+                        {% if values|length > 1 %}
+                            {{ values|join:", " }}
+                        {% else %}
+                            {{ values|first }}
+                        {% endif %}
+                    </li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div style="color: #6c757d; font-size: 14px;">
+        <p>This usually completes in 15-60 seconds. The results will appear automatically when ready.</p>
+        <p style="margin-top: 10px;">
+            <em>Job ID: {{ job_id }}</em>
+        </p>
+    </div>
+
+    <div style="margin-top: 30px;">
+        <button onclick="location.reload()"
+                style="background: #6c757d; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;">
+            Refresh to Check Status
+        </button>
+    </div>
+</div>
+
+<script>
+// Auto-refresh every 5 seconds to check if processing is complete
+let refreshCount = 0;
+const maxRefreshes = 60; // Stop after 5 minutes
+
+function checkStatus() {
+    refreshCount++;
+    if (refreshCount <= maxRefreshes) {
+        // Only refresh if we haven't exceeded the limit
+        setTimeout(() => {
+            location.reload();
+        }, 5000); // 5 seconds
+    }
+}
+
+// Start checking status
+checkStatus();
+</script>
+
+

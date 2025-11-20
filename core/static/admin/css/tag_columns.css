@@ -1,0 +1,520 @@
+/* Tag Table Column Sizing - Proportional Expansion 2025-07-18 */
+
+/* CRITICAL: Use fixed layout for fixed column widths */
+#changelist-form #result_list,
+#changelist #result_list,
+.admin #changelist #result_list,
+.admin #changelist-form #result_list,
+body #changelist #result_list,
+body #changelist-form #result_list {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    display: table !important;
+}
+
+/* Force all table cells to use our specific widths */
+#changelist-form #result_list th,
+#changelist-form #result_list td,
+#changelist #result_list th,
+#changelist #result_list td,
+.admin #changelist #result_list th,
+.admin #changelist #result_list td,
+body #changelist #result_list th,
+body #changelist #result_list td {
+    box-sizing: border-box !important;
+    vertical-align: top !important;
+    padding: 8px !important;
+}
+
+/* Checkbox column - Hidden */
+#changelist-form #result_list th:first-child,
+#changelist-form #result_list td:first-child,
+#changelist #result_list th:first-child,
+#changelist #result_list td:first-child,
+.admin #changelist #result_list th:first-child,
+/* Only hide checkbox columns, not Name columns */
+/* Django admin specific selectors for checkbox columns only */
+#changelist table thead th.action-checkbox-column,
+#changelist table tbody td.action-checkbox,
+#changelist-form table thead th.action-checkbox-column,
+#changelist-form table tbody td.action-checkbox {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    padding: 0 !important;
+    text-align: center !important;
+}
+
+/* Ensure search results tables show all columns */
+.search-results-container table td:first-child,
+.search-results-container table th:first-child {
+    display: table-cell !important;
+    width: auto !important;
+    min-width: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    padding: inherit !important;
+    text-align: left !important;
+}
+
+/* Force visibility for Name columns in search results */
+.search-results-container table th:first-child,
+.search-results-container table td:first-child {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    clip: auto !important;
+    height: auto !important;
+    width: auto !important;
+    min-width: auto !important;
+    max-width: none !important;
+}
+
+/* Parents Hierarchy column - Fixed 1350px width */
+html body #result_list th:nth-child(2),
+html body #result_list td:nth-child(2),
+html body .admin #result_list th:nth-child(2),
+html body .admin #result_list td:nth-child(2),
+html body.admin #result_list th:nth-child(2),
+html body.admin #result_list td:nth-child(2),
+html body table.table th:nth-child(2),
+html body table.table td:nth-child(2),
+html body table.table.table-striped th:nth-child(2),
+html body table.table.table-striped td:nth-child(2),
+#result_list th:nth-child(2),
+#result_list td:nth-child(2),
+.admin #result_list th:nth-child(2),
+.admin #result_list td:nth-child(2),
+body #result_list th:nth-child(2),
+body #result_list td:nth-child(2),
+.table th:nth-child(2),
+.table td:nth-child(2),
+.table.table-striped th:nth-child(2),
+.table.table-striped td:nth-child(2) {
+    width: 1350px !important;
+    min-width: 1350px !important;
+    max-width: 1350px !important;
+    flex-shrink: 0 !important;
+    flex-grow: 0 !important;
+    /* Ensure table cells properly contain their content */
+    overflow: hidden !important;
+    position: relative !important;
+}
+
+/* Tag column - Fixed 150px width */
+html body #result_list th:nth-child(3),
+html body #result_list td:nth-child(3),
+html body .admin #result_list th:nth-child(3),
+html body .admin #result_list td:nth-child(3),
+html body.admin #result_list th:nth-child(3),
+html body.admin #result_list td:nth-child(3),
+html body table.table th:nth-child(3),
+html body table.table td:nth-child(3),
+html body table.table.table-striped th:nth-child(3),
+html body table.table.table-striped td:nth-child(3),
+#result_list th:nth-child(3),
+#result_list td:nth-child(3),
+.admin #result_list th:nth-child(3),
+.admin #result_list td:nth-child(3),
+body #result_list th:nth-child(3),
+body #result_list td:nth-child(3),
+.table th:nth-child(3),
+.table td:nth-child(3),
+.table.table-striped th:nth-child(3),
+.table.table-striped td:nth-child(3) {
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+    flex-shrink: 0 !important;
+    flex-grow: 0 !important;
+}
+
+/* Snippets column - Fixed 450px width */
+html body #result_list th:nth-child(4),
+html body #result_list td:nth-child(4),
+html body .admin #result_list th:nth-child(4),
+html body .admin #result_list td:nth-child(4),
+html body.admin #result_list th:nth-child(4),
+html body.admin #result_list td:nth-child(4),
+html body table.table th:nth-child(4),
+html body table.table td:nth-child(4),
+html body table.table.table-striped th:nth-child(4),
+html body table.table.table-striped td:nth-child(4),
+#result_list th:nth-child(4),
+#result_list td:nth-child(4),
+.admin #result_list th:nth-child(4),
+.admin #result_list td:nth-child(4),
+body #result_list th:nth-child(4),
+body #result_list td:nth-child(4),
+.table th:nth-child(4),
+.table td:nth-child(4),
+.table.table-striped th:nth-child(4),
+.table.table-striped td:nth-child(4) {
+    width: 450px !important;
+    min-width: 450px !important;
+    max-width: 450px !important;
+    flex-shrink: 0 !important;
+    flex-grow: 0 !important;
+}
+
+/* Actions column - Fixed 150px width (now 6th after adding URL) */
+#result_list th:nth-child(6),
+#result_list td:nth-child(6),
+.admin #result_list th:nth-child(6),
+.admin #result_list td:nth-child(6),
+body #result_list th:nth-child(6),
+body #result_list td:nth-child(6) {
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+    flex-shrink: 0 !important;
+    flex-grow: 0 !important;
+}
+
+/* RGB cell container - left-aligned layout for color square and code */
+[data-tag-id] {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    position: relative !important;
+}
+
+/* RGB color square - single, clickable square */
+.rgb-color-square-clickable {
+    display: inline-block !important;
+    width: 32px !important;
+    height: 32px !important;
+    border: 2px solid #ccc !important;
+    border-radius: 4px !important;
+    margin: 0 !important;
+    vertical-align: middle !important;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2) !important;
+    cursor: pointer !important;
+    position: relative !important;
+    transition: box-shadow 0.2s ease !important;
+}
+
+/* Hover effect for the clickable color square */
+.rgb-color-square-clickable:hover {
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important;
+    border-color: #999 !important;
+}
+
+/* Remove old button styles */
+[data-tag-id] button {
+    display: none !important;
+}
+
+/* Fileable-under buttons styling */
+.field-fileable_under_display {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    overflow: hidden !important;
+}
+
+.field-fileable_under_display button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 18px !important;
+    height: 18px !important;
+    border: none !important;
+    border-radius: 3px !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+    line-height: 1 !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    flex-shrink: 0 !important;
+}
+
+/* Ensure commentaries and other content maintain proper line height */
+.field-commentaries_toggle,
+.field-editions_toggle,
+.field-translations_toggle,
+.field-content_text_preview {
+    line-height: 1.6 !important;
+}
+
+.field-commentaries_toggle *,
+.field-editions_toggle *,
+.field-translations_toggle *,
+.field-content_text_preview * {
+    line-height: inherit !important;
+}
+
+/* Specific rules for toggle content */
+.toggle-content,
+.toggle-preview,
+.toggle-full {
+    line-height: 1.6 !important;
+}
+
+.toggle-content *,
+.toggle-preview *,
+.toggle-full * {
+    line-height: inherit !important;
+}
+
+/* Ensure paragraphs have proper spacing */
+.field-commentaries_toggle p,
+.field-editions_toggle p,
+.field-translations_toggle p,
+.field-content_text_preview p,
+.toggle-content p,
+.toggle-preview p,
+.toggle-full p {
+    line-height: 1.6 !important;
+    margin-bottom: 0.5em !important;
+}
+
+/* Ensure line breaks are visible */
+.field-commentaries_toggle br,
+.field-editions_toggle br,
+.field-translations_toggle br,
+.field-content_text_preview br,
+.toggle-content br,
+.toggle-preview br,
+.toggle-full br {
+    display: block !important;
+    content: "" !important;
+    margin-top: 0.3em !important;
+}
+
+.field-fileable_under_display button[onclick*="addTagLink"] {
+    background: #007cba !important;
+    color: white !important;
+}
+
+.field-fileable_under_display button[onclick*="removeTagLink"] {
+    background: #dc3545 !important;
+    color: white !important;
+}
+
+/* Fix layering issue: Ensure buttons don't appear above header when scrolling */
+.field-fileable_under_display {
+    position: static !important; /* Stay within normal document flow */
+    /* Ensure proper containment within table cell */
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
+
+.field-fileable_under_display .hyperlinks-row {
+    position: relative !important;
+    z-index: auto !important; /* Use default stacking */
+    /* Ensure row stays within cell bounds */
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
+
+.field-fileable_under_display button {
+    position: static !important; /* Stay in normal flow */
+    z-index: auto !important; /* Use default stacking */
+    /* Ensure buttons don't overflow */
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.field-fileable_under_display button[onclick*="addTagAnnotation"],
+.field-fileable_under_display button[onclick*="removeTagAnnotation"] {
+    position: static !important; /* Stay in normal document flow */
+    z-index: auto !important; /* Use default stacking order */
+    /* Prevent any CSS that might cause layering issues */
+    transform: none !important;
+    will-change: auto !important;
+}
+
+/* Override Django admin's responsive styles completely */
+@media (max-width: 767px) {
+    #changelist-form #result_list,
+    #changelist #result_list {
+        table-layout: fixed !important;
+        width: 100% !important;
+    }
+    
+    #changelist-form #result_list th:first-child,
+    #changelist-form #result_list td:first-child,
+    #changelist #result_list th:first-child,
+    #changelist #result_list td:first-child {
+        display: none !important;
+        width: 0 !important;
+        min-width: 0 !important;
+        max-width: 0 !important;
+    }
+    
+    #changelist-form #result_list th:nth-child(2),
+    #changelist-form #result_list td:nth-child(2),
+    #changelist #result_list th:nth-child(2),
+    #changelist #result_list td:nth-child(2) {
+        width: 300px !important;
+        min-width: 300px !important;
+        max-width: 300px !important;
+    }
+    
+    #changelist-form #result_list th:nth-child(3),
+    #changelist-form #result_list td:nth-child(3),
+    #changelist #result_list th:nth-child(3),
+    #changelist #result_list td:nth-child(3) {
+        width: 200px !important;
+        min-width: 200px !important;
+        max-width: 200px !important;
+    }
+    
+    #changelist-form #result_list th:nth-child(4),
+    #changelist-form #result_list td:nth-child(4),
+    #changelist #result_list th:nth-child(4),
+    #changelist #result_list td:nth-child(4) {
+        width: 150px !important;
+        min-width: 150px !important;
+        max-width: 150px !important;
+    }
+    
+    /* URL column */
+    #changelist-form #result_list th:nth-child(5),
+    #changelist-form #result_list td:nth-child(5),
+    #changelist #result_list th:nth-child(5),
+    #changelist #result_list td:nth-child(5) {
+        width: 150px !important;
+        min-width: 150px !important;
+        max-width: 150px !important;
+    }
+    /* Actions column */
+    #changelist-form #result_list th:nth-child(6),
+    #changelist-form #result_list td:nth-child(6),
+    #changelist #result_list th:nth-child(6),
+    #changelist #result_list td:nth-child(6) {
+        width: 150px !important;
+        min-width: 150px !important;
+        max-width: 150px !important;
+    }
+}
+
+/* Additional aggressive overrides for Django admin */
+#changelist .results,
+#changelist-form .results {
+    /* width: 100% !important; */
+    max-width: none !important;
+}
+
+#changelist .changelist-form-container,
+#changelist-form .changelist-form-container {
+    /* width: 100% !important; */
+    max-width: none !important;
+    min-width: 100% !important;
+}
+
+/* Force table to use fixed layout for fixed column widths */
+#result_list {
+    table-layout: fixed !important;
+    width: 1200px !important;
+    min-width: 1200px !important;
+    max-width: 1200px !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    display: table !important;
+}
+
+/* Aggressive override for all table containers */
+#changelist .results,
+#changelist-form .results,
+#changelist .changelist-form-container,
+#changelist-form .changelist-form-container,
+#changelist table,
+#changelist-form table,
+#result_list,
+.changelist table,
+.changelist-form table {
+    width: 1200px !important;
+    min-width: 1200px !important;
+    max-width: 1200px !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+/* Override any responsive or flex layouts */
+
+/* FORCE TAG TABLE TO BE LEFT-ALIGNED AND NON-RESPONSIVE */
+html body.app-core.model-tag.change-list #result_list,
+body.app-core.model-tag.change-list #result_list,
+html body.app-core.model-tag.change-list .changelist-form-container,
+body.app-core.model-tag.change-list .changelist-form-container,
+html body.app-core.model-tag.change-list .changelist,
+body.app-core.model-tag.change-list .changelist {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    text-align: left !important;
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    width: 1200px !important;
+    min-width: 1200px !important;
+    max-width: 1200px !important;
+}
+
+/* Disable all responsive behavior for Tag table */
+@media (max-width: 1200px) {
+    html body.app-core.model-tag.change-list #result_list,
+    body.app-core.model-tag.change-list #result_list {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        text-align: left !important;
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        width: 1200px !important;
+        min-width: 1200px !important;
+        max-width: 1200px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    html body.app-core.model-tag.change-list #result_list,
+    body.app-core.model-tag.change-list #result_list {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        text-align: left !important;
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        width: 1200px !important;
+        min-width: 1200px !important;
+        max-width: 1200px !important;
+    }
+}
+#changelist {
+    display: block !important;
+    width: auto !important;
+    min-width: auto !important;
+    max-width: none !important;
+}
+
+#changelist .changelist-form-container {
+    flex: none !important;
+    min-width: auto !important;
+    width: auto !important;
+    max-width: none !important;
+}
+
+/* Override any auto-width settings */
+#changelist table,
+#changelist-form table {
+    width: 1200px !important;
+    min-width: 1200px !important;
+    max-width: 1200px !important;
+    table-layout: fixed !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+} 

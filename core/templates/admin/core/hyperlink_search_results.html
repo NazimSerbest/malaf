@@ -1,0 +1,996 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+{% load admin_display %}
+{% load optimized_display %}
+
+{% block title %}Hyperlink Search Results{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_toggle.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/hyperlink_widget.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/fileable_under_widget.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/rgb_dropdown.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/inline_editing.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/tag_columns.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/hyperlink_preview.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/annotation_editing.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/ps_hover_preview.css' %}">
+    <script src="{% static 'admin/js/ps_toggle.js' %}"></script>
+    <script src="{% static 'admin/js/hyperlink_widget.js' %}"></script>
+    <script src="{% static 'admin/js/qu_toggle.js' %}"></script>
+    <script src="{% static 'admin/js/button_fix.js' %}"></script>
+    <script src="{% static 'admin/js/ps_hover_preview.js' %}"></script>
+    <script>
+        // Initialize toggle functionality after page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof initializeToggles === 'function') {
+                initializeToggles();
+            }
+            if (typeof initializeColumnResizing === 'function') {
+                initializeColumnResizing();
+            }
+            
+            // Initialize PS name hover functionality
+            initializePSNameHover();
+            
+            // Initialize hyperlink highlighting
+            initializeHyperlinkHighlighting();
+            
+            // Initialize QU toggle functionality
+            if (typeof initializeQUToggleHeaders === 'function') {
+                initializeQUToggleHeaders();
+            }
+            
+            // Initialize snippets toggle functionality
+            initializeSnippetsToggle();
+        });
+        
+        // PS name hover functionality
+        function initializePSNameHover() {
+            const psNameElements = document.querySelectorAll('.ps-name-hover');
+            psNameElements.forEach(function(element) {
+                element.addEventListener('mouseenter', function() {
+                    const psName = this.getAttribute('data-ps-name');
+                    if (psName) {
+                        showPSNamePreview(this, psName);
+                    }
+                });
+                
+                element.addEventListener('mouseleave', function() {
+                    hidePSNamePreview();
+                });
+            });
+        }
+        
+        // Show PS name preview on hover
+        function showPSNamePreview(element, psName) {
+            // Remove any existing preview
+            hidePSNamePreview();
+            
+            const preview = document.createElement('div');
+            preview.className = 'ps-name-preview';
+            preview.textContent = psName;
+            preview.style.cssText = `
+                position: absolute;
+                background: #333;
+                color: white;
+                padding: 8px 12px;
+                border-radius: 4px;
+                font-size: 14px;
+                z-index: 1000;
+                max-width: 300px;
+                word-wrap: break-word;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                pointer-events: none;
+            `;
+            
+            document.body.appendChild(preview);
+            
+            // Position the preview near the element
+            const rect = element.getBoundingClientRect();
+            preview.style.left = rect.right + 10 + 'px';
+            preview.style.top = rect.top + 'px';
+        }
+        
+        // Hide PS name preview
+        function hidePSNamePreview() {
+            const existingPreview = document.querySelector('.ps-name-preview');
+            if (existingPreview) {
+                existingPreview.remove();
+            }
+        }
+        
+        // Initialize hyperlink highlighting functionality
+        function initializeHyperlinkHighlighting() {
+            // Highlight hyperlinks when hovering over linked names below
+            document.addEventListener('mouseenter', function(e) {
+                if (e.target.classList.contains('linked-name-below')) {
+                    const snippet = e.target.getAttribute('data-snippet');
+                    const code = e.target.getAttribute('data-code');
+                    if (snippet && code) {
+                        highlightHyperlinks(snippet, code);
+                    }
+                }
+            });
+            
+            document.addEventListener('mouseleave', function(e) {
+                if (e.target.classList.contains('linked-name-below')) {
+                    removeHyperlinkHighlights();
+                }
+            });
+        }
+        
+        // Highlight hyperlinks in the text
+        function highlightHyperlinks(snippet, code) {
+            const hyperlinks = document.querySelectorAll('.content-hyperlink.inline-hyperlink');
+            hyperlinks.forEach(function(link) {
+                const linkCode = link.getAttribute('data-code');
+                const linkSnippet = link.textContent.trim();
+                if (linkCode === code && linkSnippet === snippet) {
+                    link.classList.add('highlighted');
+                }
+            });
+        }
+        
+        // Remove hyperlink highlights
+        function removeHyperlinkHighlights() {
+            const highlightedLinks = document.querySelectorAll('.content-hyperlink.inline-hyperlink.highlighted');
+            highlightedLinks.forEach(function(link) {
+                link.classList.remove('highlighted');
+            });
+        }
+        
+        // Initialize snippets toggle functionality
+        function initializeSnippetsToggle() {
+            const toggleHeaders = document.querySelectorAll('.snippets-toggle-header');
+            toggleHeaders.forEach(function(header) {
+                header.addEventListener('click', function() {
+                    const targetId = this.getAttribute('data-toggle-target');
+                    const targetElement = document.getElementById(targetId);
+                    const arrow = this.querySelector('.toggle-arrow');
+                    
+                    if (targetElement) {
+                        if (targetElement.style.display === 'none') {
+                            targetElement.style.display = 'block';
+                            this.classList.remove('collapsed');
+                        } else {
+                            targetElement.style.display = 'none';
+                            this.classList.add('collapsed');
+                        }
+                    }
+                });
+            });
+        }
+    </script>
+    <style>
+        /* ULTIMATE OVERRIDE - Force show Name columns in search results */
+        /* Target name-column class specifically */
+        .search-results-container .name-column {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: 20px !important;
+            min-width: 20px !important;
+            max-width: 20px !important;
+            height: auto !important;
+            padding: 4px 6px !important;
+            margin: 0 !important;
+            border: 1px solid #ddd !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+        
+        /* Also target name-column class with maximum specificity */
+        html body .search-results-container .name-column {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: auto !important;
+            height: auto !important;
+            padding: inherit !important;
+            margin: inherit !important;
+            border: inherit !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: visible !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+        
+        /* EXTREME OVERRIDE - Target name-column class with ultimate specificity */
+        html body .search-results-container table .name-column,
+        html body .search-results-container #content table .name-column,
+        html body .search-results-container #content-main table .name-column,
+        html body .search-results-container .main table .name-column,
+        html body .search-results-container table thead .name-column,
+        html body .search-results-container table tbody .name-column,
+        html body .search-results-container tr .name-column {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: auto !important;
+            height: auto !important;
+            padding: inherit !important;
+            margin: inherit !important;
+            border: inherit !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: visible !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+        
+        /* DISABLE ALL FIRST-CHILD HIDING RULES FOR SEARCH RESULTS */
+        .search-results-container table th:first-child,
+        .search-results-container table td:first-child,
+        .search-results-container #content table th:first-child,
+        .search-results-container #content table td:first-child,
+        .search-results-container #content-main table th:first-child,
+        .search-results-container #content-main table td:first-child,
+        .search-results-container .main table th:first-child,
+        .search-results-container .main table td:first-child,
+        .search-results-container table thead th:first-child,
+        .search-results-container table tbody td:first-child,
+        .search-results-container tr th:first-child,
+        .search-results-container tr td:first-child {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: auto !important;
+            height: auto !important;
+            padding: inherit !important;
+            margin: inherit !important;
+            border: inherit !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: visible !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+        
+        .search-results-container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        /* Add 80px margin-top to main element */
+        #main {
+            margin-top: 80px !important;
+        }
+        
+        /* Responsive design for smaller screens */
+        @media (max-width: 1200px) {
+            .search-results-container {
+                max-width: 95%;
+                padding: 10px;
+            }
+            
+            .results-table {
+                font-size: 14px;
+            }
+            
+            .results-table th,
+            .results-table td {
+                padding: 6px 4px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .results-table {
+                font-size: 12px;
+            }
+            
+            .results-table th,
+            .results-table td {
+                padding: 4px 2px;
+            }
+            
+            .search-header h1 {
+                font-size: 20px;
+            }
+        }
+        
+        .search-header {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .search-header h1 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .search-header p {
+            margin: 5px 0;
+            color: #666;
+        }
+        
+        .results-section {
+            margin-bottom: 30px;
+        }
+        
+        .section-header {
+            background: #e9ecef;
+            padding: 10px 15px;
+            border-radius: 5px 5px 0 0;
+            border-bottom: 2px solid #007bff;
+            font-weight: bold;
+            font-size: 16px;
+            color: #333;
+        }
+        
+        .section-header.ps {
+            border-bottom-color: #28a745;
+        }
+        
+        .section-header.tag {
+            border-bottom-color: #ffc107;
+        }
+        
+        .section-header.qu {
+            border-bottom-color: #dc3545;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            table-layout: fixed;
+        }
+        
+        /* Ensure table cells respect boundaries */
+        .results-table td {
+            overflow: hidden;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        
+        /* Set proper column widths for PS table */
+        .results-table.ps-table th:nth-child(1),
+        .results-table.ps-table td:nth-child(1) {
+            width: 20% !important;
+            min-width: 150px !important;
+            max-width: 200px !important;
+        }
+        
+        .results-table.ps-table th:nth-child(2),
+        .results-table.ps-table td:nth-child(2) {
+            width: 50% !important;
+        }
+        
+        .results-table.ps-table th:nth-child(3),
+        .results-table.ps-table td:nth-child(3) {
+            width: 30% !important;
+        }
+        
+        /* Column width specifications for PS table */
+        .results-table.ps-table th:nth-child(1) { width: 20%; } /* Name */
+        .results-table.ps-table th:nth-child(2) { width: 50%; } /* Text */
+        .results-table.ps-table th:nth-child(3) { width: 30%; } /* Translations */
+        
+        .results-table th {
+            background: #f8f9fa;
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .results-table td {
+            padding: 8px;
+            border-bottom: 1px solid #dee2e6;
+            vertical-align: top;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        
+        /* Ensure name column is visible and properly sized */
+        .results-table.ps-table td:first-child,
+        .results-table.ps-table th:first-child {
+            min-width: 150px;
+            max-width: 200px;
+            white-space: normal;
+            overflow: visible;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            background-color: #f8f9fa;
+            border-right: 2px solid #dee2e6;
+            padding: 4px 6px !important;
+        }
+        
+        .results-table.ps-table td:first-child .ps-name-hover {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .results-table.ps-table td:first-child .ps-name-hover:hover {
+            text-decoration: underline;
+        }
+        
+        /* Fix hyperlink overflow in name cells */
+        .results-table.ps-table td:first-child .name-cell-with-controls {
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+        }
+        
+        .results-table.ps-table td:first-child .linked-names-below {
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            white-space: normal;
+        }
+        
+        .results-table.ps-table td:first-child .color-line {
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            white-space: normal;
+            margin-bottom: 2px;
+        }
+        
+        .results-table.ps-table td:first-child .content-hyperlink.linked-name-below {
+            display: inline-block;
+            max-width: 100%;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            white-space: normal;
+            margin-right: 4px;
+            margin-bottom: 2px;
+        }
+        
+        /* Force name column to respect boundaries */
+        .results-table.ps-table td:first-child {
+            position: relative;
+            z-index: 1;
+            overflow: hidden !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+        }
+        
+        .results-table.ps-table td:first-child * {
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        
+        /* Ensure name-cell-with-controls respects the table cell width */
+        .results-table.ps-table td:first-child .name-cell-with-controls {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+            box-sizing: border-box !important;
+            position: relative !important;
+        }
+        
+        /* Force hyperlinks to wrap within their container */
+        .results-table.ps-table td:first-child .name-cell-with-controls .linked-names-below {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+            white-space: normal !important;
+            display: block !important;
+        }
+        
+        .results-table.ps-table td:first-child .name-cell-with-controls .color-line {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+            white-space: normal !important;
+            display: block !important;
+            margin-bottom: 2px !important;
+        }
+        
+        .results-table.ps-table td:first-child .name-cell-with-controls .content-hyperlink.linked-name-below {
+            display: inline-block !important;
+            max-width: 100% !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+            white-space: normal !important;
+            margin-right: 4px !important;
+            margin-bottom: 2px !important;
+            box-sizing: border-box !important;
+        }
+        
+        /* Column width specifications for Tag table */
+        .results-table.tag-table th:nth-child(1) { width: 30%; } /* Name */
+        .results-table.tag-table th:nth-child(2) { width: 50%; } /* Fileable Under */
+        .results-table.tag-table th:nth-child(3) { width: 20%; } /* RGB Color */
+        
+        /* Column width specifications for QU table */
+        .results-table.qu-table th:nth-child(1) { width: 50%; } /* Name (doubled) */
+        .results-table.qu-table th:nth-child(2) { width: 50%; } /* Answer Preview */
+        
+        .results-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .no-results {
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-top: none;
+        }
+        
+        .result-count {
+            color: #007bff;
+            font-weight: bold;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            padding: 8px 16px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .back-link:hover {
+            background: #0056b3;
+            color: white;
+            text-decoration: none;
+        }
+        
+        .content-preview {
+            max-width: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 1.4;
+        }
+        
+        .content-preview.expanded {
+            white-space: pre-wrap;
+            max-height: none;
+            overflow: visible;
+        }
+        
+        /* Improve toggle column display */
+        .toggle-column {
+            max-width: none;
+            min-width: 200px;
+        }
+        
+        .toggle-column .toggle-content {
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+        
+        .expand-btn {
+            background: none;
+            border: none;
+            color: #007bff;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+            text-decoration: underline;
+        }
+        
+        .expand-btn:hover {
+            color: #0056b3;
+        }
+        
+        /* Tag info container styles */
+        .tag-info-container {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            padding: 20px;
+        }
+        
+        .tag-field {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: flex-start;
+        }
+        
+        .tag-field:last-child {
+            margin-bottom: 0;
+        }
+        
+        .field-label {
+            font-weight: bold;
+            color: #333;
+            margin-right: 10px;
+            min-width: 120px;
+            flex-shrink: 0;
+        }
+        
+        .field-content {
+            flex-grow: 1;
+            word-wrap: break-word;
+        }
+        
+        .tag-item {
+            display: inline-block;
+            margin-right: 15px;
+            margin-bottom: 5px;
+            padding: 4px 8px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        
+        .tag-item a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .tag-item a:hover {
+            text-decoration: underline;
+        }
+        
+        .color-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 1px solid #dee2e6;
+            margin-left: 5px;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        
+        /* Style hyperlinks in fileable-under content */
+        .field-content a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .field-content a:hover {
+            text-decoration: underline;
+        }
+        
+        /* FINAL OVERRIDE - Add this as a separate style block */
+        
+        /* Tagged Snippets Section Styles */
+        .section-header.snippets {
+            background: #e3f2fd;
+            color: #1976d2;
+            border-left: 4px solid #1976d2;
+        }
+        
+        .snippets-toggle-header {
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s ease;
+        }
+        
+        .snippets-toggle-header:hover {
+            background: #bbdefb;
+        }
+        
+        .toggle-arrow {
+            float: right;
+            transition: transform 0.2s ease;
+        }
+        
+        .snippets-toggle-header.collapsed .toggle-arrow {
+            transform: rotate(-90deg);
+        }
+        
+        .snippets-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 15px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        
+        .snippet-line {
+            display: inline-flex;
+            align-items: center;
+            background: white;
+            padding: 8px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            flex: 0 0 auto;
+            max-width: calc(50% - 4px);
+            min-width: 200px;
+        }
+        
+        .snippet-text {
+            font-weight: bold;
+            color: #495057;
+            font-size: 14px;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+        
+        .snippet-separator {
+            color: #6c757d;
+            margin: 0 8px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        
+        /* Responsive design for snippets */
+        @media (max-width: 768px) {
+            .snippets-container {
+                gap: 6px;
+                padding: 10px;
+            }
+            
+            .snippet-line {
+                max-width: 100%;
+                min-width: 150px;
+                padding: 8px 10px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .snippet-line {
+                max-width: 100%;
+                min-width: 120px;
+                padding: 6px 8px;
+            }
+            
+            .snippet-text {
+                font-size: 13px;
+            }
+        }
+    </style>
+    <style>
+        /* FINAL OVERRIDE - This should override everything */
+        .search-results-container .name-column {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: auto !important;
+            height: auto !important;
+            padding: 8px !important;
+            margin: 0 !important;
+            border: 1px solid #ddd !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: visible !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+        
+        /* Even more specific */
+        html body .search-results-container .name-column {
+            display: table-cell !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: 20px !important;
+            min-width: 20px !important;
+            max-width: 20px !important;
+            height: auto !important;
+            padding: 4px 6px !important;
+            margin: 0 !important;
+            border: 1px solid #ddd !important;
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+            clip: auto !important;
+            clip-path: none !important;
+            transform: none !important;
+            filter: none !important;
+            pointer-events: auto !important;
+            z-index: auto !important;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="search-results-container">
+    {# <a href="{% url 'admin:core_ps_changelist' %}" class="back-link">← Back to PS Table</a> #}
+    
+    <!-- Tag Results (Fileable-Under and Fileable-Above) -->
+    {% if table_name|lower == 'tag' and current_tag %}
+    <div class="results-section">
+        <div class="section-header tag">
+            {{ current_tag.name }}
+        </div>
+        <div class="tag-info-container">
+            <div class="tag-field">
+                <span class="field-label">Fileable-Under:</span>
+                <span class="field-content">
+                    {% if fileable_under_content %}
+                        {{ fileable_under_content|safe }}
+                    {% else %}
+                        <em>No content</em>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="tag-field">
+                <span class="field-label">Fileable-Above:</span>
+                <span class="field-content">
+                    {% if fileable_above_content %}
+                        {{ fileable_above_content|safe }}
+                    {% else %}
+                        <em>No tags found</em>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="tag-field">
+                <span class="field-label">URL:</span>
+                <span class="field-content">
+                    {% if current_tag.url %}
+                        <a href="{{ current_tag.url }}" target="_blank">{{ current_tag.url }}</a>
+                    {% else %}
+                        <em>No URL</em>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- QU Results -->
+    <div class="results-section">
+        <div class="section-header qu">
+            {{ qu_count }} Questions
+        </div>
+        {% if qu_results %}
+            <table class="results-table qu-table">
+                <thead>
+                    <tr>
+                        <th class="name-column">Name</th>
+                        <th>Answer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for qu_data in qu_results_rendered %}
+                    <tr>
+                        <td class="name-column">
+                            {{ qu_data.name_with_links|safe }}
+                        </td>
+                        <td>
+                            {{ qu_data.answer_toggle|safe }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="no-results">No QU records found containing this hyperlink.</div>
+        {% endif %}
+    </div>
+    
+    <!-- Tagged Snippets -->
+    {% if table_name|lower == 'tag' and current_tag and tagged_snippets %}
+    <div class="results-section">
+        <div class="section-header snippets snippets-toggle-header" data-toggle-target="snippets-content">
+            PS Tagged Snippets ({{ tagged_snippets|length }}) <span class="toggle-arrow">▼</span>
+        </div>
+        <div class="snippets-container" id="snippets-content" style="display: none;">
+            {% for snippet_group in tagged_snippets %}
+            <div class="snippet-line">
+                <span class="snippet-text">{{ snippet_group.snippet }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+</div>
+
+<script>
+function toggleContent(elementId) {
+    const previewElement = document.getElementById(elementId);
+    const fullElementId = elementId.replace('answer-preview-', 'answer-full-');
+    const fullElement = document.getElementById(fullElementId);
+    const buttonId = elementId.replace('answer-preview-', 'toggle-btn-');
+    const button = document.getElementById(buttonId);
+    
+    if (previewElement.style.display === 'none') {
+        // Currently showing full content, switch to preview
+        previewElement.style.display = 'block';
+        fullElement.style.display = 'none';
+        button.textContent = 'Show more';
+    } else {
+        // Currently showing preview, switch to full content
+        previewElement.style.display = 'none';
+        fullElement.style.display = 'block';
+        button.textContent = 'Show less';
+    }
+}
+
+// Aggressive function to ensure Name columns are visible
+function ensureNameColumnsVisible() {
+    const nameElements = document.querySelectorAll('.search-results-container .name-column');
+    
+    nameElements.forEach(function(element) {
+        // Force all visibility properties
+        element.style.setProperty('display', 'table-cell', 'important');
+        element.style.setProperty('visibility', 'visible', 'important');
+        element.style.setProperty('opacity', '1', 'important');
+        element.style.setProperty('width', '20px', 'important');
+        element.style.setProperty('min-width', '20px', 'important');
+        element.style.setProperty('max-width', '20px', 'important');
+        element.style.setProperty('height', 'auto', 'important');
+        element.style.setProperty('padding', '4px 6px', 'important');
+        element.style.setProperty('margin', '0', 'important');
+        element.style.setProperty('border', '1px solid #ddd', 'important');
+        element.style.setProperty('overflow', 'hidden', 'important');
+        element.style.setProperty('text-overflow', 'ellipsis', 'important');
+        element.style.setProperty('white-space', 'nowrap', 'important');
+        element.style.setProperty('position', 'static', 'important');
+        element.style.setProperty('left', 'auto', 'important');
+        element.style.setProperty('top', 'auto', 'important');
+        element.style.setProperty('overflow', 'visible', 'important');
+        element.style.setProperty('clip', 'auto', 'important');
+        element.style.setProperty('clip-path', 'none', 'important');
+        element.style.setProperty('transform', 'none', 'important');
+        element.style.setProperty('filter', 'none', 'important');
+        element.style.setProperty('pointer-events', 'auto', 'important');
+        element.style.setProperty('z-index', 'auto', 'important');
+    });
+}
+
+// Run after DOM loads
+document.addEventListener('DOMContentLoaded', ensureNameColumnsVisible);
+</script>
+{% endblock %} 

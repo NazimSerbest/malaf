@@ -1,0 +1,53 @@
+{% extends "admin/delete_confirmation.html" %}
+{% load i18n admin_urls %}
+
+{% block content %}
+{% if show_delete_warning %}
+<div class="warning" style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 12px; margin-bottom: 20px; border-radius: 4px;">
+    <h3 style="color: #856404; margin-top: 0;">⚠️ Warning: Dependent Annotations</h3>
+    <p>Deleting this tag will also delete the following related annotations:</p>
+
+    <div style="margin-left: 20px;">
+        {% if dependent_annotations.source_annotations.count > 0 %}
+        <div style="margin-bottom: 10px;">
+            <strong>{{ dependent_annotations.source_annotations.count }}</strong>
+            {{ dependent_annotations.source_annotations.description }}
+            {% if dependent_annotations.source_annotations.examples %}
+            <div style="margin-top: 5px; font-size: 12px; color: #666;">
+                Examples:
+                <ul style="margin: 5px 0;">
+                    {% for example in dependent_annotations.source_annotations.examples %}
+                    <li>"{{ example.snippet }}" → {{ example.target_type }} "{{ example.target_name }}"</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if dependent_annotations.target_annotations.count > 0 %}
+        <div style="margin-bottom: 10px;">
+            <strong>{{ dependent_annotations.target_annotations.count }}</strong>
+            {{ dependent_annotations.target_annotations.description }}
+            {% if dependent_annotations.target_annotations.examples %}
+            <div style="margin-top: 5px; font-size: 12px; color: #666;">
+                Examples:
+                <ul style="margin: 5px 0;">
+                    {% for example in dependent_annotations.target_annotations.examples %}
+                    <li>{{ example.source_type }} "{{ example.source_name }}" → "{{ example.snippet }}"</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <p style="color: #856404; font-weight: bold;">
+        This action cannot be undone. The annotations will be permanently deleted.
+    </p>
+</div>
+{% endif %}
+
+{{ block.super }}
+{% endblock %}

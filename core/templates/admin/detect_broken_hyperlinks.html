@@ -1,0 +1,690 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Detect Broken Hyperlinks{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <style>
+        .broken-hyperlinks-container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        
+        /* Hyperlink styling */
+        .content-hyperlink {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 2px;
+            padding: 1px 2px;
+        }
+        
+        .content-hyperlink:hover {
+            background-color: rgba(0, 0, 0, 0.1);
+            text-decoration: underline;
+        }
+        
+        .tagged-text-display {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: 'Georgia', serif;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+
+        
+        .summary-section {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 15px;
+        }
+        
+        .summary-item {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .summary-item.warning {
+            border-left-color: #ffc107;
+        }
+        
+        .summary-item.danger {
+            border-left-color: #dc3545;
+        }
+        
+        .summary-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .summary-item.warning .summary-number {
+            color: #ffc107;
+        }
+        
+        .summary-item.danger .summary-number {
+            color: #dc3545;
+        }
+        
+        .summary-label {
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .broken-hyperlink-item {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .broken-hyperlink-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .record-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .model-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            color: white;
+        }
+        
+        .model-badge.ps {
+            background: #007bff;
+        }
+        
+        .model-badge.qu {
+            background: #28a745;
+        }
+        
+        .record-name {
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .field-name {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        
+        .issues-list {
+            margin: 15px 0;
+        }
+        
+        .issue-item {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            color: #856404;
+        }
+        
+        .issue-item.error {
+            background: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        
+        .no-issues {
+            text-align: center;
+            padding: 40px;
+            color: #28a745;
+            font-size: 18px;
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+        }
+        
+        .actions-section {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            margin: 0 5px;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        
+        /* Inline editing styles */
+        .editable-cell {
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            background: #f8f9fa;
+            margin: 15px 0;
+        }
+        
+        .editable-content {
+            position: relative;
+        }
+        
+        .edit-controls {
+            margin-top: 10px;
+            text-align: right;
+        }
+        
+        .edit-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .edit-btn:hover {
+            background: #0056b3;
+        }
+        
+        .editable-textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+        
+        .save-btn, .cancel-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        
+        .cancel-btn {
+            background: #6c757d;
+        }
+        
+        .save-btn:hover {
+            background: #218838;
+        }
+        
+        .cancel-btn:hover {
+            background: #545b62;
+        }
+        
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        
+        /* Content hyperlink styles */
+        .content-hyperlink {
+            font-weight: bold;
+            text-decoration: underline;
+        }
+        
+        .linked-names-below {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #dee2e6;
+        }
+        
+        .color-line {
+            margin-bottom: 4px;
+        }
+        
+        .linked-name-below {
+            margin-right: 8px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="broken-hyperlinks-container">
+    <h1 style="margin-bottom: 30px; color: #495057;">Detect Broken Hyperlinks</h1>
+    
+    <!-- Summary Section -->
+    <div class="summary-section">
+        <h2>Summary</h2>
+        <div class="summary-grid">
+            <div class="summary-item {% if total_broken > 0 %}danger{% else %}warning{% endif %}">
+                <div class="summary-number">{{ total_broken }}</div>
+                <div class="summary-label">Total Broken Hyperlinks</div>
+            </div>
+            <div class="summary-item {% if total_overlapping > 0 %}danger{% else %}warning{% endif %}">
+                <div class="summary-number">{{ total_overlapping }}</div>
+                <div class="summary-label">Overlapping Tags</div>
+            </div>
+            <div class="summary-item {% if ps_broken > 0 %}warning{% endif %}">
+                <div class="summary-number">{{ ps_broken }}</div>
+                <div class="summary-label">PS Records</div>
+            </div>
+            <div class="summary-item {% if qu_broken > 0 %}warning{% endif %}">
+                <div class="summary-number">{{ qu_broken }}</div>
+                <div class="summary-label">QU Records</div>
+            </div>
+        </div>
+    </div>
+    
+
+    
+    <!-- Broken Hyperlinks List -->
+    {% if broken_links %}
+        <h2>Broken Hyperlinks Found</h2>
+        {% for item in broken_links %}
+        <div class="broken-hyperlink-item">
+            <div class="broken-hyperlink-header">
+                <div class="record-info">
+                    <span class="model-badge {{ item.model|lower }}">{{ item.model }}</span>
+                    <span class="record-name">{{ item.record_name }}</span>
+                    <span class="field-name">({{ item.field }})</span>
+                </div>
+            </div>
+            
+            <div class="issues-list">
+                <strong>Issues Found:</strong>
+                <div class="issue-item error">
+                    <strong>Broken Link:</strong> {{ item.href }} - {{ item.error }}
+                </div>
+            </div>
+            
+            <!-- Inline editable content_text -->
+            <div class="editable-cell" data-field="{{ item.field }}" data-record-id="{{ item.record_id }}" data-model="{{ item.model|lower }}" data-original-text="{{ item.content_text|escape }}">
+                <div class="editable-content">
+                    <div class="tagged-text-display">
+                        {{ item.processed_html|safe }}
+                    </div>
+                    <div class="edit-controls">
+                        <button class="edit-btn" onclick="startEdit(this)">Edit</button>
+                        <button class="save-btn" onclick="saveEdit(this)" style="display:none;">Save</button>
+                        <button class="cancel-btn" onclick="cancelEdit(this)" style="display:none;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        {% if total_overlapping > 0 %}
+            <div class="no-issues">
+                <h3>✅ No Broken Hyperlinks Found!</h3>
+                <p>All hyperlinks in PS and QU records appear to be properly formatted.</p>
+                <p><strong>Note:</strong> However, {{ total_overlapping }} overlapping tags were detected below that may cause display issues.</p>
+            </div>
+        {% else %}
+            <div class="no-issues">
+                <h3>✅ No Broken Hyperlinks Found!</h3>
+                <p>All hyperlinks in PS and QU records appear to be properly formatted.</p>
+            </div>
+        {% endif %}
+    {% endif %}
+    
+    <!-- Overlapping Tags List -->
+    {% if overlapping_tags %}
+        <h2>Overlapping Tags Found</h2>
+        <p>These overlapping tags may cause some hyperlinks to be hidden or not properly displayed:</p>
+        {% for item in overlapping_tags %}
+        <div class="broken-hyperlink-item">
+            <div class="broken-hyperlink-header">
+                <div class="record-info">
+                    <span class="model-badge {{ item.model|lower }}">{{ item.model }}</span>
+                    <span class="record-name">{{ item.record_name }}</span>
+                    <span class="field-name">({{ item.field }})</span>
+                </div>
+            </div>
+            
+            <div class="issues-list">
+                <strong>Overlapping Tags:</strong>
+                <div class="issue-item">
+                    <strong>Tag 1:</strong> {{ item.tag1 }} | 
+                    <strong>Tag 2:</strong> {{ item.tag2 }} | 
+                    {% if item.type == 'nested' %}
+                        <strong>Type:</strong> Nested tags (one tag inside another)
+                    {% elif item.type == 'adjacent' %}
+                        <strong>Type:</strong> Adjacent tags (no gap)
+                    {% elif item.type == 'close' %}
+                        <strong>Type:</strong> Close tags ({{ item.gap_size }} character gap)
+                    {% else %}
+                        <strong>Overlap Length:</strong> {{ item.overlap_length }} characters
+                    {% endif %}
+                </div>
+                <div class="issue-item">
+                    <strong>Context:</strong> {{ item.context }}
+                </div>
+            </div>
+            
+            <!-- Inline editable content_text -->
+            <div class="editable-cell" data-field="{{ item.field }}" data-record-id="{{ item.record_id }}" data-model="{{ item.model|lower }}" data-original-text="{{ item.content_text|escape }}">
+                <div class="editable-content">
+                    <div class="tagged-text-display">
+                        {{ item.processed_html|safe }}
+                    </div>
+                    <div class="edit-controls">
+                        <button class="edit-btn" onclick="startEdit(this)">Edit</button>
+                        <button class="save-btn" onclick="saveEdit(this)" style="display:none;">Save</button>
+                        <button class="cancel-btn" onclick="cancelEdit(this)" style="display:none;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+    
+    <!-- Batch Fix Section -->
+    {% if total_overlapping > 0 %}
+        <div class="actions-section">
+            <h3>Batch Fix Options</h3>
+            <p>You can automatically fix inconsistent z-index ordering in tags:</p>
+            <button class="btn btn-warning" onclick="fixZIndex('ps')">Fix PS Records</button>
+            <button class="btn btn-warning" onclick="fixZIndex('qu')">Fix QU Records</button>
+            <button class="btn btn-warning" onclick="fixZIndex('all')">Fix All Records</button>
+        </div>
+    {% endif %}
+    
+    <!-- Actions Section -->
+    <div class="actions-section">
+        <a href="{% url 'admin:index' %}" class="btn btn-secondary">Back to Admin</a>
+        <a href="{% url 'admin:detect_broken_hyperlinks' %}" class="btn btn-primary">Refresh Scan</a>
+    </div>
+</div>
+
+<script>
+    // Helper function to get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Inline editing functionality
+    function startEdit(button) {
+        const cell = button.closest('.editable-cell');
+        const content = cell.querySelector('.editable-content');
+        const originalHtml = content.innerHTML;
+        
+        // Store original HTML content for cancel functionality
+        content.setAttribute('data-original', originalHtml);
+        
+        // Get the original text from the data attribute
+        const originalText = cell.dataset.originalText || '';
+        
+        // Create textarea
+        const textarea = document.createElement('textarea');
+        textarea.className = 'editable-textarea';
+        textarea.value = originalText;
+        
+        // Create controls
+        const controls = document.createElement('div');
+        controls.className = 'edit-controls';
+        controls.innerHTML = `
+            <button type="button" class="save-btn" onclick="saveEdit(this)">Save</button>
+            <button type="button" class="cancel-btn" onclick="cancelEdit(this)">Cancel</button>
+        `;
+        
+        // Replace content with textarea
+        content.innerHTML = '';
+        content.appendChild(textarea);
+        content.appendChild(controls);
+        content.classList.add('editing');
+        
+        // Auto-resize textarea to fit content
+        autoResizeTextarea(textarea);
+        
+        // Focus textarea
+        textarea.focus();
+    }
+    
+    function saveEdit(button) {
+        const cell = button.closest('.editable-cell');
+        const content = cell.querySelector('.editable-content');
+        const textarea = cell.querySelector('.editable-textarea');
+        const recordId = cell.dataset.recordId;
+        const model = cell.dataset.model;
+        const field = cell.dataset.field;
+        
+        const newValue = textarea.value;
+        
+        // Show loading state
+        cell.classList.add('loading');
+        
+        // Send AJAX request to save
+        const url = model === 'ps' ? '{% url "admin:core_ps_save_inline" %}' : '{% url "admin:core_qu_save_inline" %}';
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                ps_id: recordId,
+                field: field,
+                value: newValue
+            })
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Update the display with the new content
+                content.innerHTML = data.html + '<div class="edit-controls"><button class="edit-btn" onclick="startEdit(this)">Edit</button></div>';
+                
+                // Update the original text data attribute
+                cell.dataset.originalText = newValue;
+                
+                content.classList.remove('editing');
+                cell.classList.remove('loading');
+                
+                // Show success message
+                showSuccessMessage('Changes saved successfully!');
+            } else {
+                alert('Error saving: ' + data.error);
+                cell.classList.remove('loading');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error saving changes: ' + error.message);
+            cell.classList.remove('loading');
+        });
+    }
+    
+    function cancelEdit(button) {
+        const cell = button.closest('.editable-cell');
+        const content = cell.querySelector('.editable-content');
+        const originalHtml = content.getAttribute('data-original') || '';
+        
+        // Restore original content
+        content.innerHTML = originalHtml;
+        content.classList.remove('editing');
+    }
+    
+    function autoResizeTextarea(textarea) {
+        // Reset height to auto first to get accurate scrollHeight
+        textarea.style.height = 'auto';
+        
+        // Get the computed styles
+        const computedStyle = window.getComputedStyle(textarea);
+        const lineHeight = parseInt(computedStyle.lineHeight) || 20;
+        const paddingTop = parseInt(computedStyle.paddingTop) || 8;
+        const paddingBottom = parseInt(computedStyle.paddingBottom) || 8;
+        const borderTop = parseInt(computedStyle.borderTopWidth) || 1;
+        const borderBottom = parseInt(computedStyle.borderBottomWidth) || 1;
+        
+        // Calculate the total padding and border
+        const totalPadding = paddingTop + paddingBottom;
+        const totalBorder = borderTop + borderBottom;
+        
+        // Get the scroll height (actual content height)
+        const scrollHeight = textarea.scrollHeight;
+        
+        // Calculate the required height: scrollHeight + padding + border
+        const requiredHeight = Math.max(100, scrollHeight + totalPadding + totalBorder);
+        
+        // Set the height
+        textarea.style.height = requiredHeight + 'px';
+        
+        // Add event listener for dynamic resizing as user types
+        textarea.addEventListener('input', function() {
+            // Reset height to auto to recalculate
+            this.style.height = 'auto';
+            const newScrollHeight = this.scrollHeight;
+            const newHeight = Math.max(100, newScrollHeight + totalPadding + totalBorder);
+            this.style.height = newHeight + 'px';
+        });
+    }
+    
+    function showSuccessMessage(message) {
+        // Create success message element
+        const successDiv = document.createElement('div');
+        successDiv.className = 'success-message';
+        successDiv.textContent = message;
+        successDiv.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            z-index: 10000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        `;
+        
+        // Add to page
+        document.body.appendChild(successDiv);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            if (successDiv.parentNode) {
+                successDiv.parentNode.removeChild(successDiv);
+            }
+        }, 3000);
+    }
+    
+    function fixZIndex(modelName) {
+        if (!confirm(`Are you sure you want to fix z-index ordering for ${modelName === 'all' ? 'all' : modelName.toUpperCase()} records? This will reorder tag instances to have natural numbering (1, 2, 3, etc.).`)) {
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('model_name', modelName);
+        
+        fetch('{% url "admin:fix_z_index" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably a redirect to login page
+                throw new Error('Authentication required. Please log in and try again.');
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                showSuccessMessage(`Z-index ordering fixed: ${data.total_fixed} records updated`);
+                // Refresh the page to show updated results
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            } else {
+                alert('Error fixing z-index: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error fixing z-index ordering: ' + error.message);
+        });
+    }
+</script>
+{% endblock %}

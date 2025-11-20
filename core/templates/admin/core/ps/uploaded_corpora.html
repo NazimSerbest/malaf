@@ -1,0 +1,684 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label='core' %}">Core</a>
+    &rsaquo; <a href="{% url 'admin:core_ps_changelist' %}">Ps</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div id="content-main">
+    <div class="module">
+        <h1>{{ title }}</h1>
+
+        {% if error %}
+            <div class="errornote">
+                <p>{{ error }}</p>
+            </div>
+        {% else %}
+            <div class="results" style="padding: 12px 16px;">
+                <p style="margin-bottom: 1em; color: #666;">
+                    This table shows unique combinations of Language, Author and Date from uploaded records.
+                    Use the search boxes above each column to filter results.
+                    Click on an author to see ALL their works (may include multiple languages).
+                    Click column headers to sort.
+                </p>
+
+                <style>
+                /* Immediate CSS fixes for table visibility - applied before table renders */
+                #uploaded-corpora-table,
+                #uploaded-corpora-table thead,
+                #uploaded-corpora-table tbody,
+                #uploaded-corpora-table th,
+                #uploaded-corpora-table td {
+                    display: table !important;
+                    visibility: visible !important;
+                    opacity: 1 !important;
+                    position: static !important;
+                    width: auto !important;
+                    height: auto !important;
+                    left: auto !important;
+                    top: auto !important;
+                    overflow: visible !important;
+                    z-index: auto !important;
+                }
+
+                /* Allow tbody tr to be hidden for filtering */
+                #uploaded-corpora-table tbody tr {
+                    display: table-row !important;
+                    visibility: visible !important;
+                    opacity: 1 !important;
+                }
+
+                /* But allow JavaScript to override for filtered rows */
+                #uploaded-corpora-table tbody tr[style*="display: none"],
+                #uploaded-corpora-table tbody tr[style*="visibility: hidden"] {
+                    display: none !important;
+                    visibility: hidden !important;
+                }
+                #uploaded-corpora-table th:nth-child(1),
+                #uploaded-corpora-table td:nth-child(1) {
+                    display: table-cell !important;
+                    visibility: visible !important;
+                    min-width: 80px !important;
+                }
+                #uploaded-corpora-table th:nth-child(2),
+                #uploaded-corpora-table td:nth-child(2) {
+                    display: table-cell !important;
+                    visibility: visible !important;
+                    min-width: 150px !important;
+                }
+                #uploaded-corpora-table th:nth-child(3),
+                #uploaded-corpora-table td:nth-child(3) {
+                    display: table-cell !important;
+                    visibility: visible !important;
+                    min-width: 100px !important;
+                }
+
+                /* Field selector styles */
+                .field-selector-container {
+                    position: relative;
+                }
+
+                .search-input-wrapper {
+                    position: relative;
+                }
+
+                .field-search-input {
+                    width: 100%;
+                    padding: 4px 8px;
+                    border: 1px solid #ccc;
+                    border-radius: 3px;
+                    background: white;
+                    font-size: 11px;
+                    box-sizing: border-box;
+                }
+
+                .field-search-input:focus {
+                    outline: none;
+                    border-color: #007cba;
+                    box-shadow: 0 0 0 2px rgba(0, 123, 186, 0.25);
+                }
+
+                .search-dropdown {
+                    position: absolute;
+                    top: 100%;
+                    left: 0;
+                    right: 0;
+                    background: white;
+                    border: 1px solid #ccc;
+                    border-top: none;
+                    border-radius: 0 0 3px 3px;
+                    max-height: 150px;
+                    overflow-y: auto;
+                    z-index: 1000;
+                    display: none;
+                    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                }
+
+                .search-dropdown-item {
+                    padding: 4px 8px;
+                    cursor: pointer;
+                    font-size: 11px;
+                    border-bottom: 1px solid #f0f0f0;
+                }
+
+                .search-dropdown-item:hover,
+                .search-dropdown-item.selected {
+                    background-color: #f8f9fa;
+                }
+
+                .search-dropdown-item:last-child {
+                    border-bottom: none;
+                }
+
+                .selected-field-values {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 4px;
+                    margin-bottom: 4px;
+                    min-height: 20px;
+                }
+
+                .selected-field-value {
+                    display: inline-flex;
+                    align-items: center;
+                    background: #e3f2fd;
+                    color: #1565c0;
+                    padding: 2px 6px;
+                    border-radius: 10px;
+                    font-size: 10px;
+                    border: 1px solid #2196f3;
+                }
+
+                .selected-field-value-remove {
+                    margin-left: 4px;
+                    cursor: pointer;
+                    font-weight: bold;
+                    color: #1565c0;
+                }
+
+                .selected-field-value-remove:hover {
+                    color: #0d47a1;
+                }
+                </style>
+                <!-- Script to store author data -->
+                <script>
+                window.authorTitlesData = {{ author_titles_json|safe }};
+                </script>
+
+                <table id="uploaded-corpora-table" class="minimal-list" style="width:100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                                {% if current_sort == 'lang' %}
+                                    <a href="?sort=lang&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                        Language {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                    </a>
+                                {% else %}
+                                    <a href="?sort=lang&order=asc" style="text-decoration: none; color: #666;">
+                                        Language ↕
+                                    </a>
+                                {% endif %}
+                                <div class="field-selector-container" style="margin-top: 5px;">
+                                    <div class="selected-field-values" data-field="lang"></div>
+                                    <div class="search-input-wrapper">
+                                        <input type="text" class="field-search-input" id="lang-filter" placeholder="Filter by language..." autocomplete="off">
+                                        <div class="search-dropdown" id="lang-dropdown"></div>
+                                    </div>
+                                </div>
+                            </th>
+                            <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                                {% if current_sort == 'author' %}
+                                    <a href="?sort=author&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                        Author {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                    </a>
+                                {% else %}
+                                    <a href="?sort=author&order=asc" style="text-decoration: none; color: #666;">
+                                        Author ↕
+                                    </a>
+                                {% endif %}
+                                <div class="field-selector-container" style="margin-top: 5px;">
+                                    <div class="selected-field-values" data-field="author"></div>
+                                    <div class="search-input-wrapper">
+                                        <input type="text" class="field-search-input" id="author-filter" placeholder="Filter by author..." autocomplete="off">
+                                        <div class="search-dropdown" id="author-dropdown"></div>
+                                    </div>
+                                </div>
+                            </th>
+                            <th style="text-align:left; border-bottom: 1px solid #ddd; padding: 6px;">
+                                {% if current_sort == 'date' %}
+                                    <a href="?sort=date&order={% if current_order == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration: none; color: #007cba;">
+                                        Date {% if current_order == 'asc' %}↑{% else %}↓{% endif %}
+                                    </a>
+                                {% else %}
+                                    <a href="?sort=date&order=asc" style="text-decoration: none; color: #666;">
+                                        Date ↕
+                                    </a>
+                                {% endif %}
+                                <div class="field-selector-container" style="margin-top: 5px;">
+                                    <div class="selected-field-values" data-field="date"></div>
+                                    <div class="search-input-wrapper">
+                                        <input type="text" class="field-search-input" id="date-filter" placeholder="Filter by date..." autocomplete="off">
+                                        <div class="search-dropdown" id="date-dropdown"></div>
+                                    </div>
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in unique_rows %}
+                        <tr>
+                            <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.lang }}</td>
+                            <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">
+                                <a href="#" class="author-link" data-author="{{ row.author|escapejs }}" style="color: #007cba; text-decoration: none;">{{ row.author }}</a>
+                            </td>
+                            <td style="border-bottom: 1px solid #f1f1f1; padding: 6px;">{{ row.date }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if not unique_rows %}
+                    <p style="text-align: center; color: #666; margin: 2em 0;">
+                        No uploaded corpora data found.
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Modal for author titles and sources -->
+    <div id="author-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Author Works</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Content will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Simple, minimal JavaScript to avoid syntax errors
+console.log('=== UPLOADED CORPORA JS LOADED ===');
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('=== DOMContentLoaded fired, setting up modal functionality ===');
+
+    const modal = document.getElementById('author-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    const closeBtn = document.querySelector('.modal-close');
+
+    // Get author data from global variable
+    let authorTitles = {};
+    if (window.authorTitlesData) {
+        authorTitles = window.authorTitlesData;
+        console.log('Loaded author data from global variable:', Object.keys(authorTitles).length, 'authors');
+    } else {
+        console.error('Author data not found in global variable');
+    }
+
+    // Simple click handlers
+    document.querySelectorAll('.author-link').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const author = this.getAttribute('data-author');
+            console.log('Clicked author:', JSON.stringify(author));
+            console.log('Available authors sample:', Object.keys(authorTitles).slice(0, 10));
+
+            // Try to find a matching author (handle potential encoding differences)
+            let foundAuthor = null;
+            for (const availableAuthor of Object.keys(authorTitles)) {
+                if (availableAuthor === author) {
+                    foundAuthor = availableAuthor;
+                    break;
+                }
+            }
+
+            if (foundAuthor) {
+                console.log('Found matching author:', foundAuthor);
+                showModal(foundAuthor);
+            } else {
+                console.log('No exact match for author:', author);
+                // Try fuzzy matching for debugging
+                const similar = Object.keys(authorTitles).filter(a =>
+                    a.includes(author.substring(0, 10)) || author.includes(a.substring(0, 10))
+                );
+                console.log('Similar authors found:', similar.slice(0, 5));
+            }
+        });
+    });
+
+    // Modal close handlers
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            modal.style.display = 'none';
+        });
+    }
+
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            modal.style.display = 'none';
+        }
+    });
+
+    function showModal(author) {
+        console.log('=== SHOWING MODAL FOR:', author, '===');
+        modalTitle.textContent = 'Works by ' + author;
+
+        const titles = authorTitles[author] || [];
+        if (titles.length === 0) {
+            modalBody.innerHTML = '<p>No titles found for this author.</p>';
+        } else {
+            let html = '<div style="border: 1px solid #ddd; border-radius: 4px; overflow: hidden; margin: 10px 0;">';
+
+            // Header row
+            html += '<div style="background: #f8f9fa; border-bottom: 1px solid #ddd; display: flex; font-weight: bold; padding: 8px;">';
+            html += '<div style="flex: 1; min-width: 150px; padding: 0 8px;">Title</div>';
+            html += '<div style="flex: 2; min-width: 200px; padding: 0 8px;">Source</div>';
+            html += '<div style="flex: 0 0 80px; padding: 0 8px;">Form</div>';
+            html += '</div>';
+
+            // Data rows
+            titles.forEach(function(item) {
+                html += '<div style="border-bottom: 1px solid #f1f1f1; display: flex; padding: 6px;">';
+                html += '<div style="flex: 1; min-width: 150px; padding: 0 8px; word-wrap: break-word; vertical-align: top;">' + item.title + '</div>';
+                html += '<div style="flex: 2; min-width: 200px; padding: 0 8px; word-wrap: break-word; vertical-align: top;">' + item.source + '</div>';
+                html += '<div style="flex: 0 0 80px; padding: 0 8px; vertical-align: top;">' + (item.form || 'Prose') + '</div>';
+                html += '</div>';
+            });
+
+            html += '</div>';
+            modalBody.innerHTML = html;
+
+            // No override needed - inline styles handle everything
+        }
+
+        modal.style.display = 'block';
+            }
+
+            // Field filtering functionality
+            initializeFieldSelectors();
+        });
+
+        // Field filtering functions
+        let allFieldValues = { lang: [], author: [], date: [] };
+        let selectedFieldValues = { lang: new Set(), author: new Set(), date: new Set() };
+
+        function initializeFieldSelectors() {
+            console.log('Initializing field selectors...');
+
+            // Fetch field options
+            fetchFieldOptions().then(() => {
+                setupFieldInputs();
+            }).catch(error => {
+                console.error('Error initializing field selectors:', error);
+            });
+        }
+
+        function fetchFieldOptions() {
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+            const headers = {};
+            if (csrfToken) {
+                headers['X-CSRFToken'] = csrfToken.value;
+            }
+
+            return fetch('{% url "admin:core_ps_uploaded_corpora_filter_options" %}', {
+                method: 'GET',
+                headers: headers
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    allFieldValues = {
+                        lang: data.langs,
+                        author: data.authors,
+                        date: data.dates
+                    };
+                    console.log('Loaded field options:', {
+                        lang: allFieldValues.lang.length,
+                        author: allFieldValues.author.length,
+                        date: allFieldValues.date.length
+                    });
+                } else {
+                    console.error('Error loading field options:', data.error);
+                }
+            });
+        }
+
+        function setupFieldInputs() {
+            // Setup lang filter
+            setupFieldInput('lang-filter', 'lang-dropdown', 'lang', selectedFieldValues.lang);
+
+            // Setup author filter
+            setupFieldInput('author-filter', 'author-dropdown', 'author', selectedFieldValues.author);
+
+            // Setup date filter
+            setupFieldInput('date-filter', 'date-dropdown', 'date', selectedFieldValues.date);
+        }
+
+        function setupFieldInput(inputId, dropdownId, fieldKey, selectedSet) {
+            const input = document.getElementById(inputId);
+            const dropdown = document.getElementById(dropdownId);
+
+            input.addEventListener('input', function() {
+                const query = this.value.toLowerCase();
+                updateFieldDropdown(dropdown, query, fieldKey, selectedSet);
+            });
+
+            input.addEventListener('focus', function() {
+                const query = this.value.toLowerCase();
+                updateFieldDropdown(dropdown, query, fieldKey, selectedSet);
+            });
+
+            input.addEventListener('blur', function() {
+                // Delay hiding to allow clicks on dropdown items
+                setTimeout(() => {
+                    dropdown.style.display = 'none';
+                }, 200);
+            });
+
+            // Handle enter key - select first dropdown item
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    // Select first dropdown item if available
+                    const firstItem = dropdown.querySelector('.search-dropdown-item');
+                    if (firstItem && dropdown.style.display !== 'none') {
+                        firstItem.click();
+                    }
+                }
+            });
+        }
+
+        function updateFieldDropdown(dropdown, query, fieldKey, selectedSet) {
+            dropdown.innerHTML = '';
+
+            const filteredValues = allFieldValues[fieldKey]
+                .filter(value => value.toLowerCase().includes(query) && !selectedSet.has(value))
+                .slice(0, 15); // Limit to 15 results
+
+            if (filteredValues.length > 0) {
+                filteredValues.forEach(value => {
+                    const item = document.createElement('div');
+                    item.className = 'search-dropdown-item';
+                    item.textContent = value;
+                    item.addEventListener('click', () => {
+                        selectedSet.add(value);
+                        updateSelectedFieldValuesDisplay(fieldKey, selectedSet);
+                        applyFieldFilters();
+                        dropdown.style.display = 'none';
+                        // Clear input
+                        const input = dropdown.previousElementSibling;
+                        input.value = '';
+                    });
+                    dropdown.appendChild(item);
+                });
+                dropdown.style.display = 'block';
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+
+        function updateSelectedFieldValuesDisplay(fieldKey, selectedSet) {
+            const container = document.querySelector(`.selected-field-values[data-field="${fieldKey}"]`);
+            if (!container) {
+                console.error(`Container for field "${fieldKey}" not found`);
+                return;
+            }
+            container.innerHTML = '';
+
+            selectedSet.forEach(value => {
+                const valueElement = document.createElement('span');
+                valueElement.className = 'selected-field-value';
+                valueElement.textContent = value;
+
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'selected-field-value-remove';
+                removeBtn.textContent = '×';
+                removeBtn.addEventListener('click', () => {
+                    selectedSet.delete(value);
+                    updateSelectedFieldValuesDisplay(fieldKey, selectedSet);
+                    applyFieldFilters();
+                });
+
+                valueElement.appendChild(removeBtn);
+                container.appendChild(valueElement);
+            });
+        }
+
+        function applyFieldFilters() {
+            const rows = document.querySelectorAll('#uploaded-corpora-table tbody tr');
+            let visibleCount = 0;
+            let totalCount = 0;
+
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length < 3) return;
+
+                totalCount++;
+                const langValue = cells[0].textContent.trim();
+                const authorValue = cells[1].textContent.trim();
+                const dateValue = cells[2].textContent.trim();
+
+                let showRow = true;
+
+                // Filter by lang
+                if (selectedFieldValues.lang.size > 0) {
+                    showRow = selectedFieldValues.lang.has(langValue);
+                }
+
+                // Filter by author
+                if (showRow && selectedFieldValues.author.size > 0) {
+                    showRow = selectedFieldValues.author.has(authorValue);
+                }
+
+                // Filter by date
+                if (showRow && selectedFieldValues.date.size > 0) {
+                    showRow = selectedFieldValues.date.has(dateValue);
+                }
+
+                if (showRow) {
+                    row.style.display = '';
+                    row.style.visibility = 'visible';
+                    row.style.opacity = '1';
+                } else {
+                    row.style.display = 'none';
+                    row.style.visibility = 'hidden';
+                    row.style.opacity = '0';
+                }
+
+                // Debug: Check if styles are applied
+                if (totalCount <= 5) { // Only log first few rows
+                    console.log(`Row ${totalCount}: showRow=${showRow}, display=${row.style.display}, visibility=${row.style.visibility}`);
+                }
+                if (showRow) visibleCount++;
+            });
+
+            console.log(`Applied field filters: ${visibleCount}/${totalCount} rows visible`, {
+                lang: Array.from(selectedFieldValues.lang),
+                author: Array.from(selectedFieldValues.author),
+                date: Array.from(selectedFieldValues.date)
+            });
+        }
+        </script>
+
+<style>
+/* Override aggressive CSS rules that hide table columns */
+#uploaded-corpora-table,
+#uploaded-corpora-table thead,
+#uploaded-corpora-table tbody,
+#uploaded-corpora-table tr,
+#uploaded-corpora-table th,
+#uploaded-corpora-table td {
+    display: table !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+}
+
+#uploaded-corpora-table th:first-child,
+#uploaded-corpora-table td:first-child {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 150px !important;
+}
+
+#uploaded-corpora-table th:nth-child(2),
+#uploaded-corpora-table td:nth-child(2) {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 100px !important;
+}
+
+.modal {
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 5% auto;
+    padding: 0;
+    border: 1px solid #888;
+    width: 80%;
+    max-width: 800px;
+    border-radius: 4px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+    padding: 15px 20px;
+    background-color: #f8f8f8;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #333;
+}
+
+.modal-close {
+    color: #aaa;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    color: #000;
+}
+
+.modal-body {
+    padding: 20px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.author-link {
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    text-decoration: none !important;
+    color: #007cba !important;
+}
+
+.author-link:hover {
+    text-decoration: underline !important;
+}
+
+/* Simple modal table styling - inline styles handle most of it */
+</style>
+
+{% endblock %}

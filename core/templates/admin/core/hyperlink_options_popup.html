@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Hyperlink</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f8f9fa;
+        }
+        
+        .popup-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        
+        .popup-header {
+            background: #007bff;
+            color: white;
+            padding: 15px 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .popup-content {
+            padding: 20px;
+        }
+        
+        .selected-text {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+        
+        .table-filter {
+            margin-bottom: 20px;
+        }
+        
+        .table-filter select {
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .options-list {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+        
+        .option-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #f8f9fa;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .option-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .option-item:last-child {
+            border-bottom: none;
+        }
+        
+        .option-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1px solid #ccc;
+        }
+        
+        .option-name {
+            flex: 1;
+            font-weight: 500;
+        }
+        
+        .option-table {
+            color: #6c757d;
+            font-size: 12px;
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+        
+        .create-new {
+            background: #28a745;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 15px;
+        }
+        
+        .create-new:hover {
+            background: #218838;
+        }
+        
+        .create-form {
+            display: none;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 15px;
+        }
+        
+        .create-form.show {
+            display: block;
+        }
+        
+        .form-group {
+            margin-bottom: 10px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #6c757d;
+        }
+        
+        .error {
+            color: #dc3545;
+            padding: 10px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        
+        /* Fileable Under Widget Styles */
+        .fileable-under-container {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+        
+        .fileable-under-container input {
+            flex: 1;
+        }
+        
+        .fileable-link-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .fileable-link-btn:hover {
+            background: #0056b3;
+        }
+        
+        .fileable-dropdown {
+            position: absolute;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            min-width: 200px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .fileable-search {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .fileable-search-input {
+            width: 100%;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            font-size: 12px;
+        }
+        
+        .fileable-options {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .fileable-option {
+            padding: 8px 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+        
+        .fileable-option:hover {
+            background: #f8f9fa;
+        }
+        
+        .fileable-option:last-child {
+            border-bottom: none;
+        }
+        
+        .tag-name {
+            flex: 1;
+        }
+        
+        .tag-rgb {
+            width: 16px;
+            height: 16px;
+            border: 1px solid #ccc;
+            border-radius: 2px;
+        }
+        
+        .fileable-create-new {
+            padding: 10px;
+            border-top: 1px solid #eee;
+        }
+        
+        .create-new-tag-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            width: 100%;
+        }
+        
+        .create-new-tag-btn:hover {
+            background: #218838;
+        }
+        
+        /* RGB Dropdown Styles */
+        .rgb-dropdown-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        
+        .rgb-color-square-clickable {
+            transition: transform 0.2s ease;
+        }
+        
+        .rgb-color-square-clickable:hover {
+            transform: scale(1.05);
+        }
+        
+        .rgb-code-text {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #666;
+            font-weight: 500;
+            min-width: 90px;
+        }
+        
+        .color-option {
+            transition: background-color 0.2s;
+        }
+        
+        .color-option:hover {
+            background-color: rgba(0,0,0,0.1) !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="popup-container">
+        <div class="popup-header">
+            Add Hyperlink
+        </div>
+        <div class="popup-content">
+            <div class="selected-text">
+                <strong>Selected text:</strong> "<span id="selected-text-display">{{ selected_text }}</span>"
+            </div>
+            
+            <div class="table-filter">
+                <label for="table-filter">Filter by table:</label>
+                <select id="table-filter">
+                    <option value="">All tables</option>
+                    <option value="PS">PS</option>
+                    <option value="Tag">Tag</option>
+                    <option value="QU">QU</option>
+                </select>
+            </div>
+            
+            <div id="loading" class="loading">Loading options...</div>
+            <div id="error" class="error" style="display: none;"></div>
+            
+            <div id="options-list" class="options-list" style="display: none;"></div>
+            
+            <button id="create-new-btn" class="create-new" onclick="showCreateForm()">
+                Create New Record
+            </button>
+            
+            <div id="create-form" class="create-form">
+                <div class="form-group">
+                    <label for="create-table">Table:</label>
+                    <select id="create-table">
+                        <option value="PS">PS</option>
+                        <option value="Tag">Tag</option>
+                        <option value="QU">QU</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="create-name">Name:</label>
+                    <input type="text" id="create-name" placeholder="Enter name">
+                </div>
+                <div id="create-extra-fields"></div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="createRecord()">Create</button>
+                    <button class="btn btn-secondary" onclick="hideCreateForm()">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentOptions = [];
+        
+        // Load options on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadOptions();
+        });
+        
+        // Load options when table filter changes
+        document.getElementById('table-filter').addEventListener('change', function() {
+            loadOptions();
+        });
+        
+        function loadOptions() {
+            const fieldName = new URLSearchParams(window.location.search).get('field_name');
+            const selectedText = new URLSearchParams(window.location.search).get('selected_text');
+            const tableFilter = document.getElementById('table-filter').value;
+            
+            const url = `/admin/hyperlink-options/?field_name=${encodeURIComponent(fieldName)}&selected_text=${encodeURIComponent(selectedText)}&table_filter=${encodeURIComponent(tableFilter)}`;
+            
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('options-list').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    currentOptions = data.options || [];
+                    displayOptions(currentOptions);
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('options-list').style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('error').style.display = 'block';
+                    document.getElementById('error').textContent = 'Error loading options: ' + error.message;
+                });
+        }
+        
+        function displayOptions(options) {
+            const container = document.getElementById('options-list');
+            container.innerHTML = '';
+            
+            if (options.length === 0) {
+                container.innerHTML = '<div class="option-item">No options available</div>';
+                return;
+            }
+            
+            options.forEach(option => {
+                const item = document.createElement('div');
+                item.className = 'option-item';
+                item.onclick = () => selectOption(option);
+                
+                item.innerHTML = `
+                    <div class="option-color" style="background-color: ${option.rgb}"></div>
+                    <div class="option-name">${option.name}</div>
+                    <div class="option-table">${option.table_name}</div>
+                `;
+                
+                container.appendChild(item);
+            });
+        }
+        
+        function selectOption(option) {
+            const selectedText = new URLSearchParams(window.location.search).get('selected_text');
+            const hyperlinkText = `[object=${option.table_name}_${option.id}_${option.instance}]${selectedText}[/object]`;
+            
+            // Send message to parent window
+            window.opener.postMessage({
+                type: 'hyperlink_selected',
+                hyperlink: hyperlinkText
+            }, '*');
+            
+            window.close();
+        }
+        
+        function showCreateForm() {
+            document.getElementById('create-form').classList.add('show');
+            updateCreateForm();
+        }
+        
+        function hideCreateForm() {
+            document.getElementById('create-form').classList.remove('show');
+        }
+        
+        function updateCreateForm() {
+            const table = document.getElementById('create-table').value;
+            const extraFields = document.getElementById('create-extra-fields');
+            
+            if (table === 'Tag') {
+                extraFields.innerHTML = `
+                    <div class="form-group">
+                        <label for="create-object-id">Object ID:</label>
+                        <input type="text" id="create-object-id" placeholder="Enter object ID">
+                    </div>
+                    <div class="form-group">
+                        <label for="create-fileable-under">Fileable Under:</label>
+                        <div class="fileable-under-container" style="position: relative;">
+                            <input type="text" id="create-fileable-under" placeholder="Select or type fileable under" readonly>
+                            <button type="button" id="fileable-under-btn" class="fileable-link-btn">Select</button>
+                            <div id="fileable-dropdown" class="fileable-dropdown" style="display: none; position: absolute; top: 100%; left: 0; z-index: 1001;">
+                                <div class="fileable-search">
+                                    <input type="text" placeholder="Search tags..." class="fileable-search-input">
+                                </div>
+                                <div class="fileable-options"></div>
+                                <div class="fileable-create-new">
+                                    <button type="button" class="create-new-tag-btn">+ Create New Tag</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-rgb">RGB Color:</label>
+                        <div class="rgb-dropdown-container" style="position: relative;">
+                            <div class="rgb-color-square-clickable" 
+                                 onclick="toggleColorDropdown('create-rgb')" 
+                                 onmousedown="event.preventDefault(); event.stopPropagation();"
+                                 style="background-color: #ccc; 
+                                        width: 32px; 
+                                        height: 32px; 
+                                        border: 2px solid #ccc; 
+                                        border-radius: 4px; 
+                                        box-shadow: 0 1px 3px rgba(0,0,0,0.2); 
+                                        cursor: pointer; 
+                                        position: relative;
+                                        flex-shrink: 0;">
+                            </div>
+                            <span class="rgb-code-text" style="min-width: 90px;">None</span>
+                            <input type="hidden" id="create-rgb" value="">
+                            <div id="color-dropdown-create-rgb" 
+                                 style="display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1001; box-shadow: 0 2px 8px rgba(0,0,0,0.2); min-width: 140px; max-height: 300px; overflow-y: auto;"
+                                 onmousedown="event.preventDefault(); event.stopPropagation();">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Initialize fileable under functionality
+                setTimeout(() => {
+                    initFileableUnderWidget();
+                    // Initialize RGB dropdown
+                    initRGBDropdown();
+                }, 100);
+            } else if (table === 'PS') {
+                extraFields.innerHTML = `
+                    <div class="form-group">
+                        <label for="create-tagged-text">Tagged Text:</label>
+                        <input type="text" id="create-tagged-text" placeholder="Enter tagged text">
+                    </div>
+                `;
+            } else if (table === 'QU') {
+                extraFields.innerHTML = `
+                    <div class="form-group">
+                        <label for="create-answer">Answer:</label>
+                        <input type="text" id="create-answer" placeholder="Enter answer">
+                    </div>
+                `;
+            }
+        }
+        
+        document.getElementById('create-table').addEventListener('change', updateCreateForm);
+        
+        function createRecord() {
+            const table = document.getElementById('create-table').value;
+            const name = document.getElementById('create-name').value;
+            
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('table_name', table);
+            formData.append('name', name);
+            
+            if (table === 'Tag') {
+                const objectId = document.getElementById('create-object-id').value;
+                const fileableUnder = document.getElementById('create-fileable-under').value;
+                const rgb = document.getElementById('create-rgb').value;
+                if (objectId) formData.append('code', objectId);
+                if (fileableUnder) formData.append('fileable_under', fileableUnder);
+                formData.append('rgb', rgb);
+            } else if (table === 'PS') {
+                const taggedText = document.getElementById('create-tagged-text').value;
+                formData.append('content_text', taggedText);
+            } else if (table === 'QU') {
+                const answer = document.getElementById('create-answer').value;
+                formData.append('answer', answer);
+            }
+            
+            fetch('/admin/create-record/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Reload options to include the new record
+                    loadOptions();
+                    hideCreateForm();
+                    document.getElementById('create-name').value = '';
+                } else {
+                    alert('Error creating record: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error creating record');
+            });
+        }
+        
+        // Fileable Under Widget Functions
+        function initFileableUnderWidget() {
+            const btn = document.getElementById('fileable-under-btn');
+            const dropdown = document.getElementById('fileable-dropdown');
+            const input = document.getElementById('create-fileable-under');
+            const searchInput = dropdown.querySelector('.fileable-search-input');
+            const optionsContainer = dropdown.querySelector('.fileable-options');
+            const createNewBtn = dropdown.querySelector('.create-new-tag-btn');
+            
+            if (btn) {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleFileableDropdown();
+                });
+            }
+            
+            if (searchInput) {
+                searchInput.addEventListener('input', function() {
+                    // Show dropdown when typing
+                    const dropdown = document.getElementById('fileable-dropdown');
+                    if (dropdown.style.display === 'none') {
+                        dropdown.style.display = 'block';
+                        loadFileableOptions();
+                    }
+                    filterFileableOptions(this.value);
+                });
+                
+                // Also show dropdown when search input is focused
+                searchInput.addEventListener('focus', function() {
+                    const dropdown = document.getElementById('fileable-dropdown');
+                    if (dropdown.style.display === 'none') {
+                        dropdown.style.display = 'block';
+                        loadFileableOptions();
+                    }
+                });
+            }
+            
+            if (createNewBtn) {
+                createNewBtn.addEventListener('click', function() {
+                    openCreateTagDialog();
+                });
+            }
+            
+            // Load initial options
+            loadFileableOptions();
+            
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
+                    dropdown.style.display = 'none';
+                }
+            });
+        }
+        
+        function toggleFileableDropdown() {
+            const dropdown = document.getElementById('fileable-dropdown');
+            
+            if (dropdown.style.display === 'none') {
+                dropdown.style.display = 'block';
+                loadFileableOptions();
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+        
+        function loadFileableOptions() {
+            const optionsContainer = document.getElementById('fileable-dropdown').querySelector('.fileable-options');
+            
+            // Show loading
+            optionsContainer.innerHTML = '<div class="fileable-option">Loading tags...</div>';
+            
+            // Fetch tags from server
+            fetch('/admin/core/tag/get_tag_list/')
+                .then(response => response.json())
+                .then(data => {
+                    optionsContainer.innerHTML = '';
+                    
+                    if (data.tags && data.tags.length > 0) {
+                        data.tags.forEach(function(tag) {
+                            const optionHtml = `
+                                <div class="fileable-option" 
+                                     data-code="${tag.code}" 
+                                     data-name="${tag.name}"
+                                     data-rgb="${tag.rgb || ''}"
+                                     onclick="selectFileableOption('${tag.code}', '${tag.name}')">
+                                    <span class="tag-name">${tag.name}</span>
+                                    ${tag.rgb ? `<div class="tag-rgb" style="background-color: ${tag.rgb};"></div>` : ''}
+                                </div>
+                            `;
+                            optionsContainer.innerHTML += optionHtml;
+                        });
+                    } else {
+                        optionsContainer.innerHTML = '<div class="fileable-option">No tags found</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading tags:', error);
+                    optionsContainer.innerHTML = '<div class="fileable-option">Error loading tags</div>';
+                });
+        }
+        
+        function selectFileableOption(code, name) {
+            const input = document.getElementById('create-fileable-under');
+            input.value = code;
+            document.getElementById('fileable-dropdown').style.display = 'none';
+        }
+        
+        function filterFileableOptions(searchTerm) {
+            const options = document.querySelectorAll('.fileable-option');
+            options.forEach(option => {
+                const tagName = option.querySelector('.tag-name').textContent.toLowerCase();
+                if (tagName.includes(searchTerm.toLowerCase())) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        }
+        
+        function openCreateTagDialog() {
+            // Create a modal for creating new tags
+            const modalHtml = `
+                <div id="create-tag-modal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.5);
+                    z-index: 10000;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                ">
+                    <div style="
+                        background: white;
+                        padding: 20px;
+                        border-radius: 5px;
+                        min-width: 400px;
+                    ">
+                        <h3>Create New Tag</h3>
+                        <form id="create-tag-form">
+                            <div style="margin-bottom: 10px;">
+                                <label>Name (Required):</label>
+                                <input type="text" name="name" required style="width: 100%; padding: 5px;">
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <label>RGB Color:</label>
+                                <input type="text" name="rgb" placeholder="#ff0000" style="width: 100%; padding: 5px;">
+                            </div>
+                            <div style="text-align: right;">
+                                <button type="button" onclick="closeCreateTagModal()" style="margin-right: 10px;">Cancel</button>
+                                <button type="submit">Create</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            
+            // Handle form submission
+            document.getElementById('create-tag-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                createNewTag();
+            });
+        }
+        
+        function closeCreateTagModal() {
+            const modal = document.getElementById('create-tag-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        function createNewTag() {
+            const form = document.getElementById('create-tag-form');
+            const formData = new FormData(form);
+            
+            fetch('/admin/create-tag/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    closeCreateTagModal();
+                    loadFileableOptions();
+                    // Auto-select the newly created tag
+                    selectFileableOption(data.code, data.name);
+                } else {
+                    alert('Error creating tag: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error creating tag');
+            });
+        }
+        
+        // RGB Dropdown Functions
+        function initRGBDropdown() {
+            const dropdown = document.getElementById('color-dropdown-create-rgb');
+            if (dropdown) {
+                populateRGBDropdown(dropdown);
+            }
+        }
+        
+        function toggleColorDropdown(elementId) {
+            const dropdown = document.getElementById(`color-dropdown-${elementId}`);
+            if (dropdown) {
+                if (dropdown.style.display === 'none') {
+                    dropdown.style.display = 'block';
+                } else {
+                    dropdown.style.display = 'none';
+                }
+            }
+        }
+        
+        function populateRGBDropdown(dropdown) {
+            const colors = [
+                { code: '#FF0000', name: 'Red' },
+                { code: '#00FF00', name: 'Green' },
+                { code: '#0000FF', name: 'Blue' },
+                { code: '#FFFF00', name: 'Yellow' },
+                { code: '#FF00FF', name: 'Magenta' },
+                { code: '#00FFFF', name: 'Cyan' },
+                { code: '#FFA500', name: 'Orange' },
+                { code: '#800080', name: 'Purple' },
+                { code: '#008000', name: 'Dark Green' },
+                { code: '#000080', name: 'Navy' },
+                { code: '#800000', name: 'Maroon' },
+                { code: '#808000', name: 'Olive' },
+                { code: '#008080', name: 'Teal' },
+                { code: '#C0C0C0', name: 'Silver' },
+                { code: '#808080', name: 'Gray' },
+                { code: '#000000', name: 'Black' },
+                { code: '#FFFFFF', name: 'White' },
+                { code: '#FF4500', name: 'Orange Red' },
+                { code: '#FF6347', name: 'Tomato' },
+                { code: '#FF7F50', name: 'Coral' },
+                { code: '#FF8C00', name: 'Dark Orange' },
+                { code: '#FFD700', name: 'Gold' },
+                { code: '#FFC0CB', name: 'Pink' },
+                { code: '#FFB6C1', name: 'Light Pink' },
+                { code: '#F0E68C', name: 'Khaki' },
+                { code: '#F5F5DC', name: 'Beige' },
+                { code: '#E6E6FA', name: 'Lavender' },
+                { code: '#DDA0DD', name: 'Plum' },
+                { code: '#D3D3D3', name: 'Light Gray' },
+                { code: '#A9A9A9', name: 'Dark Gray' }
+            ];
+            
+            let dropdownHtml = '';
+            colors.forEach(color => {
+                dropdownHtml += `
+                    <div class="color-option" 
+                         onclick="selectColor('create-rgb', '${color.code}')"
+                         style="padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px;">
+                        <div style="width: 20px; height: 20px; background-color: ${color.code}; border: 1px solid #ccc; border-radius: 3px;"></div>
+                        <span style="font-weight: bold; font-size: 12px;">${color.name}</span>
+                    </div>
+                `;
+            });
+            dropdown.innerHTML = dropdownHtml;
+        }
+        
+        function selectColor(elementId, color) {
+            const colorSquare = document.querySelector(`#${elementId}`).closest('.rgb-dropdown-container').querySelector('.rgb-color-square-clickable');
+            const rgbText = document.querySelector(`#${elementId}`).closest('.rgb-dropdown-container').querySelector('.rgb-code-text');
+            const hiddenInput = document.getElementById(elementId);
+            
+            if (colorSquare) {
+                colorSquare.style.backgroundColor = color;
+            }
+            if (rgbText) {
+                rgbText.textContent = color;
+            }
+            if (hiddenInput) {
+                hiddenInput.value = color;
+            }
+            
+            // Close the dropdown
+            const dropdown = document.getElementById(`color-dropdown-${elementId}`);
+            if (dropdown) {
+                dropdown.style.display = 'none';
+            }
+        }
+        
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function(event) {
+            const colorDropdowns = document.querySelectorAll('[id^="color-dropdown-"]');
+            colorDropdowns.forEach(dropdown => {
+                if (!dropdown.contains(event.target) && !event.target.closest('.rgb-color-square-clickable')) {
+                    dropdown.style.display = 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html> 

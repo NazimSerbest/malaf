@@ -1,0 +1,533 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}User Profile - {{ user.username }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    .profile-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    
+    .profile-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 10px;
+        margin-bottom: 30px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .profile-header h1 {
+        margin: 0 0 10px 0;
+        font-size: 2.5em;
+        font-weight: 300;
+    }
+    
+    .profile-stats {
+        display: flex;
+        gap: 30px;
+        margin-top: 20px;
+    }
+    
+    .stat-item {
+        text-align: center;
+    }
+    
+    .stat-number {
+        font-size: 2em;
+        font-weight: bold;
+        display: block;
+    }
+    
+    .stat-label {
+        font-size: 0.9em;
+        opacity: 0.8;
+    }
+    
+    .profile-content {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 30px;
+    }
+    
+    .profile-info {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .profile-info h2 {
+        margin-top: 0;
+        color: #333;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+    }
+    
+    .info-group {
+        margin-bottom: 20px;
+    }
+    
+    .info-label {
+        font-weight: bold;
+        color: #555;
+        margin-bottom: 5px;
+    }
+    
+    .info-value {
+        color: #333;
+        padding: 8px 12px;
+        background: #f8f9fa;
+        border-radius: 5px;
+        border: 1px solid #e9ecef;
+    }
+    
+    .edit-btn {
+        background: #667eea;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 5px;
+        cursor: pointer;
+        margin-top: 15px;
+        transition: background 0.3s;
+    }
+    
+    .edit-btn:hover {
+        background: #5a6fd8;
+    }
+    
+    .annotations-section {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .annotations-section h2 {
+        margin-top: 0;
+        color: #333;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+    }
+    
+    .annotations-filters {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .filter-input {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 14px;
+    }
+    
+    .filter-select {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 14px;
+        background: white;
+    }
+    
+    .filter-btn {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+    
+    .filter-btn:hover {
+        background: #218838;
+    }
+    
+    .annotations-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+    }
+    
+    .annotations-table th,
+    .annotations-table td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+    
+    .annotations-table th {
+        background: #f8f9fa;
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .annotations-table tr:hover {
+        background: #f8f9fa;
+    }
+    
+    .annotation-type {
+        padding: 4px 8px;
+        border-radius: 3px;
+        font-size: 0.8em;
+        font-weight: bold;
+    }
+    
+    .annotation-type.Manual {
+        background: #d4edda;
+        color: #155724;
+    }
+    
+    .annotation-type.Semi-Auto {
+        background: #fff3cd;
+        color: #856404;
+    }
+    
+    .annotation-type.Auto {
+        background: #d1ecf1;
+        color: #0c5460;
+    }
+    
+    .pagination {
+        display: flex;
+        justify-content: center;
+        margin-top: 20px;
+        gap: 5px;
+    }
+    
+    .pagination a,
+    .pagination span {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        text-decoration: none;
+        color: #333;
+        border-radius: 3px;
+    }
+    
+    .pagination .current {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+    
+    .pagination a:hover {
+        background: #f8f9fa;
+    }
+    
+    .loading {
+        text-align: center;
+        padding: 20px;
+        color: #666;
+    }
+    
+    .no-annotations {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+        font-style: italic;
+    }
+    
+    @media (max-width: 768px) {
+        .profile-content {
+            grid-template-columns: 1fr;
+        }
+        
+        .profile-stats {
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .annotations-filters {
+            flex-direction: column;
+        }
+        
+        .annotations-table {
+            font-size: 0.9em;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <!-- Profile Header -->
+    <div class="profile-header">
+        <h1>{{ user.get_full_name|default:user.username }}</h1>
+        <p>{{ user.email }}</p>
+        <div class="profile-stats">
+            <div class="stat-item">
+                <span class="stat-number">{{ total_annotations }}</span>
+                <span class="stat-label">Total Annotations</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">{{ created_annotations }}</span>
+                <span class="stat-label">Created</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">{{ updated_annotations }}</span>
+                <span class="stat-label">Updated</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="profile-content">
+        <!-- Profile Information -->
+        <div class="profile-info">
+            <h2>Profile Information</h2>
+            <div class="info-group">
+                <div class="info-label">Username</div>
+                <div class="info-value" id="username">{{ user.username }}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label">First Name</div>
+                <div class="info-value" id="first_name">{{ user.first_name|default:"Not set" }}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label">Last Name</div>
+                <div class="info-value" id="last_name">{{ user.last_name|default:"Not set" }}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label">Email</div>
+                <div class="info-value" id="email">{{ user.email }}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label">Password</div>
+                <div class="info-value">••••••••</div>
+            </div>
+            <button class="edit-btn" onclick="openEditModal()">Edit Profile</button>
+        </div>
+        
+        <!-- Annotations Section -->
+        <div class="annotations-section">
+            <h2>My Annotations</h2>
+            <div class="annotations-filters">
+                <input type="text" class="filter-input" id="searchInput" placeholder="Search annotations..." value="">
+                <select class="filter-select" id="typeFilter">
+                    <option value="">All Types</option>
+                    <option value="Manual">Manual</option>
+                    <option value="Semi-Auto">Semi-Auto</option>
+                    <option value="Auto">Auto</option>
+                </select>
+                <button class="filter-btn" onclick="filterAnnotations()">Filter</button>
+                <button class="filter-btn" onclick="clearFilters()" style="background: #6c757d;">Clear</button>
+            </div>
+            
+            <div id="annotationsContainer">
+                <div class="loading">Loading annotations...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; max-width: 500px; width: 90%;">
+        <h3>Edit Profile</h3>
+        <form id="editForm">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">First Name</label>
+                <input type="text" id="editFirstName" value="{{ user.first_name }}" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Last Name</label>
+                <input type="text" id="editLastName" value="{{ user.last_name }}" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Email</label>
+                <input type="email" id="editEmail" value="{{ user.email }}" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Current Password (required for password change)</label>
+                <input type="password" id="currentPassword" placeholder="Enter current password" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">New Password (leave blank to keep current)</label>
+                <input type="password" id="newPassword" placeholder="Enter new password" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            </div>
+            <div style="text-align: right; margin-top: 20px;">
+                <button type="button" onclick="closeEditModal()" style="background: #6c757d; color: white; border: none; padding: 10px 20px; border-radius: 5px; margin-right: 10px; cursor: pointer;">Cancel</button>
+                <button type="submit" style="background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentPage = 1;
+let currentFilters = {};
+
+function openEditModal() {
+    document.getElementById('editModal').style.display = 'block';
+}
+
+function closeEditModal() {
+    document.getElementById('editModal').style.display = 'none';
+}
+
+function loadAnnotations(page = 1) {
+    const container = document.getElementById('annotationsContainer');
+    container.innerHTML = '<div class="loading">Loading annotations...</div>';
+    
+    const params = new URLSearchParams({
+        page: page,
+        per_page: 25,
+        ...currentFilters
+    });
+    
+    fetch(`/admin/user-annotations-api/?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            displayAnnotations(data);
+        })
+        .catch(error => {
+            container.innerHTML = '<div class="no-annotations">Error loading annotations</div>';
+            console.error('Error:', error);
+        });
+}
+
+function displayAnnotations(data) {
+    const container = document.getElementById('annotationsContainer');
+    
+    if (data.annotations.length === 0) {
+        container.innerHTML = '<div class="no-annotations">No annotations found</div>';
+        return;
+    }
+    
+    let html = `
+        <table class="annotations-table">
+            <thead>
+                <tr>
+                    <th>Snippet</th>
+                    <th>Source</th>
+                    <th>Target</th>
+                    <th>Type</th>
+                    <th>Created</th>
+                    <th>Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+    
+    data.annotations.forEach(annotation => {
+        html += `
+            <tr>
+                <td>${annotation.snippet}</td>
+                <td>${annotation.source_name}</td>
+                <td>${annotation.target_name}</td>
+                <td><span class="annotation-type ${annotation.annotation_type}">${annotation.annotation_type}</span></td>
+                <td>${annotation.created_at}</td>
+                <td>${annotation.updated_at}</td>
+            </tr>
+        `;
+    });
+    
+    html += '</tbody></table>';
+    
+    // Add pagination
+    if (data.num_pages > 1) {
+        html += '<div class="pagination">';
+        
+        if (data.has_previous) {
+            html += `<a href="#" onclick="loadAnnotations(${data.page - 1})">&laquo; Previous</a>`;
+        }
+        
+        for (let i = 1; i <= data.num_pages; i++) {
+            if (i === data.page) {
+                html += `<span class="current">${i}</span>`;
+            } else {
+                html += `<a href="#" onclick="loadAnnotations(${i})">${i}</a>`;
+            }
+        }
+        
+        if (data.has_next) {
+            html += `<a href="#" onclick="loadAnnotations(${data.page + 1})">Next &raquo;</a>`;
+        }
+        
+        html += '</div>';
+    }
+    
+    container.innerHTML = html;
+}
+
+function filterAnnotations() {
+    const search = document.getElementById('searchInput').value;
+    const type = document.getElementById('typeFilter').value;
+    
+    currentFilters = {};
+    if (search) currentFilters.search = search;
+    if (type) currentFilters.type = type;
+    
+    currentPage = 1;
+    loadAnnotations(1);
+}
+
+function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('typeFilter').value = '';
+    currentFilters = {};
+    currentPage = 1;
+    loadAnnotations(1);
+}
+
+// Edit form submission
+document.getElementById('editForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = {
+        first_name: document.getElementById('editFirstName').value,
+        last_name: document.getElementById('editLastName').value,
+        email: document.getElementById('editEmail').value,
+        current_password: document.getElementById('currentPassword').value,
+        new_password: document.getElementById('newPassword').value
+    };
+    
+    fetch('/admin/update-user-profile/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update the displayed values
+            document.getElementById('first_name').textContent = data.user.first_name || 'Not set';
+            document.getElementById('last_name').textContent = data.user.last_name || 'Not set';
+            document.getElementById('email').textContent = data.user.email;
+            
+            closeEditModal();
+            alert('Profile updated successfully!');
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        alert('Error updating profile');
+        console.error('Error:', error);
+    });
+});
+
+// Load annotations on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadAnnotations(1);
+});
+
+// Close modal when clicking outside
+document.getElementById('editModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeEditModal();
+    }
+});
+</script>
+{% endblock %}
+

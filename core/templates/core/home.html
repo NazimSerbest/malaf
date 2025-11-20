@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malaf - Database Management System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            background: white;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .header {
+            text-align: center;
+            color: #333;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+        .header p {
+            font-size: 1em;
+            color: #666;
+        }
+        .stats-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 40px;
+            gap: 20px;
+        }
+        .stats-image {
+            width: 1000px;
+            height: 500px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            max-width: 300px;
+        }
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 1.8em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 6px;
+        }
+        .stat-label {
+            font-size: 0.8em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .actions {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 10px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-size: 1em;
+            transition: background 0.2s ease;
+        }
+        .btn:hover {
+            background: #5a6fd8;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><img src="/static/admin/img/malaf.svg?v=7" alt="Malaf Logo" style="height: 60px; vertical-align: middle; margin-right: 15px;">Malaf</h1>
+            <p>Fast Annotation and Disambiguation Platform</p>
+        </div>
+
+        <div class="stats-container">
+            <img src="/static/malaf/venezia-background.png" alt="Venezia Background" class="stats-image">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number">{{ greek_authors }}</div>
+                    <div class="stat-label">Greek Authors</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ latin_authors }}</div>
+                    <div class="stat-label">Latin Authors</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ disambiguated_annotations }}</div>
+                    <div class="stat-label">Disambiguated Annotations</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ ambiguous_annotations }}</div>
+                    <div class="stat-label">Ambiguous Annotations</div>
+                </div>
+            </div>
+            <img src="/static/malaf/Ramelli_1588_317.jpeg" alt="Ramelli 1588" class="stats-image">
+        </div>
+
+        <div class="actions">
+            <a href="/admin/" class="btn">🏠 Malaf Home</a>
+        </div>
+    </div>
+</body>
+</html> 

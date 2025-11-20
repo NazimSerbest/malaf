@@ -1,0 +1,363 @@
+/* PS2 Hover Preview Styles */
+
+/* Main preview box */
+.ps2-preview-box {
+    position: absolute;
+    background: white;
+    border: 2px solid #007cba;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 400px;
+    max-width: 1200px;
+    z-index: 1000;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ps2-preview-box.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+        /* Preview content */
+        .ps2-preview-content {
+            padding: 16px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+/* Preview sections */
+.ps2-preview-section {
+    margin-bottom: 2px;
+    border: 1px solid #e1e5e9;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.ps2-preview-section:last-child {
+    margin-bottom: 0;
+}
+
+/* Section row with horizontal layout */
+.ps2-preview-section-row {
+    display: flex;
+    align-items: center;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e1e5e9;
+    padding: 8px 12px;
+    min-height: 40px;
+}
+
+/* Section title */
+.ps2-preview-section-title {
+    font-weight: 600;
+    color: #495057;
+    min-width: 100px;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+/* Toggle headers container - horizontal layout */
+.ps2-preview-toggle-headers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+}
+
+/* Individual toggle headers */
+.ps2-preview-toggle-header {
+    background: #007cba;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    border: none;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.ps2-preview-toggle-header:hover {
+    background: #005a87;
+    transform: translateY(-1px);
+}
+
+.ps2-preview-toggle-header:active {
+    transform: translateY(0);
+}
+
+.ps2-preview-toggle-header.active {
+    background: #28a745;
+    border: 2px solid #1e7e34;
+}
+
+/* PS name cells - make them look clickable */
+.ps-name-hover {
+    cursor: pointer;
+    color: #007cba;
+    text-decoration: underline;
+    transition: color 0.2s ease;
+    /* Ensure proper wrapping for long titles */
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: normal;
+    display: inline-block;
+    max-width: 100%;
+}
+
+.ps-name-hover:hover {
+    color: #005a87;
+}
+
+/* Ensure content inside ps-name-hover wraps properly */
+.ps-name-hover * {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    white-space: normal !important;
+    max-width: 100% !important;
+}
+
+/* Specifically target the div inside ps-name-hover that contains the title */
+.ps-name-hover > div {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    white-space: normal !important;
+    max-width: 100% !important;
+}
+
+/* Ensure italicized titles wrap properly */
+.ps-name-hover i {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    white-space: normal !important;
+    display: inline !important;
+    max-width: 100% !important;
+}
+
+/* Section content */
+.ps2-preview-section-content {
+    padding: 12px;
+    background: white;
+    border-top: 1px solid #e1e5e9;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+/* No content message */
+.ps2-preview-no-content {
+    color: #6c757d;
+    font-style: italic;
+    text-align: center;
+    padding: 20px;
+}
+
+/* Toggle preview box (for individual toggle content) */
+.ps2-toggle-preview-box {
+    position: absolute;
+    background: white;
+    border: 2px solid #28a745;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 800px;
+    max-width: 1200px;
+    z-index: 1001;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ps2-toggle-preview-box.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+
+
+/* Toggle preview content */
+.ps2-toggle-preview-content {
+    padding: 16px;
+    max-height: 500px;
+    overflow-y: auto;
+    font-size: 12px;
+}
+
+/* Toggle preview loading and placeholder */
+.ps2-toggle-preview-loading,
+.ps2-toggle-preview-placeholder,
+.ps2-toggle-preview-no-content,
+.ps2-toggle-preview-error {
+    color: #6c757d;
+    text-align: center;
+    padding: 20px;
+}
+
+.ps2-toggle-preview-loading {
+    font-style: italic;
+}
+
+.ps2-toggle-preview-placeholder {
+    background: #f8f9fa;
+    border: 1px dashed #dee2e6;
+    border-radius: 4px;
+}
+
+.ps2-toggle-preview-no-content {
+    font-style: italic;
+    color: #6c757d;
+}
+
+.ps2-toggle-preview-error {
+    color: #dc3545;
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    border-radius: 4px;
+}
+
+/* Loading spinner animation */
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .ps2-preview-box {
+        min-width: 300px;
+        max-width: 90vw;
+    }
+    
+    .ps2-preview-section-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .ps2-preview-section-title {
+        margin-bottom: 8px;
+        margin-right: 0;
+    }
+    
+    .ps2-preview-toggle-headers {
+        width: 100%;
+    }
+}
+
+/* Scrollbar styling */
+.ps2-preview-content::-webkit-scrollbar,
+.ps2-preview-section-content::-webkit-scrollbar,
+.ps2-toggle-preview-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.ps2-preview-content::-webkit-scrollbar-track,
+.ps2-preview-section-content::-webkit-scrollbar-track,
+.ps2-toggle-preview-content::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.ps2-preview-content::-webkit-scrollbar-thumb,
+.ps2-preview-section-content::-webkit-scrollbar-thumb,
+.ps2-toggle-preview-content::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+.ps2-preview-content::-webkit-scrollbar-thumb:hover,
+.ps2-preview-section-content::-webkit-scrollbar-thumb:hover,
+.ps2-toggle-preview-content::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Full content display */
+.ps2-toggle-preview-full-content {
+    padding: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: #f8f9fa;
+    border-radius: 4px;
+    border: 1px solid #e9ecef;
+    user-select: text;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+}
+
+/* Translations toggle headers - horizontal layout */
+.translations-toggle-headers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    border: 1px solid #e9ecef;
+}
+
+.translations-toggle-header {
+    padding: 6px 12px;
+    background: #007bff;
+    color: white;
+    border: 1px solid #0056b3;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.translations-toggle-header:hover {
+    background: #0056b3;
+    border-color: #004085;
+}
+
+.translations-toggle-header.active {
+    background: #28a745;
+    border-color: #1e7e34;
+}
+
+/* Translations preview box */
+.translations-preview-box {
+    position: absolute;
+    background: white;
+    border: 2px solid #007bff;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    min-width: 400px;
+    max-width: 800px;
+    max-height: 400px;
+    overflow: hidden;
+}
+
+.translations-preview-content {
+    padding: 16px;
+    max-height: 275px;
+    overflow-y: auto;
+}
+
+.translations-preview-full-content {
+    padding: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: #f8f9fa;
+    border-radius: 4px;
+    border: 1px solid #e9ecef;
+    user-select: text;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+}
